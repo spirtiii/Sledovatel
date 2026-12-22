@@ -10,7 +10,13 @@
             "Geometry.fracture",
             "Geometry.double",
             "Geometry.hound",
-            "Geometry.pig"
+            "Geometry.pig",
+            "Geometry.chicken",
+            "Geometry.cow",
+            "Geometry.sheep",
+            "Geometry.cat",
+            "Geometry.rabbit",
+            "Geometry.hollow"
           ]
         },
         "textures": {
@@ -20,7 +26,13 @@
             "Texture.fracture",
             "Texture.double",
             "Texture.hound",
-            "Texture.pig"
+            "Texture.pig",
+            "Texture.chicken",
+            "Texture.cow",
+            "Texture.sheep",
+            "Texture.cat",
+            "Texture.rabbit",
+            "Texture.hollow"
           ]
         }
       },

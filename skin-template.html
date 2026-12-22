@@ -1,12 +1,12 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Следователь • Твой двойник</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0d171f;color:#f8edd7;font:17px/1.5 system-ui,sans-serif}main{max-width:660px;margin:6vh auto;padding:24px}h1{font-size:clamp(34px,7vw,54px);line-height:1.04;margin:16px 0}b{color:#f6bf7d;letter-spacing:2px;font-size:13px}p,small{color:#b4c6cc}input,button{width:100%;display:block;border:1px solid #536576;border-radius:8px;padding:14px;font:inherit;color:inherit;background:#20313c}button{background:#ffca81;color:#181d20;font-weight:bold;border:0}button:disabled{opacity:.42}section{display:flex;gap:12px;justify-content:center;text-align:center;margin:22px 0}figure{margin:0;padding:16px;background:#1a2934;border-radius:12px;width:50%}canvas{image-rendering:pixelated;width:100%;max-width:125px;background:#142028}#status{color:#efc586}small{display:block;margin-top:24px}</style>
-<main><b>СЛЕДОВАТЕЛЬ　/　BEDROCK 0.2</b><h1>Твой двойник</h1>
+<main><b>СЛЕДОВАТЕЛЬ　/　BEDROCK 0.3</b><h1>Твой двойник</h1>
 <p>Выбери свой PNG-скин с классическими руками шириной 4 пикселя. Подходит квадратный файл 64 × 64 или 128 × 128. Второй слой сольётся с первым.</p>
 <input aria-label="PNG со скином" id="file" type="file" accept=".png,image/png">
 <section><figure><canvas id="bad" width="8" height="8"></canvas><figcaption>Сначала</figcaption></figure><figure><canvas id="good" width="8" height="8"></canvas><figcaption>Потом</figcaption></figure></section>
 <button id="go" disabled>Скачать персональный .mcaddon</button><p id="status" role="status">Обработка идёт на этом устройстве. Сайтам файл не передаётся.</p>
-<small>Открой скачанный аддон в Minecraft. Включи наборы ресурсов и поведения в копии мира. Один выбранный скин будет виден всем участникам этого мира. Конструктор обновляет версию аддона с 0.2.0 до 0.2.1, сохраняя идентификаторы. При повторном импорте той же версии игра может сообщить о дубликате. Для iPad используй полноценный браузер на компьютере, если «Файлы» открывают только просмотр.</small></main>
+<small>Открой скачанный аддон в Minecraft. Включи наборы ресурсов и поведения в копии мира. Один выбранный скин будет виден всем участникам этого мира. Конструктор обновляет версию аддона с 0.3.0 до 0.3.1, сохраняя идентификаторы. При повторном импорте той же версии игра может сообщить о дубликате. Для iPad используй полноценный браузер на компьютере, если «Файлы» открывают только просмотр.</small></main>
 <script>
 const data=__FILES__, enc=new TextEncoder(), el=s=>document.getElementById(s);
 const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -53,8 +53,8 @@ el('go').onclick=()=>{
   const files=Object.fromEntries(Object.entries(data[k]).map(([p,s])=>[p,unpack(s)]));
   if(k==='RP'){files['textures/entity/echo/double.png']=normal;files['textures/entity/echo/fracture.png']=broken}
   const manifest=JSON.parse(new TextDecoder().decode(files['manifest.json']));
-  manifest.header.version=[0,2,1];for(const m of manifest.modules)m.version=[0,2,1];
-  if(k==='BP')manifest.dependencies[0].version=[0,2,1];
+  manifest.header.version=[0,3,1];for(const m of manifest.modules)m.version=[0,3,1];
+  if(k==='BP')manifest.dependencies[0].version=[0,3,1];
   files['manifest.json']=enc.encode(JSON.stringify(manifest));packs['Echo_'+k+'.mcpack']=zip(files)
  }
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([zip(packs)],{type:'application/octet-stream'}));a.download='Echo-Personal.mcaddon';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)

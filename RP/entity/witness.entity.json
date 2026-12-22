@@ -12,7 +12,13 @@
         "fracture": "textures/entity/echo/fracture",
         "double": "textures/entity/echo/double",
         "hound": "textures/entity/echo/hound",
-        "pig": "textures/entity/echo/pig"
+        "pig": "textures/entity/echo/pig",
+        "chicken": "textures/entity/echo/chicken",
+        "cow": "textures/entity/echo/cow",
+        "sheep": "textures/entity/echo/sheep",
+        "cat": "textures/entity/echo/cat",
+        "rabbit": "textures/entity/echo/rabbit",
+        "hollow": "textures/entity/echo/hollow"
       },
       "geometry": {
         "watcher": "geometry.echo.watcher",
@@ -20,7 +26,13 @@
         "fracture": "geometry.echo.fracture",
         "double": "geometry.echo.double",
         "hound": "geometry.echo.hound",
-        "pig": "geometry.echo.pig"
+        "pig": "geometry.echo.pig",
+        "chicken": "geometry.echo.chicken",
+        "cow": "geometry.echo.cow",
+        "sheep": "geometry.echo.sheep",
+        "cat": "geometry.echo.cat",
+        "rabbit": "geometry.echo.rabbit",
+        "hollow": "geometry.echo.hollow"
       },
       "animations": {
         "motion": "animation.echo.motion"

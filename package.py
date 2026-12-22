@@ -14,8 +14,8 @@ for k in ['BP','RP']:
   src[k+'/'+p]=b
  packs['Echo_'+k+'.mcpack']=zipped(files)
  data[k]={path:base64.b64encode(b).decode() for path,b in files.items()}
-(out/'Echo-0.2.mcaddon').write_bytes(zipped(packs))
+(out/'Echo-0.3.mcaddon').write_bytes(zipped(packs))
 (out/'Skin.html').write_text(Path('skin-template.html').read_text().replace('__FILES__',json.dumps(data)))
-for p in [*Path('src').glob('*.ts'),*map(Path,['art.py','gallery.py','package.py','package.json','package-lock.json','tsconfig.json','skin-template.html','check.js','check.sh','Guide.md','testskin.py','README.md','.gitignore'])]:
+for p in [*Path('src').glob('*.ts'),*map(Path,['art.py','gallery.py','package.py','package.json','package-lock.json','tsconfig.json','skin-template.html','check.js','check.sh','Guide.md','testskin.py','README.md','CLAUDE.md','.gitignore'])]:
  if p.is_file():src[str(p)]=p.read_bytes()
 (out/'Echo-Source.zip').write_bytes(zipped(src))

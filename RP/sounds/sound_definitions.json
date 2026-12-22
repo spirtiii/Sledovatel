@@ -45,6 +45,96 @@
           "stream": false
         }
       ]
+    },
+    "echo.breath": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/breath",
+          "stream": false
+        }
+      ]
+    },
+    "echo.hinge": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/hinge",
+          "stream": false
+        }
+      ]
+    },
+    "echo.glass": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/glass",
+          "stream": false
+        }
+      ]
+    },
+    "echo.wings": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/wings",
+          "stream": false
+        }
+      ]
+    },
+    "echo.chime": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/chime",
+          "stream": false
+        }
+      ]
+    },
+    "echo.scrape": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/scrape",
+          "stream": false
+        }
+      ]
+    },
+    "echo.pulse": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/pulse",
+          "stream": false
+        }
+      ]
+    },
+    "echo.rattle": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/rattle",
+          "stream": false
+        }
+      ]
+    },
+    "echo.crack": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/crack",
+          "stream": false
+        }
+      ]
+    },
+    "echo.snarl": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/snarl",
+          "stream": false
+        }
+      ]
     }
   }
 }

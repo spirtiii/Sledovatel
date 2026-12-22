@@ -9,7 +9,7 @@ with sync_playwright() as ps:
  p.set_input_files('#file','RP/textures/entity/echo/double.png')
  with p.expect_download(timeout=4000) as ev:p.click('#go',timeout=3000)
  ev.value.save_as('personal.mcaddon');b.close()
-for f in [out/'Echo-0.2.mcaddon',Path('personal.mcaddon')]:
+for f in [out/'Echo-0.3.mcaddon',Path('personal.mcaddon')]:
  with zipfile.ZipFile(f) as z:
   assert not z.testzip()
   for k in ('BP','RP'):
