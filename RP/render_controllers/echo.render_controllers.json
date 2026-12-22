@@ -1,0 +1,38 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.echo": {
+      "arrays": {
+        "geometries": {
+          "Array.forms": [
+            "Geometry.watcher",
+            "Geometry.crawler",
+            "Geometry.fracture",
+            "Geometry.double",
+            "Geometry.hound",
+            "Geometry.pig"
+          ]
+        },
+        "textures": {
+          "Array.skins": [
+            "Texture.watcher",
+            "Texture.crawler",
+            "Texture.fracture",
+            "Texture.double",
+            "Texture.hound",
+            "Texture.pig"
+          ]
+        }
+      },
+      "geometry": "Array.forms[query.property('echo:form')]",
+      "textures": [
+        "Array.skins[query.property('echo:form')]"
+      ],
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ]
+    }
+  }
+}

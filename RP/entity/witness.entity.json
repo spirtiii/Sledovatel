@@ -1,0 +1,38 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "echo:witness",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "watcher": "textures/entity/echo/watcher",
+        "crawler": "textures/entity/echo/crawler",
+        "fracture": "textures/entity/echo/fracture",
+        "double": "textures/entity/echo/double",
+        "hound": "textures/entity/echo/hound",
+        "pig": "textures/entity/echo/pig"
+      },
+      "geometry": {
+        "watcher": "geometry.echo.watcher",
+        "crawler": "geometry.echo.crawler",
+        "fracture": "geometry.echo.fracture",
+        "double": "geometry.echo.double",
+        "hound": "geometry.echo.hound",
+        "pig": "geometry.echo.pig"
+      },
+      "animations": {
+        "motion": "animation.echo.motion"
+      },
+      "scripts": {
+        "animate": [
+          "motion"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.echo"
+      ]
+    }
+  }
+}

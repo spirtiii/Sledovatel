@@ -1,0 +1,50 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "echo.step": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/step",
+          "stream": false
+        }
+      ]
+    },
+    "echo.tap": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/tap",
+          "stream": false
+        }
+      ]
+    },
+    "echo.knock": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/knock",
+          "stream": false
+        }
+      ]
+    },
+    "echo.count": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/count",
+          "stream": false
+        }
+      ]
+    },
+    "echo.scare": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/echo/scare",
+          "stream": false
+        }
+      ]
+    }
+  }
+}

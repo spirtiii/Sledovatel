@@ -1,0 +1,11 @@
+node_modules/
+engine/
+latest/
+__pycache__/
+personal.mcaddon
+preview.png
+log
+testlog
+.DS_Store
+.env
+download/Echo-Source.zip
