@@ -1,6 +1,8 @@
 import { dist, floor, add } from "./house.js";
 export function fresh() {
     return {
+        temper: 0,
+        village: 0,
         pardon: false,
         words: [],
         nick: "",

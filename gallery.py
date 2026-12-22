@@ -38,7 +38,7 @@ def model(name,angle=-26,tilt=-8):
   color=patch[(t[valid]*h).astype(int),(s[valid]*w).astype(int)]*light
   im[r,j,:3]=np.clip(color,0,255);im[r,j,3]=255
  return Image.fromarray(im[::-1])
-W,H=1920,1730
+W,H=1920,1320
 y,x=np.mgrid[0:H,0:W];r=.6*np.exp(-((y-540)/470)**2)+.36*(y/H)
 bg=Image.fromarray(np.uint8(np.stack([12+r*42,20+r*65,29+r*76],-1)))
 D=ImageDraw.Draw(bg)
@@ -46,12 +46,12 @@ def label(p,s,n,col='#e9e5d6',bold=False,anchor='la'):
  f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans'+('-Bold' if bold else '')+'.ttf',n)
  D.text(p,s,font=f,anchor=anchor,fill=col)
 gold='#f4bf71'
-label((76,45),'СЛЕДОВАТЕЛЬ',53,bold=True);label((1840,65),'ЧУЖОЙ ДОМ    /    BEDROCK    0.3',24,gold,True,'ra')
+label((76,45),'СЛЕДОВАТЕЛЬ',53,bold=True);label((1840,65),'ЗА ДЕРЕВЬЯМИ    /    BEDROCK    0.4',24,gold,True,'ra')
 D.line((76,133,1844,133),'#688290',2)
 for i,(k,title,sub,angle,mx,my) in enumerate([
- ('watcher','Наблюдатель','Берёзовая маска',-29,420,435),('watcher','Вид со спины','Окно между лопатками',150,400,435),('crawler','Ползущий','Ладони касаются земли',-48,540,392),
- ('fracture','Искажённый','Задержка около секунды',-24,320,350),('double','Двойник','Задержка 0,2 секунды',-24,310,350),('hound','Подменыш','Алые глаза, знакомый ошейник',-34,392,265),('pig','Свидетель','Два разных глаза',-35,368,250)]):
- cx=[321,856,1502,256,697,1167,1634][i];base=609 if i<3 else 1157
+ ('double','Незнакомец','Вид на опушке',-24,320,435),('watcher','Наблюдатель','Берёзовая маска',-29,420,435),('watcher','Вид со спины','Окно между лопатками',150,400,435),
+ ('fracture','Искажённый','Отражение в окне',-24,320,350),('crawler','Ползущий','Ладони касаются земли',-48,520,322),('hollow','Пустая маска','Последняя встреча',-18,400,350)]):
+ cx=[321,956,1552][i%3];base=609 if i<3 else 1157
  pic=model(k,angle);pic.thumbnail((mx,my),Image.Resampling.LANCZOS)
  shadow=Image.new('RGBA',(W,130))
  ImageDraw.Draw(shadow).ellipse((cx-pic.width*.55,45,cx+pic.width*.55,87),(3,7,12,175))
@@ -59,13 +59,4 @@ for i,(k,title,sub,angle,mx,my) in enumerate([
  bg.paste(pic,(cx-pic.width//2,base-pic.height),pic)
  label((cx,base+26),title,30,bold=True,anchor='ma');label((cx,base+71),sub,22,gold,anchor='ma')
 D.line((76,747,1844,747),'#688290',1)
-D.line((76,1300,1844,1300),'#688290',1)
-for i,(k,title,angle) in enumerate([('chicken','Курица',-35),('cow','Корова',-36),('sheep','Овца',-35),('cat','Кот',-35),('rabbit','Кролик',-36),('hollow','Пустая маска',-18)]):
- cx=185+i*310
- pic=model(k,angle);pic.thumbnail((260,275 if i==5 else 211),Image.Resampling.LANCZOS)
- shadow=Image.new('RGBA',(W,130))
- ImageDraw.Draw(shadow).ellipse((cx-pic.width*.55,45,cx+pic.width*.55,87),(3,7,12,175))
- shadow=shadow.filter(ImageFilter.GaussianBlur(14));bg.paste(shadow,(0,1526),shadow)
- bg.paste(pic,(cx-pic.width//2,1590-pic.height),pic)
- label((cx,1627),title,25,gold,True,'ma')
 bg.save(out/'Forms.png');bg.thumbnail((1060,800));bg.save('preview.png')

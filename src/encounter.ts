@@ -2,7 +2,7 @@ import { Player, Entity, Vector3 as V, world } from "@minecraft/server";
 import { Scene, Place } from "./events.js";
 import { Diary, predict, roads } from "./memory.js";
 import { add, dist, floor, stand, mid } from "./house.js";
-import { face, sight, walk, spot, prop, form } from "./motion.js";
+import { face, sight, walk, spot, prop } from "./motion.js";
 
 export type Moment = { place: Place; until: number };
 export type Act = { card: Scene; origin: V; where: V; at: number; switched: boolean; way?: V; seen: boolean };
@@ -136,7 +136,6 @@ export function perform(p: Player, e: Entity | undefined, act: Act, now: number)
       (k === "approach" && d < 2.5) ||
       (n === 30 && k !== "freeze" && k !== "rush"))
   ) {
-    form(e, s.next);
     act.switched = true;
     if (k === "blink" || k === "behind") {
       const jump = spot(p.dimension, sidePoint(p, "right", 4), 0, 1.5);

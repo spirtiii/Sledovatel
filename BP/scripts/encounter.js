@@ -1,7 +1,7 @@
 import { world } from "@minecraft/server";
 import { predict, roads } from "./memory.js";
 import { add, dist, floor, stand, mid } from "./house.js";
-import { face, sight, walk, spot, prop, form } from "./motion.js";
+import { face, sight, walk, spot, prop } from "./motion.js";
 export function nearby(p, m, now, moment) {
     const v = p.location, hour = world.getTimeOfDay(), list = ["any"];
     if (hour >= 13000 && hour < 23500)
@@ -136,7 +136,6 @@ export function perform(p, e, act, now) {
             (k === "stare" && looked && n >= 9) ||
             (k === "approach" && d < 2.5) ||
             (n === 30 && k !== "freeze" && k !== "rush"))) {
-        form(e, s.next);
         act.switched = true;
         if (k === "blink" || k === "behind") {
             const jump = spot(p.dimension, sidePoint(p, "right", 4), 0, 1.5);

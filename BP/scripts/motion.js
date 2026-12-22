@@ -1,4 +1,5 @@
-import { add, dist, floor, free, stand } from "./house.js";
+import { route, safeFoot } from "./navigation.js";
+import { add, dist, free, stand } from "./house.js";
 export const id = "echo:witness";
 export function sight(d, a, b) {
     const r = dist(a, b);
@@ -27,6 +28,8 @@ export function face(e, p) {
     e.setRotation({ x: 0, y: (-Math.atan2(p.x - a.x, p.z - a.z) * 180) / Math.PI });
 }
 export function prop(e, k, v) {
+    if (e.typeId !== id)
+        return;
     if (e.getProperty("echo:" + k) !== v)
         e.setProperty("echo:" + k, v);
 }
@@ -36,50 +39,16 @@ export function form(e, n) {
     prop(e, "duck", 0);
     prop(e, "hit", 0);
 }
-export function findStep(d, start, goal) {
-    // Small local path search. Air above each footstep prevents walking through walls.
-    const initial = add(floor(start), 0.5, 0, 0.5);
-    const bag = [{ p: initial, first: initial, cost: 0, score: 0 }];
-    let best = initial, delta = dist(initial, goal);
-    const seen = new Set();
-    for (let i = 0; bag.length && i < 44; i++) {
-        bag.sort((a, b) => b.score - a.score);
-        const cur = bag.pop();
-        const gap = dist(cur.p, goal);
-        if (gap < delta) {
-            best = cur.first;
-            delta = gap;
-        }
-        if (gap < 0.82)
-            break;
-        for (const [x, z] of [
-            [0, 1],
-            [0, -1],
-            [1, 0],
-            [-1, 0],
-        ]) {
-            for (const y of [0, 1, -1]) {
-                const p = add(cur.p, x, y, z), k = [p.x, p.y, p.z].join();
-                if (seen.has(k))
-                    break;
-                if (!stand(d, p))
-                    continue;
-                if (y === 1 && !free(d, add(cur.p, 0, 2)))
-                    continue;
-                if (y === -1 && !free(d, add(p, 0, 2)))
-                    continue;
-                seen.add(k);
-                bag.push({
-                    p,
-                    first: cur.cost ? cur.first : p,
-                    cost: cur.cost + 1,
-                    score: cur.cost + 1 + 1.32 * dist(p, goal),
-                });
-                break;
-            }
-        }
+const paths = new WeakMap();
+function nextStep(e, goal) {
+    let plan = paths.get(e);
+    if (!plan || dist(plan.goal, goal) > 2.6 || !plan.path.length) {
+        plan = { goal, path: route(e.dimension, e.location, goal, 80) };
+        paths.set(e, plan);
     }
-    return best;
+    while (plan.path.length && dist(e.location, plan.path[0]) < 0.18)
+        plan.path.shift();
+    return plan.path[0];
 }
 export function walk(e, goal, step, way) {
     const p = e.location, d = e.dimension;
@@ -93,13 +62,19 @@ export function walk(e, goal, step, way) {
         t =
             Math.abs(p.y - goal.y) < 0.8 && sight(d, a, b) && sight(d, add(a, 0, 1), add(b, 0, 1))
                 ? goal
-                : findStep(d, p, goal);
+                : nextStep(e, goal);
+    }
+    if (!t) {
+        prop(e, "walking", 0);
+        return;
     }
     const f = Math.min(1, step / Math.max(0.01, Math.hypot(t.x - p.x, t.z - p.z)));
     const next = { x: p.x + (t.x - p.x) * f, y: Math.floor(p.y), z: p.z + (t.z - p.z) * f };
-    for (const y of [0, 1, -1]) {
+    for (const y of [0, 1, -1, -2, -3]) {
         const n = add(next, 0, y);
-        if (!stand(d, n))
+        if (!safeFoot(d, n))
+            continue;
+        if (y < 0 && ![0, 1, ...(y <= -2 ? [-1] : []), ...(y <= -3 ? [-2] : [])].every((h) => free(d, add(next, 0, h))))
             continue;
         if (y === 1 && !free(d, add(p, 0, 2)))
             continue;
@@ -109,5 +84,6 @@ export function walk(e, goal, step, way) {
         return t === goal ? undefined : t;
     }
     prop(e, "walking", 0);
-    return findStep(d, p, goal);
+    paths.delete(e);
+    return nextStep(e, goal);
 }

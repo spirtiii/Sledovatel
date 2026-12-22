@@ -6,7 +6,7 @@ export const chapters = [
     day: 1,
     key: "word",
     name: "Чужой почерк",
-    task: "Напиши мне хоть слово. В дневнике выбери «Написать».",
+    task: "Напиши мне в чат через /echo:talk.",
     note: "На последней странице дневника уже стоит твоя подпись. Чернила ещё не высохли.",
     clue: "Я научился писать твоей рукой. Но с какой стороны ты держишь перо?",
   },
@@ -99,5 +99,17 @@ export function journal(m: Diary, today: number) {
     : wait
       ? "Следующая запись появится на " + c.day + "-й день. Улики можно собирать заранее."
       : "§6" + (index + 1) + " / 7  ·  " + c.name + "§r\n" + c.note + "\n\n§e" + c.task + "§r";
-  return "День " + day(m, today) + "  ·  Улики " + done + "/6  ·  Сцены " + m.discovered.length + "/100\n\n" + page;
+  return (
+    "День " +
+    day(m, today) +
+    "  ·  Улики " +
+    done +
+    "/6  ·  Сцены " +
+    m.discovered.length +
+    "/100   ·   Деревня " +
+    (m.village.toString(2).split("1").length - 1) +
+    "/5" +
+    "\n\n" +
+    page
+  );
 }

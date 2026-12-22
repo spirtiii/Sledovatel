@@ -1,3 +1,19 @@
+import { play, blink, score, silence } from "./atmosphere.js";
+import {
+  make,
+  replace,
+  kinds,
+  animalTag,
+  aimed,
+  lookout,
+  glance,
+  ground,
+  approachSpot,
+  behindView,
+  locals,
+  gather,
+} from "./stalking.js";
+import { huntStart } from "./navigation.js";
 import { Action, reply, clean, remember, forget, forms } from "./dialogue.js";
 import { chapters, day, ready, Mark, journal, endings } from "./story.js";
 import { scenes, choose, line, Place } from "./events.js";
@@ -14,9 +30,9 @@ import {
   CustomCommandParamType,
   CustomCommandStatus,
 } from "@minecraft/server";
-import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
+import { ActionFormData } from "@minecraft/server-ui";
 import { add, block, bounds, build, dist, floor, free, inside, mid, pos, stand } from "./house.js";
-import { Diary, fresh, learn, predict, roads } from "./memory.js";
+import { Diary, fresh, learn, roads } from "./memory.js";
 import { id, prop, face, form, sight, spot, walk } from "./motion.js";
 type Frame = { p: V; yaw: number; look: number; duck: boolean; jump: boolean; hit: boolean };
 type Mode =
@@ -33,6 +49,13 @@ type Mode =
   | "search"
   | "scare";
 type Run = {
+  owner: string;
+  privateUntil: number;
+  lastQuestion?: string;
+  villageEcho?: { until: number; at: V; sound: string };
+  stalled?: V;
+  withoutProgress: number;
+
   beats?: number;
   beatAt?: number;
   act?: Act;
@@ -88,9 +111,12 @@ function state(p: Player) {
     }
     r = {
       m,
+      owner: p.id,
+      privateUntil: 0,
+      withoutProgress: 0,
       mode: "idle",
       until: 0,
-      next: 240,
+      next: 450 + rnd(400),
       now: 0,
       trail: [],
       running: 0,
@@ -120,11 +146,7 @@ const pick = <T>(a: T[]) => a[rnd(a.length)];
 const tell = (p: Player, s: string) => p.sendMessage("§6[Следователь] §f" + s);
 const hint = (p: Player, s: string) => p.sendMessage("§7◇ " + s);
 const say = (p: Player, s: string) => p.onScreenDisplay.setActionBar("§e" + s);
-const sound = (p: Player, k: string, loc?: V) => {
-  try {
-    p.playSound("echo." + k, { volume: sessions.get(p.id)?.m.soft ? 0.25 : 0.8, location: loc });
-  } catch {}
-};
+const sound = (p: Player, k: string, loc?: V) => play(p, k, !!sessions.get(p.id)?.m.soft, loc);
 const night = (r: Run) => r.danger && world.getAllPlayers().length === 1;
 function remove(r: Run) {
   if (r.actor?.isValid)
@@ -136,6 +158,10 @@ function remove(r: Run) {
   r.act = undefined;
 }
 function rest(r: Run) {
+  silence(r.owner);
+  r.stalled = undefined;
+  r.withoutProgress = 0;
+  r.villageEcho = undefined;
   remove(r);
   r.beats = undefined;
   r.beatAt = undefined;
@@ -143,63 +169,143 @@ function rest(r: Run) {
   r.order = undefined;
   r.mode = "idle";
   r.rage = false;
-  r.next = r.now + (r.m.fast ? 60 + rnd(90) : 380 + rnd(330));
+  r.next = r.now + tempo(r);
   r.entry = 0;
   r.ask = 0;
 }
 function spawn(p: Player, r: Run, n: number, v: V, mode: Mode, sec: number) {
   remove(r);
-  const e = p.dimension.spawnEntity(id, v);
+  const e = make(p, n, v);
   r.actor = e;
   r.mode = mode;
   r.until = r.now + sec * 5;
   r.form = n;
-  e.setDynamicProperty("echo:owner", p.id);
-  form(e, n);
-  face(e, p.location);
   return e;
 }
-function watch(p: Player, r: Run, n = 0) {
-  const d = p.dimension,
-    c = p.location;
-  const track = roads(r.m, c).find((t) => t.n > 1 && stand(d, t.p) && dist(c, t.p) < 24);
-  const v = track?.p ?? spot(d, c, 9, 21, n === 0);
+function dateOf(r: Run) {
+  return day(r.m, world.getDay());
+}
+function canHunt(r: Run) {
+  return dateOf(r) >= 7;
+}
+function tempo(r: Run) {
+  const n = dateOf(r);
+  return n < 3 ? 640 + rnd(550) : r.m.fast ? 110 + rnd(120) : n < 5 ? 580 + rnd(520) : 400 + rnd(510);
+}
+function disguise(p: Player, r: Run, n = pick([5, 6, 7, 8])) {
+  if (!r.actor?.isValid) return;
+  r.actor = replace(p, r.actor, n);
+  r.form = n;
+  r.mode = "animal";
+  r.until = r.now + 190 + rnd(130);
+  r.act = undefined;
+  r.way = undefined;
+}
+function watch(p: Player, r: Run, n = 3, manual = false) {
+  const v = lookout(p, !manual && dateOf(r) < 3) ?? (manual ? approachSpot(p) : undefined);
   if (!v) return false;
-  spawn(p, r, n, v, "watch", 21);
-  sound(p, "knock", v);
+  spawn(p, r, n, v, "watch", 42);
   return true;
 }
 function animal(p: Player, r: Run, dog: boolean) {
   const d = p.dimension;
-  const wolf = dog
-    ? d
-        .getEntities({ type: "minecraft:wolf", location: p.location, maxDistance: 18 })
-        .find((w) => w.getComponent("minecraft:tameable")?.tamedToPlayerId === p.id)
-    : undefined;
-  const v = wolf ? add(wolf.location, 1, 0, 0) : spot(d, p.location, 5, 11);
+  const wolf =
+    dog && night(r)
+      ? d
+          .getEntities({ type: "minecraft:wolf", location: p.location, maxDistance: 18 })
+          .find((w) => w.getComponent("minecraft:tameable")?.tamedToPlayerId === p.id)
+      : undefined;
+  const v = wolf?.location ?? approachSpot(p);
   if (!v) return false;
-  const e = spawn(p, r, dog ? 4 : 5, stand(d, v) ? v : (spot(d, p.location, 3, 7) ?? p.location), "animal", 44);
-  if (wolf) {
+  const e = spawn(p, r, dog ? 4 : pick([5, 6, 7, 8]), v, "animal", 50);
+  if (wolf && night(r)) {
     e.nameTag = wolf.nameTag;
-    if (night(r)) {
-      e.teleport(wolf.location);
-      wolf.kill();
-    }
+    wolf.kill();
   }
   return true;
 }
+function village(p: Player, r: Run, variant = rnd(5)) {
+  const { villagers, guards, herd } = locals(p);
+  if (villagers.length < 2 && !(villagers.length && guards.length)) return false;
+  const center = villagers[0].location;
+  const candidates = [...villagers, ...guards, ...herd]
+    .map((e) => spot(p.dimension, e.location, 2, 6))
+    .filter((v): v is V => !!v && dist(v, p.location) > 9 && behindView(p, v) && !!ground(p.dimension, v));
+  const where = candidates[0] ?? lookout(p, false);
+  if (!where && variant !== 0) return false;
+  if (variant === 0) {
+    sound(p, "bell", center);
+    gather([...villagers, ...guards], p.location);
+    r.villageEcho = { until: r.now + 18, at: center, sound: "refusal" };
+  } else if (variant === 1) {
+    spawn(p, r, 3, where!, "watch", 28);
+    gather([...guards, ...villagers], where!);
+    sound(p, "iron", guards[0]?.location ?? center);
+  } else if (variant === 2) {
+    const familiar = herd.find((e) => kinds.indexOf(e.typeId) >= 5);
+    spawn(p, r, familiar ? kinds.indexOf(familiar.typeId) : 6, where!, "animal", 48);
+    gather(herd, where!);
+    sound(p, "chest", center);
+  } else if (variant === 3) {
+    const e = spawn(p, r, 3, where!, "watch", 35);
+    face(e, center);
+    sound(p, "hinge", center);
+    r.villageEcho = { until: r.now + 22, at: where!, sound: "knock" };
+  } else {
+    spawn(p, r, 3, where!, "watch", 21);
+    gather(villagers, where!);
+    sound(p, "refusal", center);
+    r.villageEcho = { until: r.now + 32, at: where!, sound: "bell" };
+  }
+  r.m.village |= 1 << variant;
+  save(p, r);
+  return true;
+}
+function stalk(p: Player, r: Run, e: Entity) {
+  // A direct crosshair hit is the only trigger for a watcher to change shape.
+  if (aimed(p, e)) {
+    disguise(p, r);
+    return;
+  }
+  const a = e.location;
+  if (r.now % 5 === 0) {
+    if (sight(e.dimension, add(a, 0, 1.56), p.getHeadLocation())) face(e, p.location);
+    if (dist(a, p.location) < 11 && behindView(p, a)) {
+      rest(r);
+      return;
+    }
+    if (dist(a, p.location) > 35 && behindView(p, a)) {
+      const v = lookout(p, dateOf(r) <= 2);
+      if (v) e.teleport(v);
+      else rest(r);
+    }
+    if (dateOf(r) >= 3 && r.now % 25 === 0) {
+      const { herd, guards } = locals(p);
+      gather(
+        [...herd, ...guards].filter((m) => dist(m.location, a) < 10),
+        a,
+      );
+    }
+  }
+}
+
 function mirror(p: Player, r: Run, exact = false) {
-  const v = spot(p.dimension, p.location, 7, 13);
+  const v = approachSpot(p, 10, 17);
   if (!v) return false;
   spawn(p, r, exact ? 3 : 2, v, "mirror", 28);
   if (exact) tell(p, r.m.hello + ", " + p.name + ".");
   return true;
 }
-function patrol(p: Player, r: Run) {
+function patrol(p: Player, r: Run, hidden = false) {
   const m = r.m,
     d = p.dimension;
   for (const start of roads(m, p.location)) {
-    if (start.n < 2 || !stand(d, start.p)) continue;
+    if (
+      start.n < 2 ||
+      !stand(d, start.p) ||
+      (hidden && (!behindView(p, start.p) || dist(p.location, start.p) < 12 || !ground(d, start.p)))
+    )
+      continue;
     const path: V[] = [];
     let t = start;
     for (let i = 0; i < 9 && t.next; i++) {
@@ -216,10 +322,14 @@ function patrol(p: Player, r: Run) {
     tell(p, m.hello + " Я сегодня пойду вместо тебя.");
     return true;
   }
-  hint(p, "Пройди дважды одной дорогой длиной хотя бы 15 блоков и останься рядом.");
+  if (!hidden) hint(p, "Пройди дважды одной дорогой длиной хотя бы 15 блоков и останься рядом.");
   return false;
 }
-function hunt(p: Player, r: Run, rage = false, trap = false) {
+function hunt(p: Player, r: Run, rage = false, trap = false, automatic = false) {
+  if (!canHunt(r)) {
+    if (!automatic) hint(p, "Прятки откроются на седьмой день.");
+    return false;
+  }
   const m = r.m,
     d = p.dimension;
   let v: V | undefined;
@@ -232,14 +342,19 @@ function hunt(p: Player, r: Run, rage = false, trap = false) {
           v = at;
       }
   }
-  v = v ?? spot(d, p.location, 8, 17);
+  v = v ?? huntStart(p);
   if (!v) {
-    hint(p, "Слишком тесно для охоты.");
+    if (!automatic) hint(p, "Нет проходимой тропы для охоты.");
     return false;
   }
   const sec = trap ? 6 : rage ? 10 : 17;
   spawn(p, r, trap ? 2 : 3, v, "hide", sec);
   r.rage = rage;
+  r.m.hunted = world.getDay();
+  r.withoutProgress = 0;
+  r.stalled = undefined;
+  score(p, r.m.soft);
+  save(p, r);
   r.ask = 0;
   r.last = undefined;
   r.seen = 0;
@@ -352,6 +467,8 @@ async function storyPage(p: Player, r: Run) {
     rest(r);
     m.ending = 0;
     m.started = world.getDay();
+    m.hunted = undefined;
+    m.temper = 0;
     m.marks = [];
     m.quiet = false;
     m.entered = false;
@@ -371,7 +488,8 @@ function faceFlash(p: Player, r: Run, lethal: boolean, variant = rnd(4)) {
   const y = [1.83, 1.72, 2.7, 0.76][variant];
   const ahead = add(a, v.x * 1.14, v.y * 1.14 - y, v.z * 1.14);
   if (!m.soft) {
-    const e = r.actor?.isValid ? r.actor : spawn(p, r, which, ahead, r.mode, 1);
+    const e = r.actor?.isValid ? replace(p, r.actor, which) : spawn(p, r, which, ahead, r.mode, 1);
+    r.actor = e;
     form(e, which);
     prop(e, "hit", 1);
     e.teleport(ahead);
@@ -397,7 +515,10 @@ function haunt(p: Player, r: Run, index?: number) {
   const i = index ?? choose(m, [place]);
   const card = scenes[i];
   if (!card) return false;
-  const at = anchor(p, m, card);
+  if (index === undefined && dateOf(r) < 7 && ["rush", "behind", "still", "freeze"].includes(card.trick))
+    return false;
+  const at =
+    index === undefined && card.trick !== "sound" ? (lookout(p, false) ?? approachSpot(p)) : anchor(p, m, card);
   if (!at) return false;
   rest(r);
   const start = m.ending === 2 && rnd(2) === 0 ? 3 : card.mask;
@@ -417,11 +538,24 @@ function sceneTick(p: Player, r: Run) {
     rest(r);
     return;
   }
+  if (
+    r.actor?.isValid &&
+    r.actor.typeId === id &&
+    ["stare", "blink", "swap", "vanish"].includes(a.card.trick) &&
+    aimed(p, r.actor)
+  ) {
+    disguise(p, r);
+    return;
+  }
   const result = perform(p, r.actor, a, r.now);
   if (r.now === a.at + 6 || (result === "end" && r.now < a.at + 6)) tell(p, line(a.card, r.m, p.name));
   if (result === "end") rest(r);
   if (result === "echo") sound(p, a.card.cue, r.now === a.at + 16 ? p.location : a.where);
-  if (result === "swap") sound(p, "scrape", r.actor?.location);
+  if (result === "swap" && r.actor?.isValid) {
+    r.actor = replace(p, r.actor, a.card.next);
+    r.form = a.card.next;
+    sound(p, "scrape", r.actor.location);
+  }
   if (result === "shock")
     faceFlash(p, r, false, a.card.next === 11 ? 0 : a.card.mask === 4 ? 3 : a.card.mask === 0 ? 2 : 1);
 }
@@ -458,14 +592,15 @@ function orders(p: Player, r: Run, act: Action, mask?: number) {
   const n = mask ?? (e?.isValid ? r.form : m.pet);
   if (n >= 4 && n <= 10) m.pet = n;
   if (!e?.isValid || dist(p.location, e.location) > 30) {
-    const v = spot(d, p.location, 5, 10) ?? spot(d, p.location, 2, 5);
+    const v = approachSpot(p, 6, 11) ?? spot(d, p.location, 6, 10);
     if (!v) {
       tell(p, "Тут слишком тесно.");
       return;
     }
     e = spawn(p, r, n, v, "order", 60);
   } else {
-    form(e, n);
+    e = replace(p, e, n);
+    r.actor = e;
     e.nameTag = "";
     r.mode = "order";
     r.form = n;
@@ -521,7 +656,7 @@ function knocking(p: Player, r: Run) {
   r.beats = 2 + rnd(4);
   r.beatAt = r.now + 10;
   r.until = r.now + 135;
-  hint(p, "Слушай и считай вспышки ромба. Ответь цифрой через перо или /echo:talk. Время на ответ — 20 секунд.");
+  hint(p, "Слушай и считай вспышки ромба. Ответь цифрой в чате через /echo:talk. Время на ответ — 20 секунд.");
 }
 function beatsTick(p: Player, r: Run) {
   const elapsed = r.now - r.beatAt!;
@@ -574,11 +709,17 @@ function respond(p: Player, r: Run, raw: string, answer = false) {
   }
   const asked = answer || r.ask > 0;
   r.ask = 0;
-  if (asked) m.hello = Array.from(text).slice(0, 40).join("");
-  const result = reply(m, text, p.name);
+  const context = asked ? r.lastQuestion : undefined;
+  r.lastQuestion = undefined;
+  const result = reply(m, text, p.name, context);
   const a = result.action;
   if (asked && a !== "forget") remember(m, text);
   if (a !== "forget" && m.words.length) stamp(p, r, "word");
+  if (result.action === "hunt" && !canHunt(r)) {
+    tell(p, "Ты ещё не знаешь, где здесь прятаться. До седьмого дня.");
+    save(p, r);
+    return;
+  }
   tell(p, result.line);
   save(p, r);
   if (a === "story") hint(p, journal(m, world.getDay()));
@@ -608,42 +749,56 @@ function respond(p: Player, r: Run, raw: string, answer = false) {
   else if (a === "fright") faceFlash(p, r, false);
   save(p, r);
 }
-async function write(p: Player, r: Run) {
-  r.busy = true;
-  try {
-    const result = await new ModalFormData()
-      .title("Письмо Следователю")
-      .textField(
-        "«иди сюда», «иди туда», «жди», «стань котом», «помощь». Не вводи личные данные. Последние 12 фраз остаются в мире.",
-        "Твоя реплика",
-      )
-      .submitButton("Отправить")
-      .show(p);
-    if (p.isValid && sessions.get(p.id) === r && !result.canceled)
-      respond(p, r, String(result.formValues?.[0] ?? ""));
-  } finally {
-    r.busy = false;
-  }
+function chatHelp(p: Player) {
+  hint(p, 'Ответ в строке чата — /echo:talk "твой ответ". Без кавычек можно написать до восьми слов.');
+}
+function deliver(p: Player, text: string) {
+  system.run(() => {
+    if (p.isValid) respond(p, state(p), text);
+  });
 }
 system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   customCommandRegistry.registerCommand(
     {
       name: "echo:talk",
-      description: "Написать Следователю. Фразу из нескольких слов заключи в кавычки.",
+      description: "Ответить Следователю",
       permissionLevel: CommandPermissionLevel.Any,
       cheatsRequired: false,
       mandatoryParameters: [{ name: "message", type: CustomCommandParamType.String }],
+      optionalParameters: Array.from({ length: 7 }, (_, i) => ({
+        name: "word" + (i + 2),
+        type: CustomCommandParamType.String,
+      })),
     },
-    (origin, message: string) => {
+    (origin, ...words: string[]) => {
       const p = origin.sourceEntity;
       if (!(p instanceof Player)) return;
-      system.run(() => {
-        if (p.isValid) respond(p, state(p), message);
-      });
+      deliver(p, words.filter(Boolean).join(" "));
       return { status: CustomCommandStatus.Success };
     },
   );
 });
+// In the optional Beta APIs pack only, route addressed messages and solo replies.
+// Do not consume unaddressed multiplayer chat or ordinary conversations.
+type Incoming = { sender: Player; message: string; cancel: boolean };
+function chatInput(ev: Incoming) {
+  const p = ev.sender,
+    r = sessions.get(p.id);
+  const directed = /^\s*(?:следователь[,:! ]+|!с\s+|!\s*)/i;
+  if (!r || !ev.message.trim()) return;
+  const solo = world.getAllPlayers().length === 1;
+  if (!directed.test(ev.message) && !(solo && (r.ask > r.now || r.mode === "knock" || r.privateUntil > r.now)))
+    return;
+  const text = clean(ev.message.replace(directed, ""));
+  if (!text) return;
+  ev.cancel = true;
+  deliver(p, text);
+}
+const optional = (
+  world.beforeEvents as unknown as { chatSend?: { subscribe: (fn: (e: Incoming) => void) => void } }
+).chatSend;
+if (optional) optional.subscribe(chatInput);
+
 function search(p: Player, r: Run, e: Entity) {
   const v = p.location,
     d = p.dimension,
@@ -683,7 +838,32 @@ function search(p: Player, r: Run, e: Entity) {
       tell(p, pick(["Я знаю эту тропу.", "Ты обычно сворачиваешь здесь.", "Сделай ещё шаг.", "Ты всё ещё там?"]));
   }
   const goal = r.last ?? r.heard;
-  if (goal) r.way = walk(e, goal, r.last ? (r.rage ? 1 : 0.86) : 0.58, r.way);
+  if (goal) {
+    r.way = walk(e, goal, r.last ? (r.rage ? 1 : 0.86) : 0.58, r.way);
+    if (!r.stalled || dist(c, r.stalled) > 1.15) {
+      r.stalled = c;
+      r.withoutProgress = 0;
+    } else if (++r.withoutProgress >= 11) {
+      r.withoutProgress = 0;
+      r.stalled = undefined;
+      r.way = undefined;
+      r.heard = spot(d, c, 3, 7);
+      r.last = undefined;
+      r.searchAt = r.now + 30;
+      if (!visible && behindView(p, c) && (!ground(d, c) || !r.heard)) {
+        const alternate = huntStart(p);
+        if (alternate) {
+          e.teleport(alternate);
+          r.heard = undefined;
+        }
+      } else sound(p, "knock", c);
+    }
+  }
+  if (r.until - r.now === 85) {
+    blink(p, r.m.soft);
+    tell(p, "Слышу, как ты дышишь.");
+  }
+
   if (r.now % 5 === 0) {
     say(
       p,
@@ -733,7 +913,8 @@ function tickActor(p: Player, r: Run) {
       r.mode = "search";
       r.until = r.now + (r.rage ? 95 : 60) * 5;
       r.heard = undefined;
-      tell(p, "Я иду.");
+      tell(p, "Я найду тебя.");
+      blink(p, r.m.soft);
       sound(p, "knock", a);
     } else if (r.now % 5 === 0)
       say(p, "Спрячься · " + Math.ceil((r.until - r.now) / 5) + " с · за стеной двигайся крадучись");
@@ -766,19 +947,9 @@ function tickActor(p: Player, r: Run) {
     }
     if (r.points.length) r.way = walk(e, r.points[0], 0.64, r.way);
   } else if (r.mode === "watch") {
-    face(e, p.location);
-    if (dist(a, p.location) < 5) {
-      r.form = pick([5, 6, 7, 8, 9, 10]);
-      form(e, r.form);
-      r.mode = "animal";
-      r.until = r.now + 110;
-    }
+    stalk(p, r, e);
   } else if (r.mode === "animal") {
-    if (dist(a, p.location) > 3.5) r.way = walk(e, p.location, 0.42, r.way);
-    else {
-      prop(e, "walking", 0);
-      face(e, p.location);
-    }
+    glance(e, p, r.now);
   } else if (r.mode === "mirror") {
     const t = r.trail;
     const i = t.length - 1 - (r.form === 3 ? 1 : 4);
@@ -846,8 +1017,13 @@ function retaliate(p: Player, r: Run, blast: boolean) {
 }
 function penalty(p: Player, r: Run) {
   r.ask = 0;
+  r.lastQuestion = undefined;
   r.m.miss++;
   save(p, r);
+  if (!canHunt(r)) {
+    tell(p, "Запомню твоё молчание.");
+    return;
+  }
   if (r.m.miss % 3 === 0 && retaliate(p, r, true)) {
     tell(p, "Теперь у тебя тоже нет стены.");
     watch(p, r);
@@ -856,48 +1032,27 @@ function penalty(p: Player, r: Run) {
     watch(p, r);
   } else zombies(p);
 }
-async function question(p: Player, r: Run) {
+function question(p: Player, r: Run) {
   if (r.busy || r.ask) return;
   const q = pick([
-    "Как ты здороваешься?",
-    "Что скажешь, если увидишь себя в окне?",
-    "Как позовёшь меня домой?",
-    "Что ты говоришь своей собаке?",
-    "Что обычно пишешь друзьям при встрече?",
+    "Ты оставлял дверь открытой?",
+    "Ты слышал шаги у окна?",
+    "Как мне тебя называть?",
     "Какую фразу мне спрятать под полом?",
-    "Как ты отличишь меня от себя?",
-    "Какую дорогу мне нельзя повторять?",
     "Кто стучит в твою дверь?",
-    "Кем мне стать, чтобы ты меня впустил?",
+    "Ты узнал меня в деревне?",
+    "Ты замечаешь, когда пропадает одна овца?",
+    "Чего ты боишься?",
+    "Как отличить твой дом от моего?",
   ]);
-  r.busy = true;
   r.ask = r.now + 200;
-  tell(p, q + " У тебя 40 секунд.");
-  try {
-    const result = await new ModalFormData()
-      .title("Следователь")
-      .textField(q + "\n§7Я запомню эту реплику. Не пиши личные данные. Молчание разозлит меня.", "Короткий ответ")
-      .submitButton("Ответить")
-      .show(p);
-    if (!p.isValid || !r.ask || sessions.get(p.id) !== r) return;
-    if (result.cancelationReason === "UserBusy") {
-      r.ask = 0;
-      r.next = r.now + 80;
-      return;
-    }
-    const text = String(result.formValues?.[0] ?? "")
-      .replace(/[§\x00-\x1f]/g, "")
-      .trim()
-      .slice(0, 40);
-    if (text) {
-      respond(p, r, text, true);
-    } else hint(p, "Он ждёт. Пока идёт отсчёт, можно ответить через дневник.");
-  } catch {
-    r.ask = 0;
-  } finally {
-    r.busy = false;
-  }
+  r.lastQuestion = q;
+  tell(p, q + " §7У тебя 40 секунд.");
+  if (optional)
+    hint(p, world.getAllPlayers().length === 1 ? "Просто ответь в чате." : "Напиши в чат «! твой ответ».");
+  else chatHelp(p);
 }
+
 function recordCopy(p: Player, r: Run, v?: V, manual = false) {
   const m = r.m;
   if (!m.home) {
@@ -922,38 +1077,59 @@ function recordCopy(p: Player, r: Run, v?: V, manual = false) {
   if (manual) hint(p, "Угол копии · " + pos(out.a));
 }
 function autoEvent(p: Player, r: Run) {
-  r.next = r.now + (r.m.fast ? 60 + rnd(90) : 380 + rnd(350));
-  const age = r.m.age;
-  if (r.m.ending === 2 && rnd(3) === 0) {
-    mirror(p, r, true);
-    return;
-  }
-  if ((age > 52 || r.m.fast) && (rnd(100) < 56 || (r.moment && r.moment.until > r.now))) {
-    if (haunt(p, r)) return;
-  }
-  if (age < 130) {
+  const m = r.m,
+    n = dateOf(r);
+  r.next = r.now + tempo(r);
+  if (n < 3) {
     watch(p, r);
     return;
   }
-  if (age < 260) {
-    mirror(p, r);
+  if (n >= 4 && (m.village === 0 || rnd(3) === 0) && village(p, r)) return;
+  if (n === 3) {
+    if (rnd(2) === 0) watch(p, r);
+    else sound(p, pick(["step", "hinge", "cave"]), sidePoint(p, "back", 6));
     return;
   }
-  const n = rnd(age >= 720 ? 10 : 9);
-  if (n < 2) watch(p, r, n);
-  else if (n === 2 || n === 3) animal(p, r, n === 2);
-  else if (n === 4) void question(p, r);
-  else if (n === 5) {
-    const v = predict(r.m);
-    if (v && stand(p.dimension, v) && dist(p.location, v) > 3) spawn(p, r, 3, v, "watch", 26);
-    else watch(p, r, 2);
-  } else if (n === 6 && roads(r.m, p.location).some((t) => t.n > 1 && t.next)) patrol(p, r);
-  else if (n === 6) {
-    sound(p, "knock");
-    tell(p, r.m.hello + " Ты дома?");
-  } else if (n < 9) mirror(p, r, age > 480);
-  else hunt(p, r);
+  const roll = rnd(100);
+  if (
+    n >= 7 &&
+    world.getTimeOfDay() >= 13000 &&
+    world.getTimeOfDay() < 23000 &&
+    m.hunted !== world.getDay() &&
+    roll < (m.temper >= 2 ? 28 : 12)
+  ) {
+    if (hunt(p, r, m.temper >= 2, false, true)) return;
+  }
+  if (n >= 5 && m.ending === 2 && roll < 34) {
+    mirror(p, r, true);
+    return;
+  }
+  if (roll < 24) {
+    watch(p, r);
+    return;
+  }
+  if (roll < 40) {
+    animal(p, r, n >= 7 && rnd(3) === 0);
+    return;
+  }
+  if (n >= 5 && roll < 54) {
+    question(p, r);
+    return;
+  }
+  if (n >= 5 && roll < 65) {
+    mirror(p, r, true);
+    return;
+  }
+  if (
+    n >= 6 &&
+    roll < 71 &&
+    roads(m, p.location).some((t) => t.n > 1 && t.next && behindView(p, t.p) && dist(p.location, t.p) > 12)
+  ) {
+    if (patrol(p, r, true)) return;
+  }
+  if (!haunt(p, r)) watch(p, r);
 }
+
 function occasion(p: Player, r: Run, place: Place) {
   if (r.m.quiet || r.mode !== "idle" || r.ask || r.busy || p.dimension.id !== "minecraft:overworld") return;
   r.moment = { place, until: r.now + 68 };
@@ -967,7 +1143,7 @@ async function menu(p: Player, r: Run) {
     "Ползущий",
     "Повторяй за мной",
     "Идеальная копия",
-    "Пёс с красными глазами",
+    "Волк",
     "Свинья",
     "Вопрос Следователя",
     "Начать прятки",
@@ -980,7 +1156,7 @@ async function menu(p: Player, r: Run) {
   ];
   buttons.push("Сыграть в стук");
   buttons.unshift(
-    "Написать Следователю",
+    "Как написать в чат",
     "История и настройки",
     "Случайная сцена",
     "Призвать животное",
@@ -991,7 +1167,7 @@ async function menu(p: Player, r: Run) {
   try {
     const ask = !!r.ask;
     const ui = new ActionFormData()
-      .title("Следователь • 0.3")
+      .title("Следователь • 0.4")
       .body(
         "Тропы · " +
           Object.keys(m.trails).length +
@@ -1011,21 +1187,11 @@ async function menu(p: Player, r: Run) {
     )
       return;
     const i = result.selection - (ask ? 1 : 0) - 6;
-    if (i === -7) {
-      if (!r.ask) return;
-      const reply = await new ModalFormData()
-        .title("Ответ")
-        .textField("Ответь ему, пока он не ушёл", "Короткая фраза")
-        .show(p);
-      const phrase = String(reply.formValues?.[0] ?? "")
-        .replace(/[§\x00-\x1f]/g, "")
-        .trim()
-        .slice(0, 40);
-      if (p.isValid && r.ask && phrase) respond(p, r, phrase, true);
-      return;
-    }
-    if (i === -6) {
-      await write(p, r);
+    if (i === -7 || i === -6) {
+      if (optional) {
+        r.privateUntil = r.now + 200;
+        hint(p, "Введи в чат «! сообщение». В одиночной игре 40 секунд можно без префикса.");
+      } else chatHelp(p);
       return;
     }
     if (i === -5) {
@@ -1154,14 +1320,14 @@ async function menu(p: Player, r: Run) {
     } else {
       rest(r);
       let ok = true;
-      if (i <= 1) ok = watch(p, r, i);
+      if (i <= 1) ok = watch(p, r, i, true);
       if (i === 2 || i === 3) ok = mirror(p, r, i === 3);
       if (i === 4 || i === 5) ok = animal(p, r, i === 4);
       if (i === 6) {
         r.busy = false;
         await question(p, r);
       }
-      if (i === 7) ok = hunt(p, r);
+      if (i === 7) hunt(p, r);
       if (i === 13) patrol(p, r);
       if (i === 14) {
         tell(p, "Сосчитай удары. Угадаешь — один раз отпущу.");
@@ -1184,6 +1350,11 @@ function tick(p: Player, r: Run) {
     return;
   }
   r.now++;
+  if (r.villageEcho && r.villageEcho.until <= r.now) {
+    if (!m.quiet && dateOf(r) >= 4) sound(p, r.villageEcho.sound, r.villageEcho.at);
+    r.villageEcho = undefined;
+  }
+
   const a = p.location,
     rot = p.getRotation();
   if (r.slept && !p.isSleeping) occasion(p, r, "wake");
@@ -1201,7 +1372,12 @@ function tick(p: Player, r: Run) {
     : undefined;
   if (held === "minecraft:feather") {
     r.feather = (r.feather ?? 0) + 1;
-    if (r.feather === 7 && !r.busy) void write(p, r).catch((e) => console.warn(String(e)));
+    if (r.feather === 7 && !r.busy) {
+      if (optional) {
+        r.privateUntil = r.now + 200;
+        hint(p, "Пиши в чат. В одиночной игре — без префикса 40 секунд, в общей — с !");
+      } else chatHelp(p);
+    }
   } else r.feather = 0;
   if (rot.x > 64 && held === "minecraft:stick") {
     if (++r.stick === 8 && !r.busy) void menu(p, r);
@@ -1215,7 +1391,7 @@ function tick(p: Player, r: Run) {
   }
   if (length > 0.27) r.running++;
   else if (length < 0.04) {
-    if (!m.quiet && r.running > 6 && r.mode === "idle" && rnd(3) === 0) {
+    if (!m.quiet && dateOf(r) >= 3 && r.running > 6 && r.mode === "idle" && rnd(3) === 0) {
       const v = p.getViewDirection(),
         loc = add(a, -v.x * 2, 0, -v.z * 2);
       system.runTimeout(() => {
@@ -1234,10 +1410,16 @@ function tick(p: Player, r: Run) {
   });
   if (t.length > 14) t.shift();
   if (r.ask && r.now >= r.ask) penalty(p, r);
-  else if (r.ask && r.now % 5 === 0) say(p, "Он ждёт ответ · " + Math.ceil((r.ask - r.now) / 5) + " с");
+  else if (r.ask && r.ask - r.now === 50) tell(p, "Десять секунд.");
   if (r.mode !== "idle") tickActor(p, r);
   if (m.quiet || r.busy || r.ask || p.isSleeping) return;
-  if (m.copy && !m.entered && inside(m.copy, a, 1) && !["hide", "search", "scare", "flash"].includes(r.mode)) {
+  if (
+    canHunt(r) &&
+    m.copy &&
+    !m.entered &&
+    inside(m.copy, a, 1) &&
+    !["hide", "search", "scare", "flash"].includes(r.mode)
+  ) {
     if (++r.entry >= 6 && hunt(p, r, true, true)) {
       m.entered = true;
       save(p, r);
@@ -1248,7 +1430,7 @@ function tick(p: Player, r: Run) {
     m.auto &&
     m.home &&
     !m.copy &&
-    m.age >= 480 &&
+    dateOf(r) >= 6 &&
     r.now > r.retry &&
     r.now % 10 === 0 &&
     dist(mid(m.home), a) < 22
@@ -1264,14 +1446,14 @@ world.afterEvents.playerSpawn.subscribe(({ player: p, initialSpawn }) => {
   if (initialSpawn)
     hint(
       p,
-      "Следователь 0.3 • Присядь на 2 секунды. Перо — написать, палка и взгляд вниз — дневник. Играй на копии мира.",
+      "Следователь 0.4 • Палка, приседание и взгляд вниз — дневник. Перо — подсказка для чата. Играй на копии мира.",
     );
 });
 world.beforeEvents.playerLeave.subscribe(({ player: p }) => {
   const r = sessions.get(p.id);
   if (!r) return;
   sessions.delete(p.id);
-  system.run(() => remove(r));
+  system.run(() => rest(r));
 });
 world.afterEvents.entityDie.subscribe(({ deadEntity: e }) => {
   if (e.typeId === "minecraft:player") {
@@ -1318,6 +1500,7 @@ world.afterEvents.playerBreakBlock.subscribe(({ player: p, block: b }) => {
   if (
     m.quiet ||
     r.mode === "scare" ||
+    !canHunt(r) ||
     !m.copy ||
     b.dimension.id !== "minecraft:overworld" ||
     !inside(m.copy, b.location)
@@ -1346,7 +1529,8 @@ system.runInterval(() => {
     }
 }, 4);
 system.runInterval(() => {
-  for (const e of world.getDimension("overworld").getEntities({ type: id })) {
+  const d = world.getDimension("overworld");
+  for (const e of [...d.getEntities({ type: id }), ...d.getEntities({ tags: [animalTag] })]) {
     const owner = e.getDynamicProperty("echo:owner");
     if (typeof owner === "string" && sessions.get(owner)?.actor?.id !== e.id) e.remove();
   }

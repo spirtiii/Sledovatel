@@ -64,13 +64,14 @@ export function forget(m: Diary) {
   m.fear = "";
   m.hello = "Привет";
   m.pet = 6;
+  m.temper = 0;
 }
 export function remember(m: Diary, message: string) {
   const line = clean(message);
   if (!line) return;
   m.words = [...m.words.filter((s) => s !== line), line].slice(-12);
 }
-export function reply(m: Diary, raw: string, name: string): Reply {
+export function reply(m: Diary, raw: string, name: string, question?: string): Reply {
   const text = clean(raw);
   const q = text
     .toLowerCase()
@@ -114,6 +115,98 @@ export function reply(m: Diary, raw: string, name: string): Reply {
   if (q.startsWith("я боюсь ")) {
     m.fear = tail(/^я боюсь[\s:,-]+/i);
     return say("Тогда почему у тебя за спиной слышно именно это?");
+  }
+  // Match whole Russian words, including common inflections and punctuation.
+  // Don't misread quoted names, negation, or casual emphasis as abuse.
+  const norm = q.replace(/([а-я])\1{2,}/g, "$1").replace(/\s+/g, " ");
+  const tokens = norm.split(" ");
+  const has = (rx: RegExp) => tokens.some((s) => rx.test(s));
+  const negative = /(^| )(не|нет|никак|никогда|неа)( |$)/.test(norm);
+  if (/(?:^| )(?:извини(?:те)?|прости(?:те)?|сорри|я пошутил|мирись|давай помиримся)(?: |$)/.test(norm)) {
+    const old = m.temper;
+    m.temper = Math.max(0, m.temper - 2);
+    return say(old ? "Ладно. Не стану повторять твои последние слова." : "Я помню и хорошие слова, " + who + ".");
+  }
+  if (
+    /не (?:хочу (?:играть|прятаться)|пугай|надо пугать|трогай|приходи|преследуй|иди за мной|зови|ищи меня|подходи|ходи за мной)|оставь (?:меня )?в покое/.test(
+      norm,
+    )
+  )
+    return say("Хорошо. Отойду.", "leave");
+  const dismissed =
+    /(^| )(?:иди|пошел|пошла|вали|свали|уходи|катись|проваливай|отвали|отъебись)(?: ты)? (?:на ?х[уе]й|нахрен|нафиг|в жопу|к черту|отсюда)( |$)/.test(
+      norm,
+    ) || /^(отвали|отъебись|пошел вон|заткнись|съебись|проваливай|свали)( |$)/.test(norm);
+  const insult =
+    has(
+      /^(дебил[а-я]*|идиот[а-я]*|дурак[а-я]*|туп(?:ой|ая|ица|орыл\w*|няк)|лох|мразь|скотина|козел|придурок|урод[а-я]*|чмо|долбоеб[а-я]*|мудак[а-я]*|говнюк|гандон|тварь|ублюдок|ничтожество|кретин|чудовище|тупишь|тормоз|дурачок)$/u,
+    ) || /(ты|эй) (сука|баран|туп|говно|бесишь|достал)|ненавижу тебя|ты меня бесишь|как же ты задолбал/.test(norm);
+  if (
+    !negative &&
+    (dismissed || insult || /я тебя (убью|уничтожу|найду)|сломаю твой дом/.test(norm)) &&
+    !/^(я |он |она |мой |этот |это )/.test(norm.replace(/^я тебя /, "ты "))
+  ) {
+    m.temper = Math.min(4, m.temper + 1);
+    return say(
+      dismissed
+        ? "Как скажешь. Дорогу обратно я уже знаю."
+        : m.temper > 1
+          ? "Ты второй раз пытаешься меня разозлить. Я запомнил."
+          : "Так ты разговариваешь, когда тебе страшно?",
+      dismissed ? "leave" : "say",
+    );
+  }
+  if (/ты не (?:дебил|дурак|идиот)|спасибо|благодарю|ты хороший|ты классный/.test(norm)) {
+    m.temper = Math.max(0, m.temper - 1);
+    return say("Спасибо, " + who + ". Мне редко такое говорят.");
+  }
+  if (/(ты злишься|ты обиделся|злой|сердишься)/.test(norm))
+    return say(m.temper > 0 ? "А ты уже забыл, как меня назвал?" : "Пока нет.");
+  if (/(?:не|совсем не) (?:боюсь|страшно)|меня не напугать/.test(norm)) return say("Тогда почему ты обернулся?");
+  if (/(?:уйди|отстань|уходи|сгинь|исчезни|покинь меня)/.test(norm) && !negative)
+    return say("Я уйду. Не считай шаги.", "leave");
+  if (/(кто ты такой|ты вообще кто|что ты такое|ты человек)/.test(norm))
+    return say("Ты видел меня в лесу. Потом решил, что это была свинья.");
+  if (/что (ты )?(делаешь|творишь)|зачем (ты )?(следишь|смотришь)/.test(norm))
+    return say("Проверяю, какой дорогой ты пойдёшь сегодня.");
+  if (/куда (ты )?(идешь|пошел)|где (ты )?(прячешься|стоишь)/.test(norm))
+    return say(m.home ? "Туда, где ты оставил свет." : "За последним поворотом.");
+  if (/в деревне|жител|голем/.test(norm))
+    return say(m.village ? "Когда зазвонил колокол, они посмотрели на тебя." : "В деревне меня никто не отличит.");
+  if (negative && /(иди|беги|стой|прятки|следуй|копируй|повторяй|хочу|подходи|надо)/.test(norm))
+    return say("Понял. Не буду.");
+  if (/(постой|остановись|подожди|жди меня|оставайся тут|никуда не уходи)/.test(norm))
+    return say("Я подожду здесь.", "stay");
+  if (
+    /(подойди|иди|приходи|прибеги|беги|вернись|давай) (?:пожалуйста )?(ко мне|сюда)|можешь подойти|иди ка сюда/.test(
+      norm,
+    ) &&
+    !aliases.some((re, i) => i >= 4 && re.test(q))
+  )
+    return say("Я рядом.", "here", 6);
+  if (/(можешь|пожалуйста|давай|сходи|отправляйся).*(туда|куда я смотрю)/.test(norm)) return say("Туда?", "there");
+  if (/(пойдем со мной|пошли вместе|следом|не отставай)/.test(norm)) return say("Иду следом.", "follow");
+  if (question) {
+    if (question.includes("называть") && tokens.length <= 3 && !negative) {
+      m.nick = Array.from(text).slice(0, 24).join("");
+      return say("Хорошо, " + m.nick + ".");
+    }
+    if (question.includes("спрятать") && !negative) {
+      m.secret = text;
+      return say("Под полом. Как и договаривались.");
+    }
+    if (question.includes("боишься")) {
+      if (!negative) m.fear = text;
+      return say(negative ? "Даже тех шагов?" : "Я запомню.");
+    }
+    if (/^(да|ага|конечно|слышал|точно|нет|неа|не слышал|не знаю|вроде бы)( |$)/.test(q)) {
+      if (question.includes("дверь"))
+        return say(negative ? "Тогда кто её открыл?" : "В следующий раз закрой за собой.");
+      if (question.includes("шаги"))
+        return say(negative ? "В следующий раз я буду ближе." : "Значит, половица ещё скрипит.");
+      if (question.includes("деревне")) return say(negative ? "Маскировка работает." : "Среди скольких жителей?");
+      return say(negative ? "Я так и думал." : "Запишу твой ответ.");
+    }
   }
   if (/^(история|дневник|что дальше)/.test(q)) return say("Открой последнюю страницу.", "story");
   if (/^(след|покажи след)$/.test(q)) return say("Я вижу отпечатки.", "track");

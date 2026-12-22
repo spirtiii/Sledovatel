@@ -2,6 +2,9 @@ import { Vector3 as V } from "@minecraft/server";
 import { Box, dist, floor, add } from "./house.js";
 export type Track = { p: V; n: number; next?: string };
 export type Diary = {
+  temper: number;
+  village: number;
+  hunted?: number;
   pardon: boolean;
   words: string[];
   nick: string;
@@ -33,6 +36,8 @@ export type Diary = {
 };
 export function fresh(): Diary {
   return {
+    temper: 0,
+    village: 0,
     pardon: false,
     words: [],
     nick: "",

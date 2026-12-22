@@ -14,7 +14,7 @@ system.runTimeout(() => {
     const v = { x: 1, y: 182, z: 1 };
     const en = dim.spawnEntity(id, v);
     console.warn("TEST: entity spawned " + en.typeId);
-    form(en, 5);
+    form(en, 3);
     const orig = bounds({ x: 0, y: 181, z: 0 }, { x: 6, y: 181, z: 6 });
     const copy = build(dim, orig, true, { x: 18, y: 181, z: 0 });
     console.warn("TEST: copy " + JSON.stringify(copy));
@@ -64,6 +64,7 @@ system.runTimeout(() => {
     };
     const run = state(fake);
     const m = run.m;
+    m.started = world.getDay() - 6;
     for (let j = 0; j < 2; j++) for (let x = 1; x < 22; x++) learn(m, { x, y: 181, z: -5 });
     if (!patrol(fake, run) || run.mode !== "route") throw Error("replay");
     tickActor(fake, run);
@@ -153,7 +154,7 @@ system.runTimeout(() => {
       tickActor(p, r);
     }
     ensure(r.arrived && dist(r.actor.location, { x: 12.5, y: 181, z: 7.5 }) <= 1.2, "aim");
-    const e = r.actor;
+    ensure(r.actor.typeId === "minecraft:chicken", "native chicken");
     for (const [text, k] of [
       ["стань котом", 9],
       ["корова", 7],
@@ -163,7 +164,7 @@ system.runTimeout(() => {
       ["свинья", 5],
     ]) {
       respond(p, r, text);
-      ensure(r.actor === e && r.form === k, "transform " + text);
+      ensure(r.actor.typeId === kinds[k] && r.form === k, "transform " + text);
     }
     respond(p, r, "жди");
     ensure(r.order === "stay", "stay");
@@ -248,3 +249,110 @@ system.runTimeout(() => {
   }
   batch();
 }, 160);
+system.runTimeout(() => console.warn("TEST: chat subscription " + Boolean(optional)), 40);
+
+import { route, safeFoot } from "./navigation.js";
+system.runTimeout(() => {
+  try {
+    const p = tester("forest"),
+      r = state(p),
+      m = r.m,
+      d = p.dimension;
+    p.getEntitiesFromViewDirection = () => [];
+    const start = world.getDay();
+    for (let n = 1; n <= 6; n++) {
+      m.started = start - n + 1;
+      m.age = 999999;
+      ensure(!hunt(p, r, false, false, true), "early hunt " + n);
+      if (n <= 2) {
+        m.fast = true;
+        autoEvent(p, r);
+        ensure(["idle", "watch"].includes(r.mode) && !r.ask && !m.discovered.length, "bad prologue");
+        if (r.actor) ensure(dist(p.location, r.actor.location) >= 17, "prologue distance");
+        rest(r);
+      }
+    }
+    m.started = start - 6;
+    const watchPoint = { x: 12.5, y: 181, z: 5.5 };
+    const e = spawn(p, r, 3, watchPoint, "watch", 40);
+    r.now = 1;
+    tickActor(p, r);
+    ensure(r.actor === e, "no proximity morph");
+    // Real server raycasts against the custom entity, including occlusion.
+    p.getEntitiesFromViewDirection = (options) =>
+      d.getEntitiesFromRay(p.getHeadLocation(), p.getViewDirection(), options);
+    d.runCommand("fill 12 181 2 12 183 2 stone");
+    tickActor(p, r);
+    ensure(r.actor === e, "target behind wall");
+    d.runCommand("fill 12 181 2 12 183 2 air");
+    tickActor(p, r);
+    ensure(r.mode === "animal" && kinds.includes(r.actor.typeId) && !e.isValid, "crosshair morph");
+    rest(r);
+    console.warn("TEST: days 1-6 and crosshair passed");
+    const old = (t) => reply(m, t, "Player");
+    ensure(old("Иди на хуй!").action === "leave" && m.temper === 1, "rude dismissal");
+    ensure(old("Ну ты и дебил!").action === "say" && m.temper === 2, "insult");
+    old("ты не идиот");
+    ensure(m.temper < 2, "negation");
+    old("извини меня");
+    ensure(m.temper === 0, "apology");
+    ensure(old("не хочу играть в прятки").action !== "hunt", "negated hunt");
+    question(p, r);
+    ensure(r.ask - r.now === 200 && !r.busy, "nonmodal question");
+    respond(p, r, "нет");
+    ensure(!r.ask, "chat reply");
+    const unrelated = { sender: p, message: "Просто привет", cancel: false };
+    chatInput(unrelated);
+    ensure(!unrelated.cancel, "unaddressed chat");
+    const directed = { sender: p, message: "! как дела", cancel: false };
+    chatInput(directed);
+    ensure(directed.cancel, "addressed");
+    console.warn("TEST: language and 40s chat passed");
+    // Test two villagers, a golem and livestock near a clear field.
+    const npcs = ["villager_v2", "villager_v2", "iron_golem", "cow"].map((kind, i) =>
+      d.spawnEntity("minecraft:" + kind, { x: 10 + i, y: 181, z: -5 }),
+    );
+    for (let i = 0; i < 5; i++) {
+      let ok = false;
+      for (let n = 0; n < 3 && !ok; n++) ok = village(p, r, i);
+      ensure(ok, "village event " + i);
+      rest(r);
+    }
+    ensure(m.village === 31, "village journal");
+    npcs.forEach((n) => n.remove());
+    console.warn("TEST: villagers, golem and herd passed");
+  } catch (e) {
+    console.error("TEST: FAILED " + String(e) + " " + e.stack);
+  }
+}, 200);
+system.runTimeout(() => {
+  try {
+    const p = tester("navigation"),
+      d = p.dimension,
+      r = state(p);
+    d.runCommand("fill -21 179 -27 29 180 -11 grass_block");
+    d.runCommand("fill -21 181 -27 29 188 -11 air");
+    d.runCommand("fill 1 181 -20 5 183 -16 oak_planks");
+    const roof = { x: 3.5, y: 184, z: -17.5 },
+      goal = { x: 11.5, y: 181, z: -17.5 };
+    ensure(!ground(d, roof) && safeFoot(d, roof), "roof flag");
+    const path = route(d, roof, goal);
+    ensure(path.length && dist(path[path.length - 1], goal) < 1, "drop route");
+    const e = spawn(p, r, 3, roof, "watch", 30);
+    let way;
+    for (let i = 0; i < 20; i++) way = walk(e, goal, 0.86, way);
+    ensure(dist(e.location, goal) < 1, "stuck on roof");
+    rest(r);
+    d.runCommand("fill 6 181 -20 6 184 -14 stone");
+    const around = route(d, { x: 1.5, y: 181, z: -12.5 }, { x: 12.5, y: 181, z: -19.5 }, 160);
+    ensure(around.length && around.every((v) => v.y === 181), "bad detour");
+    p.location = goal;
+    for (let i = 0; i < 5; i++) {
+      const v = huntStart(p);
+      ensure(v && ground(d, v) && dist(v, goal) > 10 && behindView(p, v), "hunt placement");
+    }
+    console.warn("TEST: roof descent, hunting ground and detour passed");
+  } catch (e) {
+    console.error("TEST: FAILED " + String(e) + " " + e.stack);
+  }
+}, 214);
