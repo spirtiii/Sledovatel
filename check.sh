@@ -16,14 +16,17 @@ if [ ! -x "$server/bedrock_server" ]; then
 fi
 game() { run python3 tests/engine.py --server "$server" "$@"; }
 game --seconds 90 motion replica dialog restart
-game --seconds 110 hunt:open hunt:cupboard hunt:lure hunt:home
+game --seconds 130 hunt:open hunt:cupboard hunt:lure hunt:home
 game --seconds 60 chat ending
 if [ "${CHAT_BETA:-1}" = "1" ]; then game --seconds 60 --beta chat:beta; fi
 if [ "${1:-}" = "full" ]; then
-  game --seconds 220 events:0/4:night:react events:1/4:night:react events:2/4:night:react events:3/4:night:react
-  game --seconds 220 events:0/4:day:approach:clean events:1/4:day:approach:clean events:2/4:day:approach:clean events:3/4:day:approach:clean
-  game --seconds 100 days:1-6 days:7-13 days:14-20
-  game --seconds 100 days:21-26 days:27-32 scenes:0/2 scenes:1/2
+  parts() { for i in 0 1 2 3 4 5; do echo "events:$i/6:$1"; done; }
+  game --seconds 220 $(parts night:react)
+  game --seconds 220 $(parts night:approach)
+  game --seconds 220 $(parts day:react:clean)
+  game --seconds 60 events:join:night:react
+  game --seconds 110 days:1-6 days:7-12 days:13-19 days:20-26 days:26-32
+  game --seconds 100 scenes:0/2 scenes:1/2 hunt:wall hunt:bush
 fi
 [ $failed = 0 ] && echo "Всё прошло." || echo "Есть ошибки, журналы в testlog/."
 exit $failed

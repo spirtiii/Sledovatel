@@ -1,6 +1,6 @@
 node_modules/
-engine/
-latest/
+/engine/
+/latest/
 __pycache__/
 personal.mcaddon
 preview.png

@@ -37,7 +37,10 @@ function autoEvent(p: Player, r: Run) {
   if (k.away > 0) k.away = -1;
   const eager = ["hunt", "aggressive", "search", "revenge"].includes(k.state) ? 0.5 : 0.07,
     war = m.ending === 5 ? 0.35 : 0;
-  if (n >= 7 && dark() && m.hunted !== today() && m.ending !== 4 && k.calm <= 0 && Math.random() < eager + war)
+  // Somebody who goes to bed at every sunset is not safe forever: after several days he stops waiting for the night.
+  const waited = n - 6 > 4 && (m.hunted === undefined || today() - m.hunted > (n >= 26 ? 2 : 4)),
+    chance = dark() ? eager + war : waited ? 0.18 + eager / 4 : 0;
+  if (n >= 7 && m.hunted !== today() && m.ending !== 4 && k.calm <= 0 && Math.random() < chance)
     if (hunt(p, r, k.anger > 70 ? "rage" : "game", true)) return;
   const c = scene(p, r),
     due = ["returned", "revenge", "bedside", "sleep_talk", "late", "warned"].map(find).find((h) => h && possible(c, h));
@@ -328,7 +331,7 @@ world.afterEvents.playerInteractWithBlock.subscribe(({ player: p, block: b }) =>
   // Holding a finger on the screen repeats the event several times a second.
   if (!r || r.now - r.used < 3) return;
   r.used = r.now;
-  if ( r.m.quiet || b.dimension.id !== "minecraft:overworld") return;
+  if (r.m.quiet || b.dimension.id !== "minecraft:overworld") return;
   if (/(_door|fence_gate|trapdoor)$/.test(t)) {
     hear(p, "door", v);
     if (/_door$/.test(t)) note(r.k, "door", v, today(), 0.5);

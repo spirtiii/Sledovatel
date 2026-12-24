@@ -123,7 +123,7 @@ export function fresh(): Diary {
     secret: "",
     fear: "",
     pet: 6,
-    long: false,
+    long: true,
     marks: [],
     ending: 0,
     discovered: [],

@@ -232,8 +232,9 @@ event({
             sound(p, "pane", center(glass), 0.7, 1);
             yield 3;
         }
-        if (!(yield* until(() => gaze(p, center(glass)) < 0.5, 15)))
-            yield 1;
+        // While the glass is watched, there is nobody behind it.
+        if (!(yield* until(() => gaze(p, center(glass)) < 0.5, 90)))
+            return;
         // There is no floor on that side. He hangs from the roof.
         const e = enter(c, 11, v);
         act(c, e, "hang");
@@ -821,8 +822,10 @@ event({
     },
 });
 function lake(c) {
-    for (let i = 0; i < 40; i++) {
-        const v = center(add(front(c.p, 9 + rnd(14), (Math.random() - 0.5) * 2.4), 0, -1, 0));
+    // An even net over the view with a random shift: a small pond is not missed by chance.
+    const shift = Math.random();
+    for (let i = 0; i < 96; i++) {
+        const v = center(add(front(c.p, 9 + ((i * 5 + shift * 14) % 14), (((i * 0.618 + shift) % 1) - 0.5) * 2.4), 0, -1, 0));
         for (const y of [0, -1, -2, 1])
             if (block(c.d, add(v, 0, y))?.typeId === "minecraft:water" && block(c.d, add(v, 0, y - 1))?.typeId === "minecraft:water" && block(c.d, add(v, 0, y + 1))?.isAir)
                 return add(v, 0, y);
