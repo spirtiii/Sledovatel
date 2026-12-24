@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "Следователь • Чужой дом | Ресурсы",
-    "description": "0.4 • За деревьями",
+    "description": "0.5 • Он учится",
     "uuid": "5d2f6ce4-19bc-4670-90cb-1126f717b35b",
     "version": [
       0,
-      4,
+      5,
       0
     ],
     "min_engine_version": [
@@ -21,7 +21,7 @@
       "uuid": "00eadfd3-a24b-4256-98a5-c16d164844b0",
       "version": [
         0,
-        4,
+        5,
         0
       ]
     }

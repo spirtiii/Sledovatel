@@ -1,0 +1,170 @@
+"""Client animations of the Witness: gaits, poses and the controllers which blend between them.
+The names come from src/poses.ts. Angles follow Bedrock: +X tips the top forward, so an arm goes up with a minus."""
+import re
+from pathlib import Path
+src=Path('src/poses.ts').read_text()
+names_of=lambda k:re.findall(r'"(\w+)"',re.search(r'const '+k+r' = \[(.*?)\]',src,re.S)[1])
+poses,gaits=names_of('poses'),names_of('gaits')
+once={k:float(v) for k,v in re.findall(r'^\s*(\w+): ([\d.]+),',src[src.index('const once'):],re.M)}
+clips={}
+L='query.life_time';T='query.anim_time';go='variable.go';ph='variable.phase';hip='variable.hip'
+sin=lambda a:f'math.sin({a})'
+cos=lambda a:f'math.cos({a})'
+def K(*keys):
+    """Smooth keyframes: time, value."""
+    return {f'{t:.2f}':{'post':v if isinstance(v,list) else [v,0,0],'lerp_mode':'catmullrom'} for t,v in keys}
+def H(*keys):
+    """Hard keyframes with straight lines between them. For snaps and shakes."""
+    return {f'{t:.2f}':v if isinstance(v,list) else [v,0,0] for t,v in keys}
+def clip(name,length=None,loop=True,**bones):
+    c={'loop':loop if loop is True else 'hold_on_last_frame'}
+    if length:c['animation_length']=length
+    c['bones']={}
+    for b,ch in bones.items():
+        c['bones'][b]=ch if isinstance(ch,dict) and set(ch)<={'rotation','position','scale'} else {'rotation':ch}
+    clips[name]=c
+def pose(name,length=None,**bones):
+    if name in once:clip(name,once[name],False,**bones)
+    else:clip(name,length,True,**bones)
+at=lambda rotation=None,position=None,scale=None:{k:v for k,v in (('rotation',rotation),('position',position),('scale',scale)) if v is not None}
+
+# ── always on ────────────────────────────────────────────────────────────
+twitch=f"math.pow(math.max(0.0, {sin(L+' * 47.0 + variable.seed * 3.6')} * {sin(L+' * 31.0 + variable.seed')}), 9.0) * variable.beast"
+clip('head',neck=['variable.look * 0.3','variable.turn * 0.35',0],head=['variable.look * 0.7','variable.turn * 0.65',0])
+clip('extra',
+    root=at(position=[0,'-2.6 * variable.duck',0]),
+    waist=['26.0 * variable.duck',0,0],
+    neck=['-18.0 * variable.duck',0,f"{twitch} * 34.0"],
+    head=[f"{twitch} * 14.0",f"{twitch} * -26.0",f"1.6 * {sin(L+' * 43.0')}"],
+    arm_r=['-78.0 * variable.hit','18.0 * variable.hit',0],fore_r=['-22.0 * variable.hit',0,0],
+    fore_l=[f"{twitch} * -30.0",0,0],
+    leg_r=['-24.0 * variable.duck',0,0],leg_l=['-24.0 * variable.duck',0,0],
+    shin_r=['40.0 * variable.duck',0,0],shin_l=['40.0 * variable.duck',0,0])
+
+# ── gaits ────────────────────────────────────────────────────────────────
+br=sin(L+' * 72.0');slow=sin(L+' * 38.0');lag=sin(L+' * 38.0 - 50.0')
+clip('idle_human',waist=[f'0.9 * {br}',f"1.6 * {sin(L+' * 21.0')}",0],arm_r=[f'1.6 * {br}',0,f'3.4 + 1.3 * {br}'],arm_l=[f'-1.4 * {br}',0,f'-3.4 - 1.3 * {br}'],fore_r=[-7,0,0],fore_l=[-7,0,0],neck=[f'-0.8 * {br}',0,0])
+clip('idle_beast',root=at(position=[f"0.35 * {sin(L+' * 19.0')}",0,0]),waist=[f'4.0 + 2.6 * {slow}',f"3.0 * {sin(L+' * 17.0')}",f'1.4 * {lag}'],neck=[f'3.0 * {lag}',0,f"4.0 * {sin(L+' * 13.0')}"],
+    arm_r=[f'-5.0 + 3.2 * {lag}',0,f'5.0 + 2.0 * {slow}'],arm_l=[f'-2.0 - 2.8 * {lag}',0,f'-6.0 - 2.0 * {slow}'],fore_r=[f'-14.0 - 4.0 * {slow}',0,0],fore_l=[f'-20.0 + 4.0 * {lag}',0,0],
+    hand_r=[f"8.0 * {sin(L+' * 83.0')}",0,0],hand_l=[f"8.0 * {sin(L+' * 67.0')}",0,0],jaw=[f'3.0 + 3.0 * {slow}',0,0])
+def stride(name,A,knee,arm,elbow,lean,bob,sway=3.,extra=None,uneven=1.):
+    s,c=sin(ph),cos(ph);b=dict(
+        root=at(position=[0,f'{bob} * ({cos(ph+" * 2.0")} - 1.0) * {go}',0]),
+        waist=[f'{lean} * {go}',f'{sway*1.6} * {s} * {go}',f'{sway} * {c} * {go}'],
+        neck=[f'{-lean*.6} * {go}',f'{-sway*1.6} * {s} * {go}',f'{-sway} * {c} * {go}'],
+        leg_r=[f'({A} * {s} - {A*.12:.2f}) * {go}',0,0],leg_l=[f'({-A*uneven:.2f} * {s} - {A*.12:.2f}) * {go}',0,0],
+        shin_r=[f'({knee} * math.max(0.0, -{c}) + {A*.18:.2f}) * {go}',0,0],shin_l=[f'({knee*uneven:.2f} * math.max(0.0, {c}) + {A*.18:.2f}) * {go}',0,0],
+        arm_r=[f'{-arm} * {s} * {go}',0,f'4.0 * {go}'],arm_l=[f'{arm} * {s} * {go}',0,f'-4.0 * {go}'],
+        fore_r=[f'(-{elbow} - {elbow*.5:.1f} * math.max(0.0, {s})) * {go}',0,0],fore_l=[f'(-{elbow} - {elbow*.5:.1f} * math.max(0.0, -{s})) * {go}',0,0])
+    b.update(extra or {});clip(name,**b)
+stride('walk_human',29,42,25,12,2.5,.45)
+stride('run_human',46,78,48,62,13,1.1,4.)
+stride('walk_beast',24,46,9,16,9,1.1,6.,{'arm_r':[f'(-6.0 - 13.0 * {sin(ph+" - 40.0")}) * {go}',0,f'(7.0 + 3.0 * {cos(ph)}) * {go}'],'arm_l':[f'(-3.0 + 11.0 * {sin(ph+" - 60.0")}) * {go}',0,f'(-8.0 + 3.0 * {cos(ph)}) * {go}'],'head':[0,0,f'9.0 * {sin(ph+" * 0.5")} * {go}']},.72)
+stride('run_beast',50,84,20,40,27,1.8,7.,{'arm_r':[f'(-74.0 - 32.0 * {sin(ph)}) * {go}',0,f'14.0 * {go}'],'arm_l':[f'(-74.0 + 32.0 * {sin(ph)}) * {go}',0,f'-14.0 * {go}'],'jaw':[f'(24.0 + 9.0 * {sin(ph+" * 2.0")}) * {go}',0,0],'head':[f'-8.0 * {go}',0,f'10.0 * {sin(ph)} * {go}']})
+s,c=sin(ph),cos(ph)
+clip('sneak',root=at(position=[0,f'-0.13 * {hip}',0]),waist=[f'24.0 + 1.5 * {br}',f'5.0 * {s} * {go}',0],neck=[-20,0,0],
+    leg_r=[f'-26.0 + 20.0 * {s} * {go}',0,0],leg_l=[f'-26.0 - 20.0 * {s} * {go}',0,0],shin_r=[f'46.0 + 22.0 * math.max(0.0, -{c}) * {go}',0,0],shin_l=[f'46.0 + 22.0 * math.max(0.0, {c}) * {go}',0,0],
+    arm_r=[f'-34.0 - 10.0 * {s} * {go}',0,8],arm_l=[f'-28.0 + 10.0 * {s} * {go}',0,-8],fore_r=[-48,0,0],fore_l=[-56,0,0],hand_r=[24,0,0],hand_l=[24,0,0])
+# On all fours. The hips sink almost to the ground, elbows and knees stick out like a spider's.
+clip('crawl',root=at(position=[f'0.5 * {s} * {go}',f'-0.52 * {hip} + 0.4 * {cos(ph+" * 2.0")} * {go}',0]),
+    waist=[f'76.0 + 2.0 * {slow}',f'7.0 * {s} * {go}',f'5.0 * {c} * {go}'],neck=[-34,0,f'5.0 * {s} * {go}'],head=[-34,0,f"7.0 * {sin(L+' * 29.0')} + 6.0 * {s} * {go}"],jaw=[f'9.0 + 6.0 * {slow}',0,0],
+    arm_r=[f'-88.0 + 30.0 * {s} * {go}',0,f'46.0 + 9.0 * {c} * {go}'],arm_l=[f'-88.0 - 30.0 * {s} * {go}',0,f'-46.0 + 9.0 * {c} * {go}'],
+    fore_r=[f'-6.0 - 12.0 * math.max(0.0, {c}) * {go}',0,-62],fore_l=[f'-6.0 - 12.0 * math.max(0.0, -{c}) * {go}',0,62],hand_r=[-30,0,0],hand_l=[-30,0,0],
+    leg_r=[f'-74.0 - 22.0 * {s} * {go}',0,f'38.0 + 5.0 * {c} * {go}'],leg_l=[f'-74.0 + 22.0 * {s} * {go}',0,f'-38.0 + 5.0 * {c} * {go}'],
+    shin_r=[f'112.0 + 14.0 * {c} * {go}',0,-16],shin_l=[f'112.0 - 14.0 * {c} * {go}',0,16])
+clip('climb',waist=[8,0,f'7.0 * {s} * {go}'],neck=[-30,0,0],arm_r=[f'-150.0 + 26.0 * {s} * {go}',0,12],arm_l=[f'-150.0 - 26.0 * {s} * {go}',0,-12],fore_r=[f'-28.0 - 24.0 * {s} * {go}',0,0],fore_l=[f'-28.0 + 24.0 * {s} * {go}',0,0],
+    leg_r=[f'-52.0 - 28.0 * {s} * {go}',0,10],leg_l=[f'-52.0 + 28.0 * {s} * {go}',0,-10],shin_r=[f'70.0 + 24.0 * {s} * {go}',0,0],shin_l=[f'70.0 - 24.0 * {s} * {go}',0,0])
+clip('swim',root=at(position=[0,f"-0.45 * {hip} + 0.5 * {br}",0]),waist=[48,f'6.0 * {s}',0],neck=[-34,0,0],arm_r=[f'-110.0 + 40.0 * {s}',0,20],arm_l=[f'-110.0 - 40.0 * {s}',0,-20],leg_r=[f'40.0 + 18.0 * {s}',0,0],leg_l=[f'40.0 - 18.0 * {s}',0,0])
+
+# ── poses ────────────────────────────────────────────────────────────────
+clip('none',root=[0,0,0])
+for side,k,z in (('left','r',1),('right','l',-1)):
+    o='l' if k=='r' else 'r'
+    # Only the head, a shoulder and four fingers come out from behind the edge.
+    pose('peek_'+side,root=at(position=[0,'-0.06 * '+hip,0]),waist=[8,0,f'{z*24} + {z*1.5} * {slow}'],neck=[0,0,f'{-z*4}'],head=[4,0,f'{z*13} + 2.0 * {lag}'],
+        **{'arm_'+o:[-64,z*22,-z*8],'fore_'+o:[-58,0,-z*20],'hand_'+o:[-34,0,0],'arm_'+k:[8,0,z*6],'leg_'+k:[-6,0,-z*4],'leg_'+o:[4,0,-z*12]})
+pose('tilt',7,neck=K((0,[0,0,0]),(2.6,[6,0,26]),(5.2,[8,0,34]),(7,[0,0,0])),head=K((0,[0,0,0]),(2.6,[0,0,24]),(5.2,[0,0,42]),(5.35,[0,0,37]),(7,[0,0,0])),waist=K((0,[0,0,0]),(3.5,[0,0,-5]),(7,[0,0,0])))
+pose('snap',neck=H((0,[0,0,0]),(.07,[4,-22,20]),(.12,[4,-16,14]),(.18,[4,-19,17]),(1.6,[3,-18,16])),head=H((0,[0,0,0]),(.07,[8,-44,30]),(.12,[4,-34,22]),(.18,[6,-39,27]),(1.6,[5,-38,26])),waist=H((0,0),(.09,[5,-6,0]),(1.6,[4,-5,0])),arm_l=H((0,0),(.06,[-20,0,-9]),(1.6,[-8,0,-5])))
+pose('listen',5,waist=K((0,[4,0,0]),(1.4,[10,24,6]),(3.4,[11,-22,-6]),(5,[4,0,0])),neck=K((0,[0,0,0]),(1.4,[0,30,15]),(3.4,[0,-30,-15]),(5,[0,0,0])),head=[f"1.2 * {sin(L+' * 210.0')}",0,0],arm_r=[-102,-16,24],fore_r=[-116,0,0],hand_r=[-20,0,30],arm_l=[-12,0,-14])
+pose('scan',4.6,neck=K((0,[0,0,0]),(.8,[3,-28,0]),(1.7,[3,-28,0]),(2.9,[3,30,0]),(3.8,[3,30,0]),(4.6,[0,0,0])),head=K((0,[0,0,0]),(.8,[4,-46,5]),(1.7,[4,-40,5]),(2.9,[4,46,-5]),(3.8,[4,40,-5]),(4.6,[0,0,0])),waist=K((0,[3,0,0]),(1.1,[6,-13,0]),(3.2,[6,13,0]),(4.6,[3,0,0])))
+pose('sniff',2.4,waist=[26,0,0],neck=[-16,0,0],head=[f"-8.0 + 5.0 * math.max(0.0, {sin(T+' * 750.0')})",f"16.0 * {sin(T+' * 150.0')}",0],arm_r=[-20,0,16],arm_l=[-26,0,-16],fore_r=[-40,0,0],fore_l=[-34,0,0],leg_r=[-12,0,0],shin_r=[22,0,0],leg_l=[6,0,0])
+pose('reach',4,arm_r=K((0,[-20,0,4]),(2.2,[-84,-8,0]),(3.2,[-92,-10,2]),(4,[-84,-8,0])),fore_r=K((0,[-30,0,0]),(2.2,[-8,0,0]),(4,[-8,0,0])),hand_r=[f"-12.0 + 14.0 * {sin(L+' * 110.0')}",0,0],waist=[12,-12,0],neck=[-6,8,9],head=[0,0,12])
+pose('lunge',root=at(position=K((0,[0,0,0]),(.14,[0,-3,2]),(.32,[0,2,-7]),(.9,[0,0,-5]))),waist=K((0,[0,0,0]),(.14,[-16,0,0]),(.32,[38,0,0]),(.9,[30,0,0])),neck=K((0,[0,0,0]),(.32,[-30,0,0]),(.9,[-24,0,0])),jaw=K((0,[0,0,0]),(.26,[52,0,0]),(.9,[44,0,0])),leaf=K((0,[0,0,0]),(.22,[0,-128,0]),(.9,[0,-112,0])),
+    arm_r=K((0,[0,0,0]),(.14,[30,0,24]),(.32,[-122,-14,10]),(.9,[-106,-18,4])),arm_l=K((0,[0,0,0]),(.14,[30,0,-24]),(.32,[-122,14,-10]),(.9,[-106,18,-4])),fore_r=K((0,[0,0,0]),(.14,[-60,0,0]),(.32,[-6,0,0]),(.9,[-22,0,0])),fore_l=K((0,[0,0,0]),(.14,[-60,0,0]),(.32,[-6,0,0]),(.9,[-22,0,0])),hand_r=[-30,0,0],hand_l=[-30,0,0],leg_r=K((0,[0,0,0]),(.32,[-46,0,0]),(.9,[-40,0,0])),shin_r=K((0,[0,0,0]),(.32,[30,0,0]),(.9,[34,0,0])),leg_l=K((0,[0,0,0]),(.32,[34,0,0]),(.9,[28,0,0])))
+shake=lambda f,a,p=0:f"{a} * {sin(f'{L} * {f}.0 + {p}.0')}"
+pose('scream',root=at(position=[shake(2900,.5),shake(3300,.4,40),0]),waist=[f'16.0 + {shake(1900,3)}',shake(2300,5),0],neck=[-22,shake(2700,9),shake(3100,8)],head=[shake(3500,5),shake(2900,12,30),shake(2500,11)],jaw=[f'48.0 + {shake(2100,7)}',0,0],leaf=[0,f'-112.0 + {shake(2100,12)}',0],arm_r=[f'-96.0 + {shake(2300,6)}',-20,18],arm_l=[f'-96.0 - {shake(2300,6)}',20,-18],fore_r=[-34,0,0],fore_l=[-34,0,0],hand_r=[-34,0,0],hand_l=[-34,0,0])
+pose('count',3,waist=[f"17.0 + 4.0 * {sin(T+' * 120.0')}",0,0],neck=[16,0,0],head=[14,0,f"5.0 * {sin(T+' * 120.0')}"],arm_r=['-96.0 * variable.human - 44.0 * variable.beast',26,0],arm_l=['-96.0 * variable.human - 44.0 * variable.beast',-26,0],fore_r=['-98.0 * variable.human - 112.0 * variable.beast',0,-14],fore_l=['-98.0 * variable.human - 112.0 * variable.beast',0,14],hand_r=[-14,0,0],hand_l=[-14,0,0])
+pose('knock',2.6,arm_r=[-92,-6,6],fore_r=H((0,[-58,0,0]),(.10,[-24,0,0]),(.24,[-58,0,0]),(.36,[-24,0,0]),(.50,[-58,0,0]),(.62,[-22,0,0]),(.86,[-60,0,0]),(2.6,[-58,0,0])),hand_r=[44,0,0],neck=K((0,[0,0,0]),(1.2,[0,18,16]),(2.2,[0,18,18]),(2.6,[0,0,0])),waist=[7,-9,0])
+pose('wave',arm_r=K((0,[0,0,0]),(.6,[-12,0,142]),(2.1,[-12,0,142]),(2.6,[0,0,20])),fore_r=K((0,[0,0,0]),(.6,[-10,0,14]),(.9,[-10,0,-26]),(1.2,[-10,0,18]),(1.5,[-10,0,-26]),(1.8,[-10,0,18]),(2.1,[-10,0,-10]),(2.6,[0,0,0])),head=K((0,[0,0,0]),(.6,[0,0,18]),(2.1,[0,0,22]),(2.6,[0,0,10])))
+pose('point',arm_r=[f'-88.0 + {shake(150,1.2)}',-4,0],fore_r=[-2,0,0],hand_r=[4,0,0],waist=[2,-10,0],neck=[4,8,0],head=[6,0,10])
+pose('beckon',1.8,arm_r=[-74,-14,4],fore_r=K((0,[-34,0,0]),(.5,[-78,0,0]),(1.0,[-34,0,0]),(1.8,[-34,0,0])),hand_r=K((0,[20,0,0]),(.5,[-58,0,0]),(1.0,[20,0,0]),(1.8,[20,0,0])),head=[4,0,-13],waist=[9,-7,0])
+pose('squat',root=at(position=[0,f'-0.56 * {hip}',1]),waist=[f'34.0 + 2.0 * {slow}',0,0],neck=[-28,0,0],leg_r=[-112,0,17],leg_l=[-112,0,-17],shin_r=[136,0,0],shin_l=[136,0,0],arm_r=[-58,0,14],arm_l=[-50,0,-14],fore_r=[-22,0,-14],fore_l=[-30,0,14])
+pose('rise',root=at(position=K((0,[0,-46,0]),(.5,[0,-40,0]),(1.5,[0,-8,0]),(2.2,[0,0,0]))),waist=K((0,[34,0,0]),(1.2,[26,0,0]),(2.2,[0,0,0])),neck=K((0,[-40,0,0]),(1.4,[-26,0,14]),(2.2,[0,0,0])),arm_r=K((0,[-172,0,8]),(.8,[-160,0,14]),(1.5,[-44,0,24]),(2.2,[0,0,0])),arm_l=K((0,[-166,0,-8]),(1.0,[-150,0,-14]),(1.7,[-36,0,-24]),(2.2,[0,0,0])))
+pose('sink',root=at(rotation=K((0,[0,0,0]),(2,[0,46,0])),position=K((0,[0,0,0]),(.4,[0,-3,0]),(2,[0,-62,0]))),neck=K((0,[0,0,0]),(.6,[-24,0,0]),(2,[-40,0,0])),arm_r=K((0,[0,0,0]),(1,[-20,0,58]),(2,[-20,0,150])),arm_l=K((0,[0,0,0]),(1,[-20,0,-58]),(2,[-20,0,-150])))
+pose('spasm',root=at(position=[shake(1700,.5),0,shake(1300,.4)]),waist=[shake(830,9),shake(610,16),shake(970,8,30)],neck=[shake(1130,14),shake(1490,24,60),shake(890,20)],head=[shake(1310,12),shake(1010,20),shake(1570,18,80)],arm_r=[f'-30.0 + {shake(770,34)}',0,f'24.0 + {shake(1030,18)}'],arm_l=[f'-22.0 + {shake(910,30,70)}',0,f'-24.0 + {shake(690,18)}'],fore_r=[f'-52.0 + {shake(1210,36)}',0,0],fore_l=[f'-52.0 + {shake(1370,36,50)}',0,0],leg_r=[shake(730,8),0,0],leg_l=[shake(790,8,90),0,0],jaw=[f'16.0 + {shake(1700,12)}',0,0])
+# Bent over backwards, the face is upside down.
+pose('bridge',root=at(position=[0,f'-0.26 * {hip}',0]),waist=[f'-104.0 + 3.0 * {slow}',0,0],neck=[-42,0,0],head=[-34,f"14.0 * {sin(L+' * 33.0')}",0],leg_r=[34,0,14],leg_l=[34,0,-14],shin_r=[34,0,0],shin_l=[34,0,0],arm_r=[f'94.0 + 5.0 * {s} * {go}',0,24],arm_l=[f'94.0 - 5.0 * {s} * {go}',0,-24],fore_r=[-10,0,-14],fore_l=[-10,0,14],hand_r=[56,0,0],hand_l=[56,0,0],jaw=[18,0,0])
+pose('sit',root=at(position=[0,f'-{hip} + 2.0',0]),waist=[f'8.0 + 1.6 * {br}',0,0],neck=[10,0,0],leg_r=[-84,0,9],leg_l=[-84,0,-9],shin_r=[10,0,0],shin_l=[10,0,0],arm_r=[-34,0,7],arm_l=[-34,0,-7],fore_r=[-26,0,0],fore_l=[-26,0,0])
+pose('lie',root=at(rotation=[-90,0,0],position=[0,2.2,f'0.9 * {hip}']),arm_r=[-10,0,8],arm_l=[-10,0,-8],fore_r=[-64,0,-22],fore_l=[-64,0,22],waist=[f'0.8 * {br}',0,0])
+pose('hang',root=at(rotation=[f"5.0 * {sin(L+' * 41.0')}",0,f"6.0 * {sin(L+' * 53.0')}"],position=[0,4,0]),neck=[34,0,12],head=[30,f"12.0 * {sin(L+' * 27.0')}",12],arm_r=[f'-6.0 + 3.0 * {slow}',0,4],arm_l=[f'-3.0 - 3.0 * {lag}',0,-4],leg_r=[f'7.0 + 3.0 * {slow}',0,3],leg_l=[f'3.0 - 3.0 * {lag}',0,-3],shin_r=[16,0,0],shin_l=[22,0,0],hand_r=[16,0,0],hand_l=[16,0,0])
+pose('mine',.7,arm_r=K((0,[-128,-10,6]),(.22,[-34,8,4]),(.34,[-42,6,4]),(.7,[-128,-10,6])),fore_r=K((0,[-40,0,0]),(.22,[-12,0,0]),(.7,[-40,0,0])),waist=K((0,[-2,-9,0]),(.22,[11,9,0]),(.7,[-2,-9,0])))
+pose('place',arm_r=K((0,[0,0,0]),(.18,[-86,0,0]),(.36,[-64,0,0]),(.7,[0,0,0])),fore_r=K((0,[0,0,0]),(.18,[-26,0,0]),(.7,[0,0,0])),waist=K((0,[0,0,0]),(.2,[8,-6,0]),(.7,[0,0,0])))
+pose('eat',.5,arm_r=[-78,34,0],fore_r=[f"-88.0 + 9.0 * {sin(T+' * 720.0')}",0,0],head=[f"8.0 + 4.0 * {sin(T+' * 720.0')}",0,0],jaw=[f"14.0 + 12.0 * {sin(T+' * 720.0')}",0,0])
+pose('shrug',arm_r=K((0,[0,0,0]),(.4,[-24,0,30]),(.9,[-24,0,30]),(1.4,[0,0,0])),arm_l=K((0,[0,0,0]),(.4,[-24,0,-30]),(.9,[-24,0,-30]),(1.4,[0,0,0])),fore_r=K((0,[0,0,0]),(.4,[-66,0,46]),(.9,[-66,0,46]),(1.4,[0,0,0])),fore_l=K((0,[0,0,0]),(.4,[-66,0,-46]),(.9,[-66,0,-46]),(1.4,[0,0,0])),neck=K((0,[0,0,0]),(.4,[0,0,18]),(.9,[0,0,18]),(1.4,[0,0,0])))
+pose('nod',head=K((0,[0,0,0]),(.3,[26,0,0]),(.6,[-4,0,0]),(.9,[24,0,0]),(1.4,[0,0,0])))
+pose('refuse',head=K((0,[0,0,0]),(.3,[4,34,0]),(.65,[4,-34,0]),(1,[4,30,0]),(1.3,[4,-16,0]),(1.6,[0,0,0])))
+pose('laugh',root=at(position=[0,f"0.4 * {sin(L+' * 900.0')}",0]),waist=[f"-9.0 + 4.0 * {sin(L+' * 900.0')}",0,0],neck=[f"-16.0 + 5.0 * {sin(L+' * 900.0')}",0,f"9.0 * {sin(L+' * 70.0')}"],jaw=[f"24.0 + 12.0 * {sin(L+' * 900.0')}",0,0],arm_r=[-52,18,6],arm_l=[-48,-18,-6],fore_r=[-76,0,-20],fore_l=[-76,0,20])
+pose('cry',root=at(position=[0,f'-0.05 * {hip}',0]),waist=[f"26.0 + 2.6 * {sin(L+' * 520.0')}",0,0],neck=[24,0,0],head=[12,f"6.0 * {sin(L+' * 61.0')}",0],arm_r=['-88.0 * variable.human - 36.0 * variable.beast',26,0],arm_l=['-88.0 * variable.human - 36.0 * variable.beast',-26,0],fore_r=['-106.0 * variable.human - 116.0 * variable.beast',0,-12],fore_l=['-106.0 * variable.human - 116.0 * variable.beast',0,12],leg_r=[-9,0,0],shin_r=[17,0,0],leg_l=[-9,0,0],shin_l=[17,0,0])
+pose('bow',waist=K((0,[0,0,0]),(.9,[66,0,0]),(1.8,[66,0,0]),(2.6,[0,0,0])),neck=K((0,[0,0,0]),(.9,[14,0,0]),(1.7,[-52,0,0]),(2.6,[0,0,0])),arm_r=K((0,[0,0,0]),(.9,[-46,46,0]),(1.8,[-46,46,0]),(2.6,[0,0,0])),arm_l=K((0,[0,0,0]),(.9,[24,0,-26]),(1.8,[24,0,-26]),(2.6,[0,0,0])))
+# The body stays where it is, the head goes all the way round.
+pose('owl',neck=K((0,[0,0,0]),(1.7,[0,62,0]),(2.1,[0,70,0]),(3.2,[0,70,0])),head=K((0,[0,0,0]),(1.7,[0,96,0]),(2.1,[4,110,8]),(3.2,[0,110,10])))
+pose('stretch',arm_r=at(K((0,[0,0,0]),(1.4,[-8,0,14]),(3,[-14,0,18])),None,K((0,[1,1,1]),(1.2,[1,1.12,1]),(3,[.92,1.5,.92]))),arm_l=at(K((0,[0,0,0]),(1.6,[-8,0,-14]),(3,[-14,0,-18])),None,K((0,[1,1,1]),(1.5,[1,1.12,1]),(3,[.92,1.5,.92]))),neck=at(K((0,[0,0,0]),(3,[14,0,16])),K((0,[0,0,0]),(1.2,[0,1,0]),(3,[0,5,0]))),waist=K((0,[0,0,0]),(1.2,[-7,0,0]),(3,[4,0,0])))
+pose('press',waist=[13,0,0],neck=[-13,0,0],head=[0,0,f"13.0 * {sin(L+' * 31.0')}"],arm_r=[-128,-6,16],arm_l=[-122,6,-16],fore_r=[-20,0,0],fore_l=[-24,0,0],hand_r=[-52,0,0],hand_l=[-52,0,0],jaw=[f'8.0 + 6.0 * {slow}',0,0])
+pose('shush',arm_r=[-72,36,0],fore_r=[-104,0,-8],hand_r=[-6,0,0],head=[7,0,-8],waist=[9,0,0])
+pose('look_up',neck=[-26,0,0],head=[-34,0,f'5.0 * {slow}'],waist=[-5,0,0])
+pose('look_down',neck=[28,0,0],head=[26,0,0],waist=[7,0,0])
+pose('stiff',5,arm_r=K((0,[0,0,0]),(1.4,[0,0,86]),(5,[0,0,88])),arm_l=K((0,[0,0,0]),(1.4,[0,0,-86]),(5,[0,0,-88])),neck=K((0,[0,0,0]),(2,[-16,0,0]),(5,[-16,0,0])))
+pose('melt',root=at(rotation=K((0,[0,0,0]),(1.4,[0,170,0])),position=None,scale=K((0,[1,1,1]),(.5,[.8,1.12,.8]),(1.1,[.14,1.45,.14]),(1.4,[.01,1.6,.01]))))
+pose('jaw',jaw=K((0,[0,0,0]),(1.4,[34,0,0]),(1.6,[62,0,0]),(2.4,[66,0,0])),leaf=K((0,[0,0,0]),(1.4,[0,-40,0]),(1.7,[0,-126,0]),(2.4,[0,-120,0])),neck=K((0,[0,0,0]),(1.4,[-10,0,0]),(2.4,[-24,0,0])),head=K((0,[0,0,0]),(2.4,[-10,0,0])))
+pose('rock',3,root=at(position=[0,f'-{hip} + 2.0',0]),waist=[f"26.0 + 15.0 * {sin(T+' * 240.0')}",0,0],neck=[20,0,0],leg_r=[-126,0,6],leg_l=[-126,0,-6],shin_r=[128,0,0],shin_l=[128,0,0],arm_r=[-72,24,0],arm_l=[-72,-24,0],fore_r=[-62,0,-20],fore_l=[-62,0,20])
+pose('corner',waist=[f'6.0 + 1.5 * {slow}',0,0],neck=[24,0,0],head=[f"14.0 + 4.0 * math.max(0.0, {sin(L+' * 190.0')})",0,0],arm_r=[2,0,1],arm_l=[2,0,-1])
+pose('drum',arm_r=[-56,8,4],fore_r=[-44,0,0],hand_r=[f"10.0 + 17.0 * math.max(0.0, {sin(L+' * 640.0')})",0,f"7.0 * {sin(L+' * 310.0')}"],head=[0,f"15.0 * {sin(L+' * 40.0')}",9],waist=[8,0,-5])
+pose('open',leaf=K((0,[0,0,0]),(.5,[0,-14,0]),(1.1,[0,-20,0]),(2.1,[0,-118,0]),(2.6,[0,-112,0])),jaw=K((0,[0,0,0]),(1.1,[10,0,0]),(2.6,[50,0,0])),neck=K((0,[0,0,0]),(2.6,[-14,0,0])),waist=K((0,[0,0,0]),(2.6,[14,0,0])))
+pose('stare',neck=[f"4.0 + 0.6 * {sin(L+' * 11.0')}",0,0],head=[-3,0,f"2.0 * {sin(L+' * 9.0')}"],arm_r=[0,0,-2],arm_l=[0,0,2])
+pose('unfold',root=at(position=K((0,[0,-15,0]),(1.2,[0,-11,0]),(2.2,[0,-2,0]),(3,[0,0,0]))),waist=K((0,[104,0,0]),(1.2,[84,8,0]),(2.1,[30,-6,0]),(2.5,[-9,0,0]),(3,[0,0,0])),neck=K((0,[40,0,0]),(1.9,[46,0,20]),(2.5,[-16,0,-14]),(3,[0,0,0])),leg_r=K((0,[-100,0,14]),(1.4,[-66,0,10]),(2.4,[0,0,0]),(3,[0,0,0])),leg_l=K((0,[-100,0,-14]),(1.0,[-62,0,-10]),(2.2,[0,0,0]),(3,[0,0,0])),shin_r=K((0,[128,0,0]),(1.4,[84,0,0]),(2.4,[0,0,0]),(3,[0,0,0])),shin_l=K((0,[128,0,0]),(1.0,[80,0,0]),(2.2,[0,0,0]),(3,[0,0,0])),arm_r=K((0,[-60,0,10]),(1.6,[-96,0,34]),(2.4,[-12,0,20]),(3,[0,0,0])),arm_l=K((0,[-60,0,-10]),(1.9,[-90,0,-34]),(2.6,[-12,0,-20]),(3,[0,0,0])))
+pose('drag',waist=[14,-10,-13],neck=[0,8,17],leg_r=[f'20.0 - 7.0 * {go}',0,9],shin_r=[16,0,0],arm_r=[14,0,3],arm_l=[-34,0,-20],fore_l=[-40,0,0],head=[10,0,8])
+pose('swing',1.6,arm_r=[f"-20.0 + 46.0 * {sin(T+' * 225.0')}",0,8],arm_l=[f"-20.0 + 46.0 * {sin(T+' * 225.0')}",0,-8],waist=[f"10.0 * {sin(T+' * 225.0')}",0,0],neck=[f"-14.0 * {sin(T+' * 225.0')}",0,0])
+pose('wring',arm_r=[-46,30,0],arm_l=[-46,-30,0],fore_r=[f"-66.0 + 7.0 * {sin(L+' * 260.0')}",0,-16],fore_l=[f"-66.0 - 7.0 * {sin(L+' * 260.0')}",0,16],neck=[13,f"16.0 * {sin(L+' * 47.0')}",0],waist=[13,0,0])
+pose('clap',2,arm_r=K((0,[-72,-8,0]),(.16,[-72,24,0]),(.5,[-72,-8,0]),(2,[-72,-8,0])),arm_l=K((0,[-72,8,0]),(.16,[-72,-24,0]),(.5,[-72,8,0]),(2,[-72,8,0])),fore_r=[-24,0,-8],fore_l=[-24,0,8],head=[4,0,12])
+# Every joint is bent the wrong way.
+pose('broken',root=at(position=[0,f'-0.1 * {hip}',0]),waist=[-24,18,-15],neck=[18,0,56],head=[0,f'22.0 + {shake(170,4)}',34],arm_r=[34,0,46],fore_r=[88,0,0],arm_l=[-52,0,-24],fore_l=[f'76.0 + {shake(410,5)}',0,0],leg_r=[-30,0,6],shin_r=[-34,0,0],leg_l=[30,0,-9],shin_l=[30,0,0],jaw=[26,0,0])
+jump=lambda f,a:f"{a} * ({sin(f'math.floor({L} * {f}.0) * 137.0')})"
+pose('flicker',root=at(position=[jump(14,3.5),jump(11,.8),jump(13,2.5)],scale=[f"1.0 + 0.16 * {sin(f'math.floor({L} * 17.0) * 97.0')}",1,1]),neck=[0,jump(12,30),jump(9,24)])
+
+by_form=lambda t:' + '.join(f"({v}) * (query.property('echo:form') == {k})" for k,v in t.items())
+def ground(lowest,forms):
+    """Raise low poses so that hands and knees rest on the floor for every length of leg.
+    lowest(form, clip, seconds) is the lowest point of the model in pixels."""
+    span=lambda c:[i*.17 for i in range(12)]
+    for k in ('crawl','sneak','squat','sit','rock','bridge','lie','broken'):
+        pos=clips[k]['bones']['root'];y=pos['position'][1]
+        lift={f:round(-min(lowest(f,k,t) for t in span(k))-.3,1) for f in forms}
+        pos['position'][1]=f'{y} + '+by_form(lift) if isinstance(y,str) else f'{float(y)} + '+by_form(lift)
+    keys=clips['unfold']['bones']['root']['position'];lifts={t:{f:round(max(0,-lowest(f,'unfold',float(t))),1) for f in forms} for t in keys}
+    for t,k in keys.items():k['post'][1]=f"{float(k['post'][1])} + "+by_form(lifts[t])
+missing=[k for k in poses if k not in clips]
+if missing:raise SystemExit('moves.py: no animation for '+', '.join(missing))
+def blend(states,prop,out):
+    """Every state can go straight to every other one, with its own time to dissolve."""
+    q=f"query.property('echo:{prop}')";r={}
+    for i,(k,an) in enumerate(states):
+        r[k]={'animations':an,'transitions':[{o:f'{q} == {j}'} for j,(o,_) in enumerate(states) if j!=i],'blend_transition':out.get(k,.3),'blend_via_shortest_path':True}
+    return {'initial_state':states[0][0],'states':r}
+def write(save):
+    save('RP/animations/echo.animation.json',{'format_version':'1.8.0','animations':{'animation.echo.'+k:v for k,v in clips.items()}})
+    two=lambda k:[{k+'_human':'variable.human'},{k+'_beast':'variable.beast'}]
+    gait=[(k,two(k) if k+'_human' in clips else [k]) for k in gaits]
+    # Walking away from idle keeps the breathing underneath.
+    save('RP/animation_controllers/echo.animation_controllers.json',{'format_version':'1.10.0','animation_controllers':{
+        'controller.animation.echo.gait':blend(gait,'gait',{'crawl':.45,'climb':.3,'sneak':.35}),
+        'controller.animation.echo.pose':blend([(k,[k]) for k in poses],'pose',{'snap':.5,'lunge':.12,'scream':.1,'tilt':.6,'bridge':.7,'squat':.4,'hang':.6,'owl':.16,'stretch':.5,'flicker':.05,'spasm':.12})}})

@@ -9,3 +9,4 @@ testlog
 .DS_Store
 .env
 download/Echo-Source.zip
+echo-test-*/

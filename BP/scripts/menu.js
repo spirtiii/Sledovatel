@@ -1,0 +1,364 @@
+import { world } from "@minecraft/server";
+import { ActionFormData } from "@minecraft/server-ui";
+import { animal, farewell, faceFlash, haunt, knocking, mirror, orders, patrol, watch } from "./actor.js";
+import { names, thoughts } from "./brain.js";
+import { forget, forms } from "./dialogue.js";
+import { choose as pickEvent, events, find, possible, start } from "./director.js";
+import { atWindow, finish, restart } from "./ending.js";
+import { raise } from "./estate.js";
+import { choose as pickScene, scenes } from "./events.js";
+import { add, bounds, floor, pos } from "./house.js";
+import { hunt } from "./hunt.js";
+import { clock, portrait, spots, usualReturn } from "./memory.js";
+import { steps } from "./replica.js";
+import { dateOf, hint, name, rest, save, sessions, tell, today } from "./run.js";
+import { scene } from "./stagecraft.js";
+import { chapters, day, endings, journal, ready } from "./story.js";
+import { openLine, question } from "./talk.js";
+const alive = (p, r) => p.isValid && sessions.get(p.id) === r && p.dimension.id === "minecraft:overworld";
+const playing = (r) => ["hide", "search", "scare", "flash"].includes(r.mode);
+// Every form is a list of a label and what it does, so adding a button never shifts the others.
+async function page(p, r, title, body, rows) {
+    const ui = new ActionFormData().title(title).body(body);
+    for (const [label] of rows)
+        ui.button(label);
+    const sel = (await ui.show(p)).selection;
+    if (sel === undefined || !alive(p, r))
+        return;
+    await rows[sel]?.[1]();
+}
+const free = (p, r) => {
+    if (!r.ask && !playing(r))
+        return true;
+    hint(p, "Сначала заверши встречу или ответь.");
+    return false;
+};
+const tight = (p, ok) => ok || (hint(p, "Слишком тесно. Попробуй на открытом месте."), false);
+export async function menu(p, r) {
+    if (r.busy)
+        return;
+    r.busy = true;
+    const m = r.m, k = r.k;
+    const rows = [
+        ["Как написать в чат", () => openLine(p, r)],
+        ["История", () => story(p, r)],
+        ["Досье • что он знает", () => dossier(p, r)],
+        ["Случайное событие", () => free(p, r) && surprise(p, r)],
+        ["Выбрать событие", () => free(p, r) && catalogue(p, r, 0)],
+        ["Начать прятки", () => free(p, r) && hunt(p, r)],
+        ["Позвать его", () => free(p, r) && call(p, r)],
+        ["Дом и копия", () => houses(p, r)],
+        [
+            "Вопрос Следователя",
+            () => {
+                if (!free(p, r))
+                    return;
+                r.busy = false;
+                question(p, r);
+            },
+        ],
+        [
+            "Сыграть в стук",
+            () => {
+                if (!free(p, r))
+                    return;
+                tell(p, "Сосчитай удары. Угадаешь — один раз отпущу.");
+                knocking(p, r);
+            },
+        ],
+        ["Настройки", () => settings(p, r)],
+        ["Завершить сцену", () => (playing(r) ? rest(r) : farewell(p, r, 4))],
+    ];
+    if (r.ask)
+        rows.unshift(["§lОтветить сейчас", () => openLine(p, r)]);
+    try {
+        await page(p, r, "Следователь • 0.5", "День " +
+            dateOf(r) +
+            "  ·  Он знает тебя на " +
+            portrait(k, m) +
+            "%  ·  Побеги " +
+            m.wins +
+            (m.pardon ? "  §6Обещание§r" : "") +
+            "\n§7" +
+            (m.quiet ? "Автособытия выключены." : thoughts[k.state]) +
+            "§r\n" +
+            (m.hard ? "В выживании поимка смертельна." : "Поимка оставляет два сердца.") +
+            (r.danger ? " §cКошмар включён.§r" : ""), rows);
+        if (p.isValid && sessions.get(p.id) === r)
+            save(p, r);
+    }
+    catch (e) {
+        console.warn("Echo menu: " + String(e));
+    }
+    finally {
+        r.busy = false;
+    }
+}
+function surprise(p, r) {
+    const c = scene(p, r), h = pickEvent(c);
+    if (h && Math.random() < 0.75)
+        return start(p, r, h);
+    return tight(p, haunt(p, r, pickScene(r.m, ["any", "home", "night", "mine", "wake", "road", "build", "run", "copy", "talk"])));
+}
+// Every event can be started by hand. Those which have no conditions here are dimmed, but may still be tried.
+async function catalogue(p, r, from) {
+    const size = 18, c = scene(p, r), rows = events.slice(from, from + size).map((h) => {
+        const ok = possible(c, h, false);
+        return [
+            (ok ? "" : "§8") + h.title + (r.k.seen[h.id] !== undefined ? " §2•" : ""),
+            () => {
+                if (c.day < h.day)
+                    return hint(p, "Это событие откроется на " + h.day + "-й день.");
+                if (!possible(scene(p, r), h, false))
+                    hint(p, "Для этого события здесь не хватает условий. Попробуй у дома, в шахте, в деревне или ночью.");
+                else
+                    start(p, r, h);
+            },
+        ];
+    });
+    if (from + size < events.length)
+        rows.push(["Дальше →", () => catalogue(p, r, from + size)]);
+    if (from)
+        rows.push(["← Назад", () => catalogue(p, r, from - size)]);
+    await page(p, r, "События " + (from + 1) + "–" + Math.min(events.length, from + size) + " из " + events.length, "Тусклые сейчас не подходят по месту или времени. Точка отмечает те, что уже были.", rows);
+}
+async function call(p, r) {
+    await page(p, r, "Кто придёт?", "Обычные встречи без ожидания.", [
+        ["Наблюдатель из-за дерева", () => tight(p, (rest(r), watch(p, r, 0, true)))],
+        ["Ползущий", () => tight(p, (rest(r), watch(p, r, 1, true)))],
+        ["Привратник", () => tight(p, (rest(r), watch(p, r, 12, true)))],
+        ["Безликий", () => tight(p, (rest(r), watch(p, r, 13, true)))],
+        ["Пустая маска", () => tight(p, (rest(r), watch(p, r, 11, true)))],
+        ["Повторяй за мной", () => tight(p, (rest(r), mirror(p, r)))],
+        ["Идеальная копия", () => tight(p, (rest(r), mirror(p, r, true)))],
+        ["Вместо тебя • повторить путь", () => (rest(r), patrol(p, r))],
+        ["Подозрительное животное", () => tight(p, (rest(r), animal(p, r, false)))],
+        [
+            "Призвать животное к себе",
+            () => page(p, r, "Кто прибежит?", "", forms.slice(4, 11).map((n, i) => [n, () => orders(p, r, "here", 4 + i)])),
+        ],
+        ["Проверить скример", () => faceFlash(p, r, false)],
+    ]);
+    save(p, r);
+}
+async function houses(p, r) {
+    const m = r.m, k = r.k, v = add(floor(p.location), 0, -1);
+    await page(p, r, "Два дома", "Углы отмечаются под ногами. Стань на пол в наружном углу, потом по диагонали. Если высота та же, берутся 9 слоёв. Если не отмечать, он попробует найти дом по кровати.\nОригинал · " +
+        (m.home ? pos(m.home.a) + " — " + pos(m.home.b) + (m.found ? " (нашёл сам)" : "") : m.corner ? pos(m.corner) : "не отмечен") +
+        "\nКопия · " +
+        (m.copy ? pos(m.copy.a) + " · " + (k.stage >= 5 ? "готова" : "готово: " + steps.slice(0, k.stage).join(", ")) : "нет"), [
+        [
+            "Первый угол",
+            () => {
+                if (m.copy)
+                    return hint(p, "Сначала забудь старые границы.");
+                m.corner = v;
+                m.home = undefined;
+                m.found = false;
+                hint(p, "Первый угол · " + pos(v));
+            },
+        ],
+        [
+            "Второй угол",
+            () => {
+                if (m.copy)
+                    return hint(p, "Сначала забудь старые границы.");
+                if (!m.corner)
+                    return hint(p, "Отметь первый угол.");
+                m.home = bounds(m.corner, v);
+                m.found = false;
+                hint(p, m.home ? "Дом запомнен." : "Нужна ширина и длина от 5 до 21, высота от 4 до 16.");
+            },
+        ],
+        [
+            m.deluxe ? "Фасад · улучшенный" : "Фасад · как у тебя",
+            () => {
+                if (m.copy)
+                    return hint(p, "Он уже начал строить.");
+                m.deluxe = !m.deluxe;
+                hint(p, m.deluxe ? "Второй дом будет наряднее." : "Он повторит фасад.");
+            },
+        ],
+        ["Построить рядом сразу", () => raise(p, r, { all: true, manual: true })],
+        ["Построить здесь · от меня +2 X, +2 Z", () => raise(p, r, { at: add(floor(p.location), 2, 0, 2), all: true, manual: true })],
+        [
+            "Автопостройка · " + (m.auto ? "вкл" : "выкл"),
+            () => {
+                m.auto = !m.auto;
+                hint(p, m.auto ? "Он будет строить сам, по этапу в несколько дней." : "Автопостройка выключена.");
+            },
+        ],
+        [
+            "Забыть границы обоих домов",
+            () => {
+                m.corner = m.home = m.copy = undefined;
+                m.found = m.entered = false;
+                m.broken = 0;
+                k.stage = 0;
+                k.revenge = 0;
+                hint(p, "Память стёрта. Сами постройки остаются.");
+            },
+        ],
+    ]);
+}
+async function settings(p, r) {
+    const m = r.m, k = r.k;
+    await page(p, r, "Настройки", "Изменения действуют сразу и сохраняются в мире.", [
+        [
+            "Автособытия · " + (m.quiet ? "выкл" : "вкл"),
+            () => {
+                m.quiet = !m.quiet;
+                rest(r);
+                hint(p, m.quiet ? "Автособытия выключены." : "Автособытия включены.");
+            },
+        ],
+        [
+            "Частота · " + ["редкие", "обычная", "частая"][m.pace],
+            () => {
+                m.pace = (m.pace + 1) % 3;
+                m.fast = m.pace === 2;
+                r.next = r.now + (m.pace === 2 ? 60 : 380);
+                hint(p, ["Долгие спокойные периоды.", "Обычные паузы между событиями.", "Короткие паузы. Удобно для проверки."][m.pace]);
+            },
+        ],
+        [
+            "Резкие эффекты · " + (m.soft ? "выкл" : "вкл"),
+            () => {
+                m.soft = !m.soft;
+                hint(p, m.soft ? "Без резких приближений, тряски и затемнений. Звук тише." : "Полные скримеры включены.");
+            },
+        ],
+        [
+            "Поимка · " + ["не убивает", "смертельна", "смертельна, он быстрее"][m.hard],
+            () => {
+                m.hard = (m.hard + 1) % 3;
+                hint(p, ["Поимка оставит два сердца.", "Обычная охота.", "Он видит и слышит дальше, бегает быстрее."][m.hard]);
+            },
+        ],
+        [
+            "Менять мир · " + (m.touch ? "двери, таблички, факелы" : "ничего"),
+            () => {
+                m.touch = !m.touch;
+                hint(p, m.touch ? "Он может открыть дверь, оставить табличку или факел." : "Он больше не трогает блоки. Автопостройка тоже остановлена.");
+            },
+        ],
+        [
+            "История · " + (m.long ? "по дням, 30 игровых дней" : "по уликам"),
+            () => {
+                m.long = !m.long;
+                hint(p, m.long ? "Главы открываются с 1-го по 30-й день." : "Главы открываются по уликам.");
+            },
+        ],
+        [
+            r.danger ? "Отключить «Кошмар»" : "Режим «Кошмар»",
+            async () => {
+                if (r.danger)
+                    r.danger = false;
+                else if (world.getAllPlayers().length === 1)
+                    await page(p, r, "§4Настоящие потери", "Только на копии мира. Он может убить приручённого волка, поджечь или взорвать дом. Огонь может выйти за границы. Действует до выхода из мира.", [
+                        ["Оставить выключенным", () => undefined],
+                        ["Включить разрушения и гибель волка", () => (r.danger = true)],
+                    ]);
+                hint(p, r.danger ? "Кошмар включён." : "Кошмар выключен.");
+            },
+        ],
+        [
+            "Забыть мои слова и пути",
+            () => {
+                forget(m, k);
+                m.trails = {};
+                m.prev = undefined;
+                r.trail = [];
+                hint(p, "Слова, тропы, привычки и тайники забыты. Дома и история остались.");
+            },
+        ],
+    ]);
+}
+const share = (n, low, mid, high) => (n < 0.38 ? low : n > 0.62 ? high : mid);
+export function facts(p, r) {
+    const m = r.m, k = r.k, u = usualReturn(k), hides = spots(k, "hide").length, pets = k.pets.map((x) => x.n || (x.t.includes("cat") ? "кот" : "пёс")).slice(0, 4);
+    return [
+        "§6Портрет • " + portrait(k, m) + "%§r",
+        "Имя • " + name(p, r),
+        "Характер • " + [share(k.brave, "боится", "держится", "смелый"), share(k.polite, "грубит", "говорит мало", "вежливый"), share(k.careful, "шумный", "обычный", "осторожный")].join(", "),
+        "Дом • " + (m.home ? pos(m.home.a) + (m.found ? ", нашёл по кровати" : "") : "не знает"),
+        "Возвращается • " + (u === undefined ? "без привычки" : "около " + clock(u)),
+        "Дорог • " + Object.keys(m.trails).length + " / 96",
+        "Сундуков и дверей • " + (spots(k, "chest").length + spots(k, "door").length),
+        "Тайников • " + (hides ? hides + ", в прятках проверит их раньше" : "0"),
+        "Питомцы • " + (pets.join(", ") || "—"),
+        "Боится • " + (m.fear || "—"),
+        "Просил запомнить • " + (m.secret || "—"),
+        "",
+        "§6Как он относится§r",
+        "Доверие " + bar(k.trust) + "  Злость " + bar(k.anger),
+        "Зависть " + bar(k.envy) + "  Интерес " + bar(k.curiosity),
+        "Сейчас • " + names[k.state],
+        "§7" + thoughts[k.state] + "§r",
+        "",
+        "Поймал • " + k.caught + "   Сбежал от него • " + m.wins,
+        "Снежки работают • " + (k.escapes.lure > 2 ? "хуже" : "да") + "   Пугало • " + (k.escapes.decoy > 4 ? "хуже" : "да"),
+    ].join("\n");
+}
+const bar = (n) => {
+    const x = Math.round(n / 20);
+    return "§e" + "▮".repeat(x) + "§8" + "▯".repeat(5 - x) + "§r";
+};
+async function dossier(p, r) {
+    const m = r.m;
+    await page(p, r, "Досье", facts(p, r), [
+        [
+            "Последние фразы",
+            () => page(p, r, "Он записал", m.words.slice().reverse().join("\n") || "Пока пусто.", [["Закрыть", () => undefined]]),
+        ],
+        [
+            "Сцены и события",
+            () => page(p, r, "Что уже было", "Короткие сцены • " +
+                m.discovered.length +
+                "/100\n" +
+                m.discovered
+                    .slice(-8)
+                    .reverse()
+                    .map((i) => scenes[i]?.title)
+                    .join(", ") +
+                "\n\nСобытия • " +
+                Object.keys(r.k.seen).length +
+                "/" +
+                events.length +
+                "\n" +
+                r.k.recent
+                    .map((id) => find(id)?.title)
+                    .filter(Boolean)
+                    .reverse()
+                    .join(", "), [["Закрыть", () => undefined]]),
+        ],
+        ["Закрыть", () => undefined],
+    ]);
+}
+async function story(p, r) {
+    const m = r.m, rows = [];
+    if (ready(m, today()) && atWindow(p, r))
+        endings.forEach((e, i) => {
+            const open = !e.need || e.need(m, r.k);
+            rows.push([
+                (open ? "" : "§8") + e.action + " • финал",
+                () => {
+                    if (!open)
+                        hint(p, e.hint ?? "Не сейчас.");
+                    else if (!finish(p, r, i))
+                        hint(p, "Подойди к центру копии.");
+                },
+            ]);
+        });
+    rows.push([
+        "Собранные страницы",
+        () => page(p, r, "Листки под полом", chapters
+            .filter((c) => c.clue && m.marks.includes(c.key) && (!m.long || day(m, today()) >= c.day))
+            .map((c) => "§6" + c.name + "§r\n" + c.clue)
+            .join("\n\n") || "Пока пусто. Начни с разговора.", [["Закрыть", () => undefined]]),
+    ]);
+    if (m.ending)
+        rows.push(["Новая история", () => restart(p, r)]);
+    rows.push(["Закрыть", () => undefined]);
+    await page(p, r, "Записи • Чужой дом", journal(m, today(), r.k), rows);
+}

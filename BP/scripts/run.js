@@ -1,0 +1,174 @@
+import { world } from "@minecraft/server";
+import { play, silence } from "./atmosphere.js";
+import { fresh, mind, packDiary, packMind, revive, said } from "./memory.js";
+import { halt } from "./motion.js";
+import { make } from "./stalking.js";
+import { day } from "./story.js";
+export const sessions = new Map();
+export const rnd = (n) => Math.floor(Math.random() * n);
+export const pick = (a) => a[rnd(a.length)];
+export const today = () => world.getDay();
+export const dateOf = (r) => day(r.m, today());
+export const canHunt = (r) => dateOf(r) >= 7;
+export function state(p) {
+    let r = sessions.get(p.id);
+    if (!r) {
+        const old = p.getDynamicProperty("echo:diary");
+        const m = revive(fresh(), old), k = revive(mind(), p.getDynamicProperty("echo:mind"));
+        if (m.started === undefined) {
+            m.started = today();
+            if (m.entered)
+                m.marks.push("house");
+            if (m.wins)
+                m.marks.push("escape");
+            if (m.hello !== "Привет") {
+                m.words.push(m.hello);
+                m.marks.push("word");
+            }
+        }
+        if (!k.today) {
+            // A world from 0.4: feelings are taken from what was already written there.
+            k.today = today();
+            k.anger = Math.min(60, m.temper * 15);
+            k.hunts = m.wins;
+            if (m.copy)
+                k.stage = 5;
+            for (const t of m.words)
+                said(k, today() - 1, t);
+            if (m.fast)
+                m.pace = 2;
+        }
+        r = {
+            owner: p.id,
+            m,
+            k,
+            mode: "idle",
+            now: 0,
+            next: 420 + rnd(500),
+            until: 0,
+            busy: false,
+            form: 0,
+            extras: [],
+            undo: [],
+            quirk: "plain",
+            leaned: false,
+            met: 0,
+            metAt: 0,
+            reaction: false,
+            points: [],
+            hop: 0,
+            trail: [],
+            running: 0,
+            stopped: 0,
+            hit: 0,
+            stick: 0,
+            feather: 0,
+            compass: 0,
+            ask: 0,
+            privateUntil: 0,
+            slept: false,
+            danger: false,
+            entry: 0,
+            retry: 0,
+            home: false,
+            left: 0,
+            sample: 0,
+            steps: [],
+            tapped: [],
+            dusk: 0,
+            warned: -9999,
+            digest: 0,
+            rain: false,
+            cameLate: -9999,
+            hushed: 0,
+            mood: 0,
+            bond: 0,
+        };
+        sessions.set(p.id, r);
+    }
+    return r;
+}
+export function save(p, r) {
+    try {
+        p.setDynamicProperty("echo:diary", packDiary(r.m));
+        p.setDynamicProperty("echo:mind", packMind(r.k));
+    }
+    catch (e) {
+        console.warn("Echo: memory was not saved. " + String(e));
+    }
+}
+export const tell = (p, s) => p.sendMessage("§6[Следователь] §f" + s);
+export const hint = (p, s) => p.sendMessage("§7◇ " + s);
+export const say = (p, s) => p.onScreenDisplay.setActionBar("§e" + s);
+export const sound = (p, k, at, pitch, volume) => play(p, k, !!sessions.get(p.id)?.m.soft, at, pitch, volume);
+export const night = (r) => r.danger && world.getAllPlayers().length === 1;
+export const dark = () => {
+    const t = world.getTimeOfDay();
+    return t >= 13000 && t < 23000;
+};
+export const name = (p, r) => r.m.nick || p.name;
+export function remove(r) {
+    if (r.actor) {
+        halt(r.actor);
+        try {
+            if (r.actor.isValid)
+                r.actor.remove();
+        }
+        catch { }
+    }
+    r.actor = undefined;
+    r.act = undefined;
+    r.post = undefined;
+}
+// Every scene ends here, whatever interrupted it: temporary creatures leave, borrowed blocks return.
+export function rest(r) {
+    silence(r.owner);
+    const g = r.play?.g;
+    r.play = undefined;
+    try {
+        g?.return();
+    }
+    catch { }
+    for (const f of r.undo.splice(0).reverse())
+        try {
+            f();
+        }
+        catch { }
+    for (const e of r.extras.splice(0)) {
+        halt(e);
+        try {
+            if (e.isValid)
+                e.remove();
+        }
+        catch { }
+    }
+    remove(r);
+    r.hunt = undefined;
+    r.impostor = undefined;
+    r.beats = undefined;
+    r.beatAt = undefined;
+    r.goal = undefined;
+    r.order = undefined;
+    r.mode = "idle";
+    r.entry = 0;
+    r.ask = 0;
+    r.metAt = 0;
+    r.reaction = false;
+}
+export function spawn(p, r, n, v, mode, sec) {
+    remove(r);
+    const e = make(p, n, v);
+    r.actor = e;
+    r.mode = mode;
+    r.until = r.now + sec * 5;
+    r.form = n;
+    r.metAt = 0;
+    r.reaction = false;
+    return e;
+}
+export function extra(p, r, n, v) {
+    const e = make(p, n, v);
+    r.extras.push(e);
+    return e;
+}
+export const owns = (r, id) => !!r && (r.actor?.id === id || r.extras.some((e) => e.id === id));

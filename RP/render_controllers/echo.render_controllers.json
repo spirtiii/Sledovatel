@@ -16,7 +16,9 @@
             "Geometry.double",
             "Geometry.double",
             "Geometry.double",
-            "Geometry.hollow"
+            "Geometry.hollow",
+            "Geometry.porter",
+            "Geometry.faceless"
           ]
         },
         "textures": {
@@ -32,7 +34,9 @@
             "Texture.double",
             "Texture.double",
             "Texture.double",
-            "Texture.hollow"
+            "Texture.hollow",
+            "Texture.porter",
+            "Texture.faceless"
           ]
         }
       },
@@ -43,6 +47,55 @@
       "materials": [
         {
           "*": "Material.default"
+        }
+      ]
+    },
+    "controller.render.echo_glow": {
+      "arrays": {
+        "geometries": {
+          "Array.forms": [
+            "Geometry.watcher",
+            "Geometry.crawler",
+            "Geometry.fracture",
+            "Geometry.double",
+            "Geometry.double",
+            "Geometry.double",
+            "Geometry.double",
+            "Geometry.double",
+            "Geometry.double",
+            "Geometry.double",
+            "Geometry.double",
+            "Geometry.hollow",
+            "Geometry.porter",
+            "Geometry.faceless"
+          ]
+        },
+        "textures": {
+          "Array.skins": [
+            "Texture.watcher",
+            "Texture.crawler",
+            "Texture.fracture",
+            "Texture.double",
+            "Texture.double",
+            "Texture.double",
+            "Texture.double",
+            "Texture.double",
+            "Texture.double",
+            "Texture.double",
+            "Texture.double",
+            "Texture.hollow",
+            "Texture.porter",
+            "Texture.faceless"
+          ]
+        }
+      },
+      "geometry": "Array.forms[query.property('echo:form')]",
+      "textures": [
+        "Array.skins[query.property('echo:form')]"
+      ],
+      "materials": [
+        {
+          "*": "Material.glow"
         }
       ]
     }

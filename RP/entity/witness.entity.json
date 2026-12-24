@@ -4,32 +4,135 @@
     "description": {
       "identifier": "echo:witness",
       "materials": {
-        "default": "entity_alphatest"
+        "default": "entity_alphatest",
+        "glow": "entity_emissive_alpha"
       },
       "textures": {
         "watcher": "textures/entity/echo/watcher",
         "crawler": "textures/entity/echo/crawler",
         "fracture": "textures/entity/echo/fracture",
         "double": "textures/entity/echo/double",
-        "hollow": "textures/entity/echo/hollow"
+        "hollow": "textures/entity/echo/hollow",
+        "porter": "textures/entity/echo/porter",
+        "faceless": "textures/entity/echo/faceless"
       },
       "geometry": {
         "watcher": "geometry.echo.watcher",
         "crawler": "geometry.echo.crawler",
         "fracture": "geometry.echo.fracture",
         "double": "geometry.echo.double",
-        "hollow": "geometry.echo.hollow"
+        "hollow": "geometry.echo.hollow",
+        "porter": "geometry.echo.porter",
+        "faceless": "geometry.echo.faceless"
       },
       "animations": {
-        "motion": "animation.echo.motion"
+        "head": "animation.echo.head",
+        "extra": "animation.echo.extra",
+        "idle_human": "animation.echo.idle_human",
+        "idle_beast": "animation.echo.idle_beast",
+        "walk_human": "animation.echo.walk_human",
+        "run_human": "animation.echo.run_human",
+        "walk_beast": "animation.echo.walk_beast",
+        "run_beast": "animation.echo.run_beast",
+        "sneak": "animation.echo.sneak",
+        "crawl": "animation.echo.crawl",
+        "climb": "animation.echo.climb",
+        "swim": "animation.echo.swim",
+        "none": "animation.echo.none",
+        "peek_left": "animation.echo.peek_left",
+        "peek_right": "animation.echo.peek_right",
+        "tilt": "animation.echo.tilt",
+        "snap": "animation.echo.snap",
+        "listen": "animation.echo.listen",
+        "scan": "animation.echo.scan",
+        "sniff": "animation.echo.sniff",
+        "reach": "animation.echo.reach",
+        "lunge": "animation.echo.lunge",
+        "scream": "animation.echo.scream",
+        "count": "animation.echo.count",
+        "knock": "animation.echo.knock",
+        "wave": "animation.echo.wave",
+        "point": "animation.echo.point",
+        "beckon": "animation.echo.beckon",
+        "squat": "animation.echo.squat",
+        "rise": "animation.echo.rise",
+        "sink": "animation.echo.sink",
+        "spasm": "animation.echo.spasm",
+        "bridge": "animation.echo.bridge",
+        "sit": "animation.echo.sit",
+        "lie": "animation.echo.lie",
+        "hang": "animation.echo.hang",
+        "mine": "animation.echo.mine",
+        "place": "animation.echo.place",
+        "eat": "animation.echo.eat",
+        "shrug": "animation.echo.shrug",
+        "nod": "animation.echo.nod",
+        "refuse": "animation.echo.refuse",
+        "laugh": "animation.echo.laugh",
+        "cry": "animation.echo.cry",
+        "bow": "animation.echo.bow",
+        "owl": "animation.echo.owl",
+        "stretch": "animation.echo.stretch",
+        "press": "animation.echo.press",
+        "shush": "animation.echo.shush",
+        "look_up": "animation.echo.look_up",
+        "look_down": "animation.echo.look_down",
+        "stiff": "animation.echo.stiff",
+        "melt": "animation.echo.melt",
+        "jaw": "animation.echo.jaw",
+        "rock": "animation.echo.rock",
+        "corner": "animation.echo.corner",
+        "drum": "animation.echo.drum",
+        "open": "animation.echo.open",
+        "stare": "animation.echo.stare",
+        "unfold": "animation.echo.unfold",
+        "drag": "animation.echo.drag",
+        "swing": "animation.echo.swing",
+        "wring": "animation.echo.wring",
+        "clap": "animation.echo.clap",
+        "broken": "animation.echo.broken",
+        "flicker": "animation.echo.flicker",
+        "gait": "controller.animation.echo.gait",
+        "pose": "controller.animation.echo.pose"
       },
       "scripts": {
+        "initialize": [
+          "variable.look = 0.0;",
+          "variable.turn = 0.0;",
+          "variable.duck = 0.0;",
+          "variable.hit = 0.0;",
+          "variable.go = 0.0;",
+          "variable.phase = 0.0;",
+          "variable.seed = math.random(0.0, 100.0);",
+          "variable.human = 1.0;",
+          "variable.beast = 0.0;",
+          "variable.hip = 12.0;"
+        ],
+        "pre_animation": [
+          "variable.look = math.lerp(variable.look, query.property('echo:look') - 60.0, math.min(1.0, query.delta_time * 9.0));",
+          "variable.turn = math.lerp(variable.turn, query.property('echo:turn') - 90.0, math.min(1.0, query.delta_time * 5.0));",
+          "variable.duck = math.lerp(variable.duck, query.property('echo:duck'), math.min(1.0, query.delta_time * 10.0));",
+          "variable.hit = math.lerp(variable.hit, query.property('echo:hit'), math.min(1.0, query.delta_time * 16.0));",
+          "variable.go = math.lerp(variable.go, math.min(1.0, query.property('echo:pace') / 9.0), math.min(1.0, query.delta_time * 6.0));",
+          "variable.phase = variable.phase + query.delta_time * query.property('echo:pace') * 15.0;",
+          "variable.human = (query.property('echo:form') == 2) || (query.property('echo:form') == 3) || (query.property('echo:form') == 13);",
+          "variable.beast = 1.0 - variable.human;",
+          "variable.hip = 12.0 + 8.0 * (query.property('echo:form') == 0) + 3.0 * (query.property('echo:form') == 1) + 11.0 * (query.property('echo:form') == 12);"
+        ],
         "animate": [
-          "motion"
+          "gait",
+          "pose",
+          "head",
+          "extra"
         ]
       },
       "render_controllers": [
-        "controller.render.echo"
+        {
+          "controller.render.echo": "variable.human > 0.5"
+        },
+        {
+          "controller.render.echo_glow": "variable.human < 0.5"
+        }
       ]
     }
   }

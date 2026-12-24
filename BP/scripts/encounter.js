@@ -1,7 +1,8 @@
 import { world } from "@minecraft/server";
 import { predict, roads } from "./memory.js";
 import { add, dist, floor, stand, mid } from "./house.js";
-import { face, sight, walk, spot, prop } from "./motion.js";
+import { face, sight, go, halt, spot, prop, pose, posing, relocate } from "./motion.js";
+import { behindView } from "./stalking.js";
 export function nearby(p, m, now, moment) {
     const v = p.location, hour = world.getTimeOfDay(), list = ["any"];
     if (hour >= 13000 && hour < 23500)
@@ -58,7 +59,19 @@ export function anchor(p, m, s) {
     }
     return spot(d, target, 1, 3) ?? spot(d, a, 4, 10);
 }
-// Result strings leave health, chat, and end-of-scene cleanup to main.ts.
+// What the body does while it waits, by the kind of scene.
+const idle = {
+    freeze: ["stiff", "reach", "broken"],
+    blink: ["tilt", "stare", "flicker"],
+    approach: ["beckon", "reach"],
+    vanish: ["shush", "wave", "stare"],
+    stare: ["stare", "tilt", "owl"],
+    swap: ["spasm", "wring", "rock"],
+    behind: ["look_down", "reach"],
+    still: ["stiff", "jaw", "corner"],
+    drift: ["listen", "scan"],
+};
+// Result strings leave health, chat, and end-of-scene cleanup to the caller.
 export function perform(p, e, act, now) {
     const s = act.card, n = now - act.at, k = s.trick;
     if (k === "sound")
@@ -91,7 +104,6 @@ export function perform(p, e, act, now) {
                 ? sidePoint(p, s.side === "left" ? "right" : "left", 6)
                 : add(a, (a.x - b.x) * 0.6, 0, (a.z - b.z) * 0.6);
             act.where = spot(p.dimension, goal, 0, 3) ?? a;
-            act.way = undefined;
         }
         dest = act.where;
     }
@@ -99,7 +111,6 @@ export function perform(p, e, act, now) {
         if (n % 6 === 1) {
             const loc = add(b, 5 * Math.cos(n * 0.102), 0, 5 * Math.sin(n * 0.102));
             act.where = spot(p.dimension, loc, 0, 1.8) ?? loc;
-            act.way = undefined;
         }
         dest = act.where;
         speed = 0.72;
@@ -112,10 +123,13 @@ export function perform(p, e, act, now) {
         prop(e, "hit", +p.isJumping);
     }
     else if (dest && dist(dest, a) > 0.8)
-        act.way = walk(e, dest, speed, act.way);
+        go(e, dest, speed, { near: 0.8 });
     else {
-        prop(e, "walking", 0);
+        halt(e);
         face(e, b);
+        const set = idle[k];
+        if (set && n % 20 === 4 && posing(e) === "none")
+            pose(e, set[Math.floor(Math.random() * set.length)], 3);
     }
     if (k === "vanish" && ((looked && n >= 3) || n > 36))
         return "end";
@@ -123,13 +137,13 @@ export function perform(p, e, act, now) {
         return "end";
     if (k === "behind" && n === 10) {
         const rear = spot(p.dimension, sidePoint(p, "back", 3), 0, 1.2);
-        if (rear)
-            e.teleport(rear);
+        if (rear && !looked && behindView(p, rear))
+            relocate(e, rear);
         return "echo";
     }
     if (((k === "rush" || k === "freeze") && d < 2.1) ||
         (k === "still" && n >= 25) ||
-        (k === "behind" && n > 10 && looked))
+        (k === "behind" && n > 10 && looked && d < 5))
         return "shock";
     if (!act.switched &&
         ((k === "blink" && first) ||
@@ -137,11 +151,6 @@ export function perform(p, e, act, now) {
             (k === "approach" && d < 2.5) ||
             (n === 30 && k !== "freeze" && k !== "rush"))) {
         act.switched = true;
-        if (k === "blink" || k === "behind") {
-            const jump = spot(p.dimension, sidePoint(p, "right", 4), 0, 1.5);
-            if (jump)
-                e.teleport(jump);
-        }
         return "swap";
     }
     if (act.switched && n > 49)

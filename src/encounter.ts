@@ -2,10 +2,13 @@ import { Player, Entity, Vector3 as V, world } from "@minecraft/server";
 import { Scene, Place } from "./events.js";
 import { Diary, predict, roads } from "./memory.js";
 import { add, dist, floor, stand, mid } from "./house.js";
-import { face, sight, walk, spot, prop } from "./motion.js";
+import { face, sight, go, halt, spot, prop, pose, posing, relocate } from "./motion.js";
+import type { Pose } from "./poses.js";
+import { behindView } from "./stalking.js";
 
+// The hundred short scenes of 0.4. Their order is saved in worlds, the acting is new.
 export type Moment = { place: Place; until: number };
-export type Act = { card: Scene; origin: V; where: V; at: number; switched: boolean; way?: V; seen: boolean };
+export type Act = { card: Scene; origin: V; where: V; at: number; switched: boolean; seen: boolean };
 export function nearby(p: Player, m: Diary, now: number, moment?: Moment) {
   const v = p.location,
     hour = world.getTimeOfDay(),
@@ -54,7 +57,19 @@ export function anchor(p: Player, m: Diary, s: Scene) {
   }
   return spot(d, target, 1, 3) ?? spot(d, a, 4, 10);
 }
-// Result strings leave health, chat, and end-of-scene cleanup to main.ts.
+// What the body does while it waits, by the kind of scene.
+const idle: Partial<Record<Scene["trick"], Pose[]>> = {
+  freeze: ["stiff", "reach", "broken"],
+  blink: ["tilt", "stare", "flicker"],
+  approach: ["beckon", "reach"],
+  vanish: ["shush", "wave", "stare"],
+  stare: ["stare", "tilt", "owl"],
+  swap: ["spasm", "wring", "rock"],
+  behind: ["look_down", "reach"],
+  still: ["stiff", "jaw", "corner"],
+  drift: ["listen", "scan"],
+};
+// Result strings leave health, chat, and end-of-scene cleanup to the caller.
 export function perform(p: Player, e: Entity | undefined, act: Act, now: number) {
   const s = act.card,
     n = now - act.at,
@@ -92,7 +107,6 @@ export function perform(p: Player, e: Entity | undefined, act: Act, now: number)
           ? sidePoint(p, s.side === "left" ? "right" : "left", 6)
           : add(a, (a.x - b.x) * 0.6, 0, (a.z - b.z) * 0.6);
       act.where = spot(p.dimension, goal, 0, 3) ?? a;
-      act.way = undefined;
     }
     dest = act.where;
   }
@@ -100,7 +114,6 @@ export function perform(p: Player, e: Entity | undefined, act: Act, now: number)
     if (n % 6 === 1) {
       const loc = add(b, 5 * Math.cos(n * 0.102), 0, 5 * Math.sin(n * 0.102));
       act.where = spot(p.dimension, loc, 0, 1.8) ?? loc;
-      act.way = undefined;
     }
     dest = act.where;
     speed = 0.72;
@@ -111,22 +124,24 @@ export function perform(p: Player, e: Entity | undefined, act: Act, now: number)
     prop(e, "duck", +p.isSneaking);
     prop(e, "look", Math.max(0, Math.min(120, Math.round(r.x + 60))));
     prop(e, "hit", +p.isJumping);
-  } else if (dest && dist(dest, a) > 0.8) act.way = walk(e, dest, speed, act.way);
+  } else if (dest && dist(dest, a) > 0.8) go(e, dest, speed, { near: 0.8 });
   else {
-    prop(e, "walking", 0);
+    halt(e);
     face(e, b);
+    const set = idle[k];
+    if (set && n % 20 === 4 && posing(e) === "none") pose(e, set[Math.floor(Math.random() * set.length)], 3);
   }
   if (k === "vanish" && ((looked && n >= 3) || n > 36)) return "end";
   if (k === "still" && dist(act.origin, b) > 1.5) return "end";
   if (k === "behind" && n === 10) {
     const rear = spot(p.dimension, sidePoint(p, "back", 3), 0, 1.2);
-    if (rear) e.teleport(rear);
+    if (rear && !looked && behindView(p, rear)) relocate(e, rear);
     return "echo";
   }
   if (
     ((k === "rush" || k === "freeze") && d < 2.1) ||
     (k === "still" && n >= 25) ||
-    (k === "behind" && n > 10 && looked)
+    (k === "behind" && n > 10 && looked && d < 5)
   )
     return "shock";
   if (
@@ -137,10 +152,6 @@ export function perform(p: Player, e: Entity | undefined, act: Act, now: number)
       (n === 30 && k !== "freeze" && k !== "rush"))
   ) {
     act.switched = true;
-    if (k === "blink" || k === "behind") {
-      const jump = spot(p.dimension, sidePoint(p, "right", 4), 0, 1.5);
-      if (jump) e.teleport(jump);
-    }
     return "swap";
   }
   if (act.switched && n > 49) return "end";

@@ -10,25 +10,34 @@
           "type": "int",
           "range": [
             0,
-            11
+            13
           ],
           "default": 0,
           "client_sync": true
         },
-        "echo:walking": {
+        "echo:pose": {
           "type": "int",
           "range": [
             0,
-            1
+            53
           ],
           "default": 0,
           "client_sync": true
         },
-        "echo:duck": {
+        "echo:gait": {
           "type": "int",
           "range": [
             0,
-            1
+            6
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "echo:pace": {
+          "type": "int",
+          "range": [
+            0,
+            80
           ],
           "default": 0,
           "client_sync": true
@@ -40,6 +49,24 @@
             120
           ],
           "default": 60,
+          "client_sync": true
+        },
+        "echo:turn": {
+          "type": "int",
+          "range": [
+            0,
+            180
+          ],
+          "default": 90,
+          "client_sync": true
+        },
+        "echo:duck": {
+          "type": "int",
+          "range": [
+            0,
+            1
+          ],
+          "default": 0,
           "client_sync": true
         },
         "echo:hit": {

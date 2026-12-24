@@ -1,4 +1,20 @@
-import type { Diary } from "./memory.js";
+import type { Diary, Mind, State } from "./memory.js";
+
+// What the thirty days are about. Every period opens new kinds of scenes, nothing earlier is lost.
+export const stages: { from: number; to: number; name: string; note: string; likes: State[] }[] = [
+  { from: 1, to: 2, name: "Наблюдение", note: "Кто-то ходит рядом. Он ещё ни разу не подошёл.", likes: ["observe", "shadow", "study"] },
+  { from: 3, to: 4, name: "Первые странности", note: "Звуки приходят чуть позже, чем должны.", likes: ["shadow", "curious", "disguise"] },
+  { from: 5, to: 6, name: "Изучение", note: "Он знает, во сколько ты возвращаешься.", likes: ["study", "curious"] },
+  { from: 7, to: 9, name: "Первые прятки", note: "Теперь он умеет считать до тридцати.", likes: ["hunt", "search", "curious"] },
+  { from: 10, to: 12, name: "Подражание", note: "Он ходит как ты. Уже почти не хромает.", likes: ["mimic", "study"] },
+  { from: 13, to: 15, name: "Подмена животных", note: "Пересчитай стадо. Потом ещё раз.", likes: ["disguise", "deceive"] },
+  { from: 16, to: 18, name: "Копия дома", note: "За холмом стоит дом с твоими окнами.", likes: ["mimic", "study", "trap"] },
+  { from: 19, to: 21, name: "Манипуляция", note: "Он предупреждает о том, что сам устроил.", likes: ["deceive", "friendly", "trap"] },
+  { from: 22, to: 25, name: "Замещение личности", note: "Он отвечает раньше тебя. Твоими словами.", likes: ["mimic", "deceive", "irritated"] },
+  { from: 26, to: 29, name: "Активная охота", note: "Он больше не ждёт, пока ты отвернёшься.", likes: ["hunt", "aggressive", "search", "trap"] },
+  { from: 30, to: 9999, name: "Развязка и последствия", note: "Кто-то из двоих сегодня останется.", likes: ["hunt", "mimic", "friendly", "revenge"] },
+];
+export const stage = (day: number) => stages.findIndex((s) => day <= s.to);
 
 // Player progress is independent from an active encounter and survives death.
 export const chapters = [
@@ -11,7 +27,7 @@ export const chapters = [
     clue: "Я научился писать твоей рукой. Но с какой стороны ты держишь перо?",
   },
   {
-    day: 5,
+    day: 4,
     key: "call",
     name: "Курица у калитки",
     task: "Напиши «иди сюда» и дождись, пока подмена подойдёт.",
@@ -19,7 +35,7 @@ export const chapters = [
     clue: "У птицы на лапке обрывок карты. На ней следы ботинка вместо птичьих лап.",
   },
   {
-    day: 12,
+    day: 6,
     key: "road",
     name: "Вчерашняя дорога",
     task: "Дважды пройди по одной тропе длиной 20 блоков. Рядом с ней напиши «повтори путь».",
@@ -27,7 +43,7 @@ export const chapters = [
     clue: "На обратной стороне карты знакомым почерком выведено «Сегодня он вернулся домой раньше меня».",
   },
   {
-    day: 21,
+    day: 11,
     key: "mirror",
     name: "Четыре удара",
     task: "Напиши «повторяй за мной» на открытом месте. Останься рядом до смены лица.",
@@ -35,23 +51,23 @@ export const chapters = [
     clue: "Я помню, как мы вместе ставили первую дверь. Почему у неё теперь две ручки снаружи?",
   },
   {
-    day: 33,
+    day: 17,
     key: "house",
     name: "Окно в полу",
-    task: "Отметь углы дома и построй копию через «Дом и копия». Войди внутрь при включённых автособытиях.",
+    task: "Отметь углы дома или дай ему найти дом самому. Когда копия встанет, войди внутрь при включённых автособытиях.",
     note: "В доме без хозяина свет идёт снизу. Встанешь на пороге — услышишь, как под досками считают до шести.",
     clue: "Под полом целая улица. В каждом окне человек ждёт, когда его позовут настоящим именем.",
   },
   {
-    day: 46,
+    day: 8,
     key: "escape",
     name: "Кто водит",
-    task: "Переживи поиск до конца отсчёта. Можно написать «прятки». Два снежка отвлекут его за стеной.",
+    task: "Переживи поиск до конца отсчёта. Можно написать «прятки». Снежок отвлечёт его за стеной.",
     note: "Он помнит, где ты прячешься. Я выжил, когда пошёл в сторону, в которую никогда не ходил.",
     clue: "На стекле проступили отпечатки пальцев. Один изнутри. Второй, точно такой же, с твоей стороны.",
   },
   {
-    day: 60,
+    day: 30,
     key: "end",
     name: "Последний жилец",
     task: "Вернись к окну в полу копии. Открой «История» рядом с её центром и выбери, кого оставить.",
@@ -60,7 +76,9 @@ export const chapters = [
   },
 ] as const;
 export type Mark = (typeof chapters)[number]["key"];
-export const endings = [
+export type Ending = { name: string; action: string; text: string; need?: (m: Diary, k: Mind) => boolean; hint?: string };
+// The first three have the same numbers as in 0.4, saved worlds refer to them.
+export const endings: Ending[] = [
   {
     name: "Последний шаг",
     action: "Разбить отражение",
@@ -69,14 +87,28 @@ export const endings = [
   {
     name: "Замена",
     action: "Отдать ему свой ключ",
-    text: "За окном твой двойник уходит по привычной тропе. Изнутри ручек нет. Теперь на случайных встречах он чаще носит твоё лицо.",
+    text: "За окном твой двойник уходит по привычной тропе. Изнутри ручек нет. Теперь на случайных встречах он чаще носит твоё лицо и подписывается твоим именем.",
   },
   {
     name: "Новый Следователь",
     action: "Забрать его память",
-    text: "В ладони остался деревянный ключ. Ты слышишь шаги за стеной. Теперь напиши «след», чтобы найти знакомый поворот.",
+    text: "В ладони остался деревянный ключ. Ты слышишь шаги за стеной. Теперь напиши «след», чтобы увидеть, куда ведут чужие отпечатки.",
   },
-] as const;
+  {
+    name: "Двое в доме",
+    action: "Оставить дверь открытой",
+    text: "Он долго стоит на пороге и вытирает ноги, как ты. Теперь он держится рядом, предупреждает об опасности за спиной и иногда оставляет у двери подарок. Прятки начнутся, только если попросишь сам.",
+    need: (_, k) => k.trust >= 60 && k.anger < 30,
+    hint: "Нужно, чтобы он тебе доверял. Говори с ним, не бей и не ломай его дом.",
+  },
+  {
+    name: "Война за дом",
+    action: "Вычеркнуть его имя",
+    text: "Он молчит. Потом впервые снимает твоё лицо. С этой ночи он охотится всерьёз. Переживи пять охот, и он уйдёт навсегда.",
+    need: (m, k) => k.anger >= 45 || m.broken >= 3 || k.insults >= 4,
+    hint: "Он ещё недостаточно зол. Он простил тебе всё.",
+  },
+];
 export function day(m: Diary, today: number) {
   return Math.max(1, today - (m.started ?? today) + 1);
 }
@@ -86,30 +118,52 @@ export function progress(m: Diary, today: number) {
   return index < 0 ? chapters.length - 1 : index;
 }
 export function ready(m: Diary, today: number) {
-  return !m.ending && progress(m, today) === 6 && (!m.long || day(m, today) >= 60);
+  return !m.ending && progress(m, today) === 6 && (!m.long || day(m, today) >= 30);
 }
-export function journal(m: Diary, today: number) {
-  const index = progress(m, today),
-    c = chapters[index];
-  const wait = m.long && day(m, today) < c.day;
-  const done = m.marks.filter((k) => k !== "end").length;
+// What kind of neighbour the player has been. Shown before the choice and used if there is no choice at all.
+export function verdict(m: Diary, k: Mind): number {
+  if (k.trust >= 65 && k.anger < 30) return 4;
+  if (k.anger >= 55 || m.broken >= 8 || k.insults >= 8) return 5;
+  if (k.known >= 62 && k.envy >= 45) return 2;
+  if (k.brave >= 0.62 && k.exposed >= 4) return 3;
+  return 1;
+}
+export const verdicts = [
+  "",
+  "Ты почти не оставил ему себя. Он может просто уйти.",
+  "Он знает о тебе достаточно, чтобы вернуться домой вместо тебя.",
+  "Ты замечал его чаще, чем он тебя. Ты сам мог бы водить.",
+  "Он больше не считает шаги. Он ждёт, что ты позовёшь.",
+  "Он помнит каждое слово и каждую сломанную доску.",
+];
+export function journal(m: Diary, today: number, k?: Mind) {
+  const n = day(m, today),
+    index = progress(m, today),
+    c = chapters[index],
+    now = stages[stage(n)];
+  const wait = m.long && n < c.day;
+  const done = m.marks.filter((x) => x !== "end").length;
   const final = endings[m.ending - 1];
   const page = final
-    ? final.name + "\n" + final.text
+    ? final.name + "\n" + final.text + (m.ending === 5 && k ? "\n\nПережито охот • " + k.hunts + " / 5" : "")
     : wait
       ? "Следующая запись появится на " + c.day + "-й день. Улики можно собирать заранее."
       : "§6" + (index + 1) + " / 7  ·  " + c.name + "§r\n" + c.note + "\n\n§e" + c.task + "§r";
   return (
     "День " +
-    day(m, today) +
-    "  ·  Улики " +
+    n +
+    "  ·  " +
+    now.name +
+    "\n§7" +
+    now.note +
+    "§r\n\nУлики " +
     done +
     "/6  ·  Сцены " +
     m.discovered.length +
-    "/100   ·   Деревня " +
-    (m.village.toString(2).split("1").length - 1) +
-    "/5" +
+    "/100  ·  События " +
+    (k ? Object.keys(k.seen).length : 0) +
     "\n\n" +
-    page
+    page +
+    (index === 6 && !final && k ? "\n\n§7" + verdicts[verdict(m, k)] + "§r" : "")
   );
 }
