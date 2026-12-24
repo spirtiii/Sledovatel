@@ -7,6 +7,9 @@ const shells = {
     export const system = { run: (f) => f(), runInterval() {}, runTimeout() {}, runJob() {} };
     export const BlockPermutation = { resolve: (t) => ({ type: { id: t } }) };
     export const BlockTypes = { getAll: () => [] };
+    export class BlockVolume { constructor(a,b){this.from=a;this.to=b} }
+    const signal = new Proxy({}, { get: () => ({ subscribe() {} }) });
+    world.afterEvents = signal; world.beforeEvents = signal; system.beforeEvents = signal; system.afterEvents = signal;
     export const SignSide = { Front: "Front", Back: "Back" };
     export const GameMode = {}, EquipmentSlot = {}, CommandPermissionLevel = {}, CustomCommandParamType = {}, CustomCommandStatus = {}, WeatherType = {}, Direction = {};
   `,

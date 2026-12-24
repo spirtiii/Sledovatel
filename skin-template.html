@@ -1,12 +1,12 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Следователь • Твой двойник</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0d171f;color:#f8edd7;font:17px/1.5 system-ui,sans-serif}main{max-width:660px;margin:6vh auto;padding:24px}h1{font-size:clamp(34px,7vw,54px);line-height:1.04;margin:16px 0}b{color:#f6bf7d;letter-spacing:2px;font-size:13px}p,small{color:#b4c6cc}input,button{width:100%;display:block;border:1px solid #536576;border-radius:8px;padding:14px;font:inherit;color:inherit;background:#20313c}button{background:#ffca81;color:#181d20;font-weight:bold;border:0}button:disabled{opacity:.42}section{display:flex;gap:12px;justify-content:center;text-align:center;margin:22px 0}figure{margin:0;padding:16px;background:#1a2934;border-radius:12px;width:50%}canvas{image-rendering:pixelated;width:100%;max-width:125px;background:#142028}#status{color:#efc586}small{display:block;margin-top:24px}</style>
-<main><b>СЛЕДОВАТЕЛЬ　/　BEDROCK 0.4</b><h1>Твой двойник</h1>
+*{box-sizing:border-box}body{margin:0;background:#0d171f;color:#f8edd7;font:17px/1.5 system-ui,sans-serif}main{max-width:660px;margin:6vh auto;padding:24px}h1{font-size:clamp(34px,7vw,54px);line-height:1.04;margin:16px 0}b{color:#f6bf7d;letter-spacing:2px;font-size:13px}p,small{color:#b4c6cc}input,button{width:100%;display:block;border:1px solid #536576;border-radius:8px;padding:14px;font:inherit;color:inherit;background:#20313c}button{background:#ffca81;color:#181d20;font-weight:bold;border:0}button:disabled{opacity:.42}section{display:flex;gap:12px;justify-content:center;text-align:center;margin:22px 0}figure{margin:0;padding:16px;background:#1a2934;border-radius:12px;flex:1}canvas{image-rendering:pixelated;width:100%;max-width:125px;background:#142028}#status{color:#efc586}small{display:block;margin-top:24px}</style>
+<main><b>СЛЕДОВАТЕЛЬ　/　BEDROCK __EDITION__</b><h1>Твой двойник</h1>
 <p>Выбери свой PNG-скин с классическими руками шириной 4 пикселя. Подходит квадратный файл 64 × 64 или 128 × 128. Второй слой сольётся с первым.</p>
 <input aria-label="PNG со скином" id="file" type="file" accept=".png,image/png">
-<section><figure><canvas id="bad" width="8" height="8"></canvas><figcaption>Сначала</figcaption></figure><figure><canvas id="good" width="8" height="8"></canvas><figcaption>Потом</figcaption></figure></section>
+<section><figure><canvas id="bad" width="8" height="8"></canvas><figcaption>Искажённый</figcaption></figure><figure><canvas id="none" width="8" height="8"></canvas><figcaption>Безликий</figcaption></figure><figure><canvas id="good" width="8" height="8"></canvas><figcaption>Двойник</figcaption></figure></section>
 <button id="go" disabled>Скачать персональный .mcaddon</button><p id="status" role="status">Обработка идёт на этом устройстве. Сайтам файл не передаётся.</p>
-<small>Открой скачанный аддон в Minecraft. Включи наборы ресурсов и поведения в копии мира. Один выбранный скин будет виден всем участникам этого мира. Конструктор обновляет версию аддона с 0.4.0 до 0.4.1, сохраняя идентификаторы. При повторном импорте той же версии игра может сообщить о дубликате. Для iPad используй полноценный браузер на компьютере, если «Файлы» открывают только просмотр.</small></main>
+<small>__FIRST__Открой скачанный аддон в Minecraft. Включи наборы ресурсов и поведения в копии мира. Один выбранный скин будет виден всем участникам этого мира. Конструктор обновляет версию аддона с __FROM__ до __TO__, сохраняя идентификаторы. При повторном импорте той же версии игра может сообщить о дубликате. Для iPad используй полноценный браузер на компьютере, если «Файлы» открывают только просмотр.</small></main>
 <script>
 const data=__FILES__, enc=new TextEncoder(), el=s=>document.getElementById(s);
 const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -27,7 +27,7 @@ function zip(entries){
  return out
 }
 function canvas(){const s=document.createElement('canvas');s.width=s.height=64;return s.getContext('2d')}
-let normal,broken;
+let normal,broken,blank;
 el('file').onchange=async()=>{
  el('go').disabled=true;
  try{
@@ -41,6 +41,12 @@ el('file').onchange=async()=>{
  }
  function ready(id){el(id).getContext('2d').drawImage(base.canvas,8,8,8,8,0,0,8,8);return unpack(base.canvas.toDataURL().split(',')[1])}
  normal=ready('good');
+ // The same head without a face: the most common tone of the lower half with a little noise.
+ const face=base.getImageData(8,10,8,6),seen={};
+ for(let i=0;i<face.data.length;i+=4){const c=[...face.data.slice(i,i+3)],k=c.map(v=>v>>4).join();(seen[k]=seen[k]||[]).push(c)}
+ const tone=Object.values(seen).sort((a,b)=>b.length-a.length)[0][0];
+ for(let y=0;y<6;y++)for(let x=0;x<8;x++){const n=((x*7+y*13)%5-2)*3-(y>1&&(x==1||x==2||x==5||x==6)&&y<4?9:0);base.fillStyle='rgb('+tone.map(v=>Math.max(0,Math.min(255,v+n))).join()+')';base.fillRect(8+x,10+y,1,1)}
+ blank=ready('none');base.putImageData(face,8,10);
  base.fillStyle='#130d16';base.fillRect(8,11,8,2);
  for(const [x,y] of [[14,13],[13,14],[13,15],[29,20],[30,21],[29,22],[30,23]])base.fillRect(x,y,1,1);
  base.fillStyle='#ffc15b';base.fillRect(10,12,1,1);base.fillRect(13,12,1,1);
@@ -51,12 +57,12 @@ el('go').onclick=()=>{
  const packs={};
  for(const k of ['BP','RP']){
   const files=Object.fromEntries(Object.entries(data[k]).map(([p,s])=>[p,unpack(s)]));
-  if(k==='RP'){files['textures/entity/echo/double.png']=normal;files['textures/entity/echo/fracture.png']=broken}
+  if(k==='RP'){files['textures/entity/echo/double.png']=normal;files['textures/entity/echo/fracture.png']=broken;files['textures/entity/echo/faceless.png']=blank}
   const manifest=JSON.parse(new TextDecoder().decode(files['manifest.json']));
-  manifest.header.version=[0,4,1];for(const m of manifest.modules)m.version=[0,4,1];
-  if(k==='BP')manifest.dependencies[0].version=[0,4,1];
+  manifest.header.version=__OWN__;for(const m of manifest.modules)m.version=__OWN__;
+  if(k==='BP')for(const d of manifest.dependencies)if(d.uuid)d.version=__OWN__;
   files['manifest.json']=enc.encode(JSON.stringify(manifest));packs['Echo_'+k+'.mcpack']=zip(files)
  }
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([zip(packs)],{type:'application/octet-stream'}));a.download='Echo-Personal.mcaddon';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([zip(packs)],{type:'application/octet-stream'}));a.download='__SAVE__.mcaddon';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 };
 </script></html>

@@ -28,7 +28,7 @@ import {
   tell,
   today,
 } from "./run.js";
-import { aimed, approachSpot, beast, behindView, flank, gather, ground, hiding, kinds, locals, lookout, peek, replace, rescue } from "./stalking.js";
+import { aimed, approachSpot, beast, behindView, flank, gather, ground, hiding, kinds, locals, lookout, peek, replace, rescue, tamed } from "./stalking.js";
 import { chapters, day, Mark, ready } from "./story.js";
 
 export function stamp(p: Player, r: Run, key: Mark) {
@@ -70,7 +70,7 @@ export function animal(p: Player, r: Run, dog: boolean) {
     dog && night(r)
       ? d
           .getEntities({ type: "minecraft:wolf", location: p.location, maxDistance: 18 })
-          .find((w) => w.getComponent("minecraft:tameable")?.tamedToPlayerId === p.id)
+          .find((w) => tamed(p, w))
       : undefined;
   const v = wolf?.location ?? approachSpot(p);
   if (!v) return false;

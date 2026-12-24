@@ -35,15 +35,16 @@ export function possible(c: Ctx, h: Happening, strict = true) {
     return false;
   }
 }
-export function choose(c: Ctx, random = Math.random): Happening | undefined {
+export function choose(c: Ctx, skip?: Set<string>, random = Math.random): Happening | undefined {
   const k = c.r.k,
     crowd = populated(c);
-  const list = events.filter((h) => possible(c, h));
+  const list = events.filter((h) => !skip?.has(h.id) && possible(c, h));
   const w = list.map((h) => weight(h, k.state, c.day, k.seen[h.id] !== undefined, k.tension) * (crowd && h.id.startsWith("v_") ? 2.6 : 1));
   let roll = random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < list.length; i++) if ((roll -= w[i]) <= 0) return list[i];
   return list[list.length - 1];
 }
+// Returns false if there turned out to be no place or nobody for it. Such an attempt costs nothing.
 export function start(p: Player, r: Run, h: Happening) {
   const c = scene(p, r),
     k = r.k,
@@ -52,12 +53,24 @@ export function start(p: Player, r: Run, h: Happening) {
   rest(r);
   r.moment = moment;
   r.mode = "event";
-  r.play = { id: h.id, g, wake: r.now };
+  const q = (r.play = { id: h.id, g, wake: r.now, end: r.now + 600 });
+  tickEvent(r);
+  if (r.play !== q && ["idle", "event"].includes(r.mode)) return false;
   k.seen[h.id] = today();
   k.recent = [...k.recent.filter((x) => x !== h.id), h.id].slice(-9);
   k.tension = Math.min(100, k.tension + h.heat);
-  tickEvent(r);
   return true;
+}
+// Several tries: what is possible in principle may still lack a corner to stand in.
+export function play(p: Player, r: Run, c: Ctx = scene(p, r)) {
+  const skip = new Set<string>();
+  for (let i = 0; i < 5; i++) {
+    const h = choose(c, skip);
+    if (!h) return false;
+    if (start(p, r, h)) return true;
+    skip.add(h.id);
+  }
+  return false;
 }
 export function tickEvent(r: Run) {
   const q = r.play;
@@ -66,6 +79,10 @@ export function tickEvent(r: Run) {
     return;
   }
   if (r.now < q.wake) return;
+  if (r.now > q.end) {
+    finish(r);
+    return;
+  }
   let s: IteratorResult<number, void>;
   try {
     s = q.g.next();

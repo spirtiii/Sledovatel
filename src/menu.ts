@@ -3,7 +3,7 @@ import { ActionFormData } from "@minecraft/server-ui";
 import { animal, farewell, faceFlash, haunt, knocking, mirror, orders, patrol, watch } from "./actor.js";
 import { names, thoughts } from "./brain.js";
 import { forget, forms } from "./dialogue.js";
-import { choose as pickEvent, events, find, possible, start } from "./director.js";
+import { events, find, play, possible, start } from "./director.js";
 import { atWindow, finish, restart } from "./ending.js";
 import { raise } from "./estate.js";
 import { choose as pickScene, scenes } from "./events.js";
@@ -95,9 +95,7 @@ export async function menu(p: Player, r: Run) {
   }
 }
 function surprise(p: Player, r: Run) {
-  const c = scene(p, r),
-    h = pickEvent(c);
-  if (h && Math.random() < 0.75) return start(p, r, h);
+  if (Math.random() < 0.75 && play(p, r)) return;
   return tight(p, haunt(p, r, pickScene(r.m, ["any", "home", "night", "mine", "wake", "road", "build", "run", "copy", "talk"])));
 }
 // Every event can be started by hand. Those which have no conditions here are dimmed, but may still be tried.
@@ -111,7 +109,7 @@ async function catalogue(p: Player, r: Run, from: number): Promise<void> {
         () => {
           if (c.day < h.day) return hint(p, "Это событие откроется на " + h.day + "-й день.");
           if (!possible(scene(p, r), h, false)) hint(p, "Для этого события здесь не хватает условий. Попробуй у дома, в шахте, в деревне или ночью.");
-          else start(p, r, h);
+          else if (!start(p, r, h)) hint(p, "Ему негде появиться незаметно. Отвернись или отойди к деревьям, стене или повороту.");
         },
       ];
     });

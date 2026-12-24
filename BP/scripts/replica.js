@@ -64,8 +64,14 @@ export function twist(text, n, roll) {
         return text;
     if (roll < 0.35) {
         const i = Math.floor(roll * 100) % words.length;
-        words[i] = Array.from(words[i]).reverse().join("");
-        return words.join(" ");
+        for (let n = 0; n < words.length; n++) {
+            const j = (i + n) % words.length, back = Array.from(words[j]).reverse().join("");
+            if (back === words[j])
+                continue;
+            words[j] = back;
+            return words.join(" ");
+        }
+        return text + "\n" + text;
     }
     if (roll < 0.6)
         return text + "\n" + text.split("\n").pop();

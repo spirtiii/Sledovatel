@@ -164,6 +164,12 @@ export function beast(e: Entity, p: Player, now: number, quirk: Quirk) {
   }
   return true;
 }
+// Once an animal is tamed the game no longer tells whose it is, only that it has an owner.
+export function tamed(p: Player, e: Entity) {
+  if (!e.getComponent("minecraft:is_tamed")) return false;
+  const near = p.dimension.getPlayers({ location: e.location, closest: 1 })[0];
+  return !near || near.id === p.id;
+}
 export function locals(p: Player, range = 27) {
   const around = p.dimension.getEntities({ location: p.location, maxDistance: range });
   const villagers = around.filter((e) => /^minecraft:villager(_v2)?$/.test(e.typeId));

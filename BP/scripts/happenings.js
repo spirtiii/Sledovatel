@@ -1,6 +1,6 @@
 import { EquipmentSlot, ItemStack, world } from "@minecraft/server";
 import { blink, borrow as borrowEyes, darkness, giveBack, haze, tremble } from "./atmosphere.js";
-import { footing } from "./cells.js";
+import { cell, footing } from "./cells.js";
 import { feel, quote } from "./dialogue.js";
 import { add, block, dist, floor, mid } from "./house.js";
 import { clock, spots, usualReturn } from "./memory.js";
@@ -8,7 +8,7 @@ import { ahead, face, form, gait, glance, go, halt, openDoor, pose, prop, sight,
 import { wrap } from "./replica.js";
 import { hint, name, night, pick, rnd, sound, tell, today } from "./run.js";
 import { act, aimed, also, back, borrow, center, cover, doorOpen, enter, familiar, fits, foothold, front, leave, locate, steps, still, under, until, walking, walkTo, watched, } from "./stagecraft.js";
-import { approachSpot, beast, behindView, gaze, lookout } from "./stalking.js";
+import { approachSpot, beast, behindView, gaze, lookout, tamed } from "./stalking.js";
 const list = [];
 const event = (h) => list.push(h);
 const animals = (c, range = 24) => c.d
@@ -23,6 +23,20 @@ function ahead_(c, r, spread = 0.5) {
     for (let i = 0; i < 8; i++) {
         const v = foothold(c.d, front(c.p, r + rnd(6), (Math.random() - 0.5) * 2 * spread));
         if (v && dist(v, c.p.location) > r * 0.7 && !sight(c.d, c.p.getHeadLocation(), add(v, 0, 1.4)))
+            return v;
+    }
+}
+// Branches do not stop him.
+const clearing = (c, v) => {
+    const s = cell(c.d, v);
+    return !!s && (s.pass || !!s.leaf);
+};
+// Any foothold around the player which is not in view right now, nearest attempts first.
+function nook(c, min, max, ok = () => true) {
+    const seed = Math.random() * 6.28;
+    for (let i = 0; i < 26; i++) {
+        const v = foothold(c.d, front(c.p, min + (i * 5) % (max - min + 1), seed + i * 2.39996), 1.5);
+        if (v && dist(v, c.p.location) >= min - 2 && behindView(c.p, v) && ok(v))
             return v;
     }
 }
@@ -663,8 +677,15 @@ event({
     moods: ["shadow", "aggressive", "hunt"],
     when: (c) => c.open && walking(c.r),
     *run(c) {
-        const side = rnd(2) ? 1 : -1, a = foothold(c.d, front(c.p, 17, side * 0.9), 2), b = foothold(c.d, front(c.p, 17, -side * 0.9), 2);
-        if (!a || !b || !behindView(c.p, a))
+        let a, b;
+        for (let i = 0; i < 12 && !(a && b); i++) {
+            const side = i % 2 ? 1 : -1, r = 12 + rnd(9);
+            a = foothold(c.d, front(c.p, r, side * 1.25), 2);
+            b = foothold(c.d, front(c.p, r, -side * 0.9), 2);
+            if (a && !behindView(c.p, a))
+                a = undefined;
+        }
+        if (!a || !b)
             return;
         const e = enter(c, 1, a);
         sound(c.p, "grass", a, 1.1);
@@ -698,7 +719,7 @@ event({
                 [-1, 0],
                 [0, 1],
                 [0, -1],
-            ].find(([x, z]) => footing(c.d, center(add(t, x, 0, z))) && [1, 2, 3].every((y) => fits(c.d, center(add(t, x, y, z)))));
+            ].find(([x, z]) => footing(c.d, center(add(t, x, 0, z))) && [1, 2, 3].every((y) => clearing(c, center(add(t, x, y, z)))));
             if (!side || !behindView(c.p, center(add(t, side[0], 2, side[1]))))
                 continue;
             const foot = center(add(t, side[0], 0, side[1])), up = add(foot, -side[0] * 0.2, Math.min(h, 4) - 1, -side[1] * 0.2);
@@ -734,8 +755,8 @@ event({
     when: (c) => c.deep || cover(c.p, 9) > 3,
     *run(c) {
         let v;
-        for (let i = 0; i < 14 && !v; i++) {
-            const s = foothold(c.d, front(c.p, 6 + rnd(8), (Math.random() - 0.5) * 2), 1.5);
+        for (let i = 0; i < 26 && !v; i++) {
+            const s = foothold(c.d, front(c.p, 5 + rnd(10), (Math.random() - 0.5) * 6.28), 1.5);
             if (!s)
                 continue;
             let h = 2;
@@ -775,10 +796,16 @@ event({
     moods: ["observe", "shadow", "curious"],
     when: (c) => c.open && !!lake(c),
     *run(c) {
-        const w = lake(c), e = enter(c, pick([0, 13]), add(w, 0, -1.3, 0));
+        const w = lake(c);
+        if (!w)
+            return;
+        // Comes up slowly, only as far as the eyes.
+        const e = enter(c, pick([0, 13]), add(w, 0, -2.9, 0));
         face(e, c.p.location, true);
         gait(e, 0, "swim");
         pose(e, "stare", 60);
+        slide(e, add(w, 0, -1.3, 0), 45);
+        yield 10;
         if (yield* until(() => watched(c.p, e, 0.93), 130)) {
             yield 8;
             sound(c.p, "splash", w, 0.6, 0.5);
@@ -794,8 +821,8 @@ event({
     },
 });
 function lake(c) {
-    for (let i = 0; i < 16; i++) {
-        const v = center(add(front(c.p, 9 + rnd(12), (Math.random() - 0.5) * 2), 0, -1, 0));
+    for (let i = 0; i < 40; i++) {
+        const v = center(add(front(c.p, 9 + rnd(14), (Math.random() - 0.5) * 2.4), 0, -1, 0));
         for (const y of [0, -1, -2, 1])
             if (block(c.d, add(v, 0, y))?.typeId === "minecraft:water" && block(c.d, add(v, 0, y - 1))?.typeId === "minecraft:water" && block(c.d, add(v, 0, y + 1))?.isAir)
                 return add(v, 0, y);
@@ -1203,8 +1230,9 @@ event({
     *run(c) {
         const v = foothold(c.d, back(c.p, 2.6, pick([-0.9, 0.9, 2.6])), 1.4);
         darkness(c.p, c.r.m.soft, 60);
-        if (!v || footing(c.d, v) !== "room") {
+        if (!v || !footing(c.d, v)) {
             tell(c.p, "Ты спал на левом боку. Как я.");
+            yield 1;
             return;
         }
         const e = enter(c, pick([13, 3, 0]), v);
@@ -1314,9 +1342,9 @@ event({
     moods: ["friendly", "study", "shadow"],
     when: (c) => c.r.m.touch && c.deep,
     *run(c) {
-        for (let i = 0; i < 14; i++) {
-            const v = foothold(c.d, front(c.p, 9 + rnd(9), (Math.random() - 0.5) * 2.4), 2);
-            if (!v || footing(c.d, v) !== "room" || !behindView(c.p, v) || !block(c.d, v)?.isAir)
+        for (let i = 0; i < 26; i++) {
+            const v = foothold(c.d, front(c.p, 7 + rnd(11), (Math.random() - 0.5) * 6.28), 2);
+            if (!v || !footing(c.d, v) || !behindView(c.p, v) || !block(c.d, v)?.isAir)
                 continue;
             if (locate(c.d, "light", v, 6, 3).length)
                 continue;
@@ -1480,8 +1508,8 @@ event({
     moods: ["observe", "shadow", "aggressive", "hunt"],
     when: (c) => !c.r.m.soft && still(c.r, 3) && !c.p.isFalling,
     *run(c) {
-        const v = away(c, 8, 16);
-        if (!v || !sight(c.d, add(v, 0, 1.6), c.p.getHeadLocation()))
+        const v = nook(c, 7, 17, (x) => sight(c.d, add(x, 0, 1.6), c.p.getHeadLocation()));
+        if (!v)
             return;
         const p = c.p, e = enter(c, 0, v);
         face(e, p.location, true);
@@ -1697,7 +1725,7 @@ event({
         let n = 0;
         // They are still there, only not for the eyes. Everything returns by itself even if the game is closed.
         for (const e of herd)
-            if (e.isValid && !watched(c.p, e, 0.5)) {
+            if (e.isValid && !watched(c.p, e, 0.72)) {
                 e.addEffect("invisibility", 420, { showParticles: false });
                 n++;
                 yield 1;
@@ -1767,11 +1795,11 @@ event({
             return;
         const e = enter(c, pick([5, 5, 6, 8, 10]), v);
         // A few minutes of being followed by somebody who stops every time you look.
-        for (let i = 0; i < 700 && e.isValid; i++) {
+        for (let i = 0; i < 420 && e.isValid; i++) {
             beast(e, c.p, c.r.now, "follow");
             if (dist(e.location, c.p.location) > 34)
                 break;
-            if (i === 320)
+            if (i === 260)
                 sound(c.p, "step", e.location, 0.9);
             yield 1;
         }
@@ -1819,13 +1847,13 @@ event({
     moods: ["disguise", "deceive"],
     when: (c) => c.open && animals(c, 20).length >= 2,
     *run(c) {
-        const herd = animals(c, 20), kind = ["minecraft:pig", "minecraft:chicken", "minecraft:cow", "minecraft:sheep"].indexOf(herd[0].typeId), v = spot(c.d, herd[0].location, 2, 5);
-        if (!v || !behindView(c.p, v))
+        const herd = animals(c, 20), kind = ["minecraft:pig", "minecraft:chicken", "minecraft:cow", "minecraft:sheep"].indexOf(herd[0].typeId), v = nook(c, 6, 20, (x) => herd.some((h) => dist(h.location, x) < 9));
+        if (!v)
             return;
         const e = enter(c, kind < 0 ? 8 : kind + 5, v);
         c.r.impostor = e.id;
         // It stands still when others graze and turns its whole body. Food tells who is who, see main.ts.
-        for (let i = 0; i < 300 && e.isValid && c.r.impostor; i++) {
+        for (let i = 0; i < 210 && e.isValid && c.r.impostor; i++) {
             beast(e, c.p, c.r.now, i % 60 < 45 ? "still" : "stare");
             yield 2;
         }
@@ -1863,7 +1891,7 @@ event({
 });
 export const pets = (p, range = 14) => p.dimension
     .getEntities({ location: p.location, maxDistance: range })
-    .filter((e) => /^minecraft:(wolf|cat)$/.test(e.typeId) && !e.hasTag("echo.temporary") && e.getComponent("minecraft:tameable")?.tamedToPlayerId === p.id);
+    .filter((e) => /^minecraft:(wolf|cat)$/.test(e.typeId) && !e.hasTag("echo.temporary") && tamed(p, e));
 event({
     id: "monsters",
     title: "Чудовища боятся",
@@ -1903,8 +1931,8 @@ event({
     moods: ["shadow", "hunt", "observe"],
     when: (c) => c.deep,
     *run(c) {
-        const v = foothold(c.d, front(c.p, 13, (Math.random() - 0.5) * 1.6), 2);
-        if (!v || !behindView(c.p, v))
+        const v = nook(c, 7, 15);
+        if (!v)
             return;
         for (let i = 0; i < 4; i++) {
             const b = c.d.spawnEntity("minecraft:bat", add(v, Math.random(), 1.2, Math.random()));
@@ -2130,8 +2158,8 @@ event({
     moods: ["trap", "hunt", "deceive"],
     when: (c) => c.deep,
     *run(c) {
-        const v = foothold(c.d, front(c.p, 12, (Math.random() - 0.5) * 1.8), 2);
-        if (!v || !behindView(c.p, v))
+        const v = nook(c, 7, 15);
+        if (!v)
             return;
         const e = enter(c, 0, v);
         act(c, e, "squat", 60);

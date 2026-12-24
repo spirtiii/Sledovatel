@@ -10,7 +10,7 @@ import { material, tickHunt } from "./hunt.js";
 import { react, roads } from "./memory.js";
 import { face, form, gait, glance, go, halt, own, pose, posing, prop, relocate, slide, spot, style, trouble } from "./motion.js";
 import { canHunt, dateOf, hint, name, night, pick, rest, rnd, save, say, sound, spawn, tell, today, } from "./run.js";
-import { aimed, approachSpot, beast, behindView, flank, gather, ground, hiding, kinds, locals, lookout, peek, replace, rescue } from "./stalking.js";
+import { aimed, approachSpot, beast, behindView, flank, gather, ground, hiding, kinds, locals, lookout, peek, replace, rescue, tamed } from "./stalking.js";
 import { chapters, day, ready } from "./story.js";
 export function stamp(p, r, key) {
     const m = r.m;
@@ -51,7 +51,7 @@ export function animal(p, r, dog) {
     const wolf = dog && night(r)
         ? d
             .getEntities({ type: "minecraft:wolf", location: p.location, maxDistance: 18 })
-            .find((w) => w.getComponent("minecraft:tameable")?.tamedToPlayerId === p.id)
+            .find((w) => tamed(p, w))
         : undefined;
     const v = wolf?.location ?? approachSpot(p);
     if (!v)

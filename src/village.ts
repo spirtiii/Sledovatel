@@ -14,12 +14,14 @@ export const populated = (c: Ctx) => {
   const { villagers, guards } = locals(c.p, 30);
   return villagers.length >= 2 || (villagers.length > 0 && guards.length > 0);
 };
+// With "change nothing" in the settings only the sounds of doors are left.
+const swing = (c: Ctx, v: V, open: boolean) => c.r.m.touch && openDoor(c.d, v, open);
 const people = (c: Ctx) => locals(c.p, 30).villagers.filter((e) => e.isValid);
 const heart = (c: Ctx) => locate(c.d, "bell", c.p.location, 30, 8)[0] ?? people(c)[0]?.location ?? c.p.location;
 const aside = (c: Ctx, near: V, min = 3, max = 9) => {
-  for (let i = 0; i < 9; i++) {
-    const v = spot(c.d, near, min, max);
-    if (v && dist(v, c.p.location) > 8 && behindView(c.p, v)) return v;
+  for (let i = 0; i < 22; i++) {
+    const v = spot(c.d, near, min, max + i * 0.3);
+    if (v && dist(v, c.p.location) > 6 && behindView(c.p, v)) return v;
   }
 };
 const hold = (all: Entity[], at: V) => {
@@ -153,7 +155,7 @@ event({
       all.forEach((e, j) => e.isValid && go(e, goals[j], 0.78, { near: 1.2 }));
       yield 1;
     }
-    for (const d of doors.slice(0, 8)) if (doorOpen(c.d, d)) openDoor(c.d, d, false);
+    for (const d of doors.slice(0, 8)) if (doorOpen(c.d, d)) swing(c, d, false);
     all.forEach((e) => halt(e));
     // The street is empty. One has not left.
     const v = aside(c, heart(c), 2, 9);
@@ -220,13 +222,13 @@ event({
       if (!v || people(c).some((e) => dist(e.location, v) < 4)) continue;
       const e = enter(c, 3, v);
       pose(e, "rock");
-      openDoor(c.d, d, true);
+      swing(c, d, true);
       sound(c.p, "hinge", center(d), 0.7);
       if (yield* until(() => watched(c.p, e, 0.93) || dist(c.p.location, v) < 5, 200)) {
         yield 6;
         act(c, e, "stare", 4);
         yield 10;
-        openDoor(c.d, d, false);
+        swing(c, d, false);
         yield 3;
         if (behindView(c.p, e.location)) {
           e.remove();
@@ -251,12 +253,12 @@ event({
     const doors = locate(c.d, "door", c.p.location, 24, 6).slice(0, 14);
     // First they all open without a sound, one by one. Then shut together.
     for (const d of doors) {
-      if (behindView(c.p, center(d))) openDoor(c.d, d, true);
+      if (behindView(c.p, center(d))) swing(c, d, true);
       yield 1;
     }
     yield* until(() => c.r.running === 0, 30);
     yield 8;
-    for (const d of doors) if (!openDoor(c.d, d, false)) sound(c.p, "shut", center(d), 0.8);
+    for (const d of doors) if (!swing(c, d, false)) sound(c.p, "shut", center(d), 0.8);
     yield 10;
     sound(c.p, "hollow", heart(c), 0.8);
   },

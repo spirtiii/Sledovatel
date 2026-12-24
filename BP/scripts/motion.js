@@ -107,6 +107,8 @@ function shift(e, a, b) {
 }
 const plans = new Map();
 export const doors = [];
+// Those who must leave everything as it was.
+export const tidy = new Set();
 // Everything found on this tick by all actors together.
 export const budget = { nodes: 60 };
 export function halt(e) {
@@ -195,6 +197,20 @@ export function openDoor(d, v, open = true) {
         return false;
     }
 }
+// He usually closes the door behind him. Sometimes he does not, and that is worse.
+export function closeDoors() {
+    for (let i = doors.length - 1; i >= 0; i--) {
+        const x = doors[i], gone = !x.e.isValid;
+        if (!gone && ++x.age < 40 && dist(x.e.location, x.at) < 2.2)
+            continue;
+        doors.splice(i, 1);
+        if (x.keep && !tidy.has(x.who))
+            continue;
+        openDoor(x.d, x.at, false);
+    }
+    if (!doors.length && tidy.size > 40)
+        tidy.clear();
+}
 const turn = (from, to, max) => wrap(from + Math.max(-max, Math.min(max, wrap(to - from))));
 function stride(p) {
     const e = p.e, d = e.dimension, a = e.location;
@@ -249,9 +265,7 @@ function stride(p) {
     if (hop.door)
         for (const y of [0, 1])
             if (cell(d, add(hop.at, 0, y))?.door && openDoor(d, add(hop.at, 0, y))) {
-                doors.push({ at: hop.at, d, who: e.id });
-                if (doors.length > 24)
-                    doors.shift();
+                doors.push({ at: add(hop.at, 0, y), d, e, who: e.id, keep: Math.random() < 0.3, age: 0 });
                 p.wait = 5;
                 stop();
                 pose(e, "place");

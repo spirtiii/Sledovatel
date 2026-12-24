@@ -4,7 +4,7 @@ import { Action } from "./dialogue.js";
 import { Act, Moment } from "./encounter.js";
 import type { Hunt } from "./hunt.js";
 import { Diary, Mind, fresh, mind, packDiary, packMind, revive, said } from "./memory.js";
-import { halt } from "./motion.js";
+import { halt, tidy } from "./motion.js";
 import { make, Quirk } from "./stalking.js";
 import { day } from "./story.js";
 
@@ -39,11 +39,10 @@ export type Run = {
   form: number;
   extras: Entity[];
   undo: (() => void)[];
-  play?: { id: string; g: Generator<number, void, void>; wake: number };
+  play?: { id: string; g: Generator<number, void, void>; wake: number; end: number };
   quirk: Quirk;
   post?: V;
   leaned: boolean;
-  met: number;
   metAt: number;
   reaction: boolean;
   act?: Act;
@@ -60,7 +59,6 @@ export type Run = {
   hit: number;
   stick: number;
   feather: number;
-  compass: number;
   ask: number;
   privateUntil: number;
   beats?: number;
@@ -71,14 +69,12 @@ export type Run = {
   retry: number;
   home: boolean;
   left: number;
-  sample: number;
-  steps: V[];
   tapped: number[];
-  dusk: number;
   warned: number;
-  digest: number;
   job?: number;
   rain: boolean;
+  // Step of the last touch of a block.
+  used: number;
   // Step at which the player crossed his own threshold much later than usual.
   cameLate: number;
   // The animal which is not an animal while the feeding test is on.
@@ -86,8 +82,6 @@ export type Run = {
   // What has to follow a prepared revenge. Decided in main.ts.
   settle?: "hunt" | "damage";
   hushed: number;
-  mood: number;
-  bond: number;
 };
 export const sessions = new Map<string, Run>();
 export const rnd = (n: number) => Math.floor(Math.random() * n);
@@ -100,8 +94,9 @@ export function state(p: Player) {
   let r = sessions.get(p.id);
   if (!r) {
     const old = p.getDynamicProperty("echo:diary");
-    const m = revive(fresh(), old),
-      k = revive(mind(), p.getDynamicProperty("echo:mind"));
+    const kept = p.getDynamicProperty("echo:mind"),
+      m = revive(fresh(), old),
+      k = revive(mind(), kept);
     if (m.started === undefined) {
       m.started = today();
       if (m.entered) m.marks.push("house");
@@ -111,7 +106,7 @@ export function state(p: Player) {
         m.marks.push("word");
       }
     }
-    if (!k.today) {
+    if (kept === undefined) {
       // A world from 0.4: feelings are taken from what was already written there.
       k.today = today();
       k.anger = Math.min(60, m.temper * 15);
@@ -134,7 +129,6 @@ export function state(p: Player) {
       undo: [],
       quirk: "plain",
       leaned: false,
-      met: 0,
       metAt: 0,
       reaction: false,
       points: [],
@@ -145,7 +139,6 @@ export function state(p: Player) {
       hit: 0,
       stick: 0,
       feather: 0,
-      compass: 0,
       ask: 0,
       privateUntil: 0,
       slept: false,
@@ -154,17 +147,12 @@ export function state(p: Player) {
       retry: 0,
       home: false,
       left: 0,
-      sample: 0,
-      steps: [],
       tapped: [],
-      dusk: 0,
       warned: -9999,
-      digest: 0,
       rain: false,
+      used: -9,
       cameLate: -9999,
       hushed: 0,
-      mood: 0,
-      bond: 0,
     };
     sessions.set(p.id, r);
   }
@@ -241,10 +229,12 @@ export function spawn(p: Player, r: Run, n: number, v: V, mode: Mode, sec: numbe
   r.form = n;
   r.metAt = 0;
   r.reaction = false;
+  if (!r.m.touch) tidy.add(e.id);
   return e;
 }
 export function extra(p: Player, r: Run, n: number, v: V) {
   const e = make(p, n, v);
+  if (!r.m.touch) tidy.add(e.id);
   r.extras.push(e);
   return e;
 }

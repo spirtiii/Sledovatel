@@ -2,7 +2,7 @@ import { EquipmentSlot, GameMode, Player, system, Vector3 as V, WeatherType, wor
 import { animal, haunt, mirror, patrol, stamp, struck, tickActor, watch } from "./actor.js";
 import { decide, mood } from "./brain.js";
 import { feel } from "./dialogue.js";
-import { choose, find, pause, possible, start } from "./director.js";
+import { find, pause, play, possible, start } from "./director.js";
 import { damaged, estateTick, finished, retaliate } from "./estate.js";
 import type { Place } from "./events.js";
 import { hostile, pets } from "./happenings.js";
@@ -10,7 +10,7 @@ import { add, block, dist, floor, inside } from "./house.js";
 import { hunt, material, noise, onSurvive } from "./hunt.js";
 import { cameHome, fade, habit, learn, note, react, usualReturn } from "./memory.js";
 import { menu } from "./menu.js";
-import { advance, form, halt, id, pose } from "./motion.js";
+import { advance, closeDoors, form, halt, id, pose } from "./motion.js";
 import { canHunt, dark, dateOf, hint, night, owns, pick, rest, rnd, Run, save, sessions, sound, state, tell, today } from "./run.js";
 import type { NoiseKind } from "./senses.js";
 import { scene } from "./stagecraft.js";
@@ -29,8 +29,7 @@ function autoEvent(p: Player, r: Run) {
   // The first two days he only studies.
   if (n < 3) {
     const h = find("tree_shadow");
-    if (rnd(3) === 0 && h && possible(scene(p, r), h)) start(p, r, h);
-    else watch(p, r);
+    if (rnd(3) || !h || !possible(scene(p, r), h) || !start(p, r, h)) watch(p, r);
     return;
   }
   // He has gone away for several days. Nothing at all happens, and that is an event too.
@@ -42,18 +41,9 @@ function autoEvent(p: Player, r: Run) {
     if (hunt(p, r, k.anger > 70 ? "rage" : "game", true)) return;
   const c = scene(p, r),
     due = ["returned", "revenge", "bedside", "sleep_talk", "late", "warned"].map(find).find((h) => h && possible(c, h));
-  if (due && rnd(4)) {
-    start(p, r, due);
-    return;
-  }
+  if (due && rnd(4) && start(p, r, due)) return;
   const roll = rnd(100);
-  if (roll < 58) {
-    const h = choose(c);
-    if (h) {
-      start(p, r, h);
-      return;
-    }
-  }
+  if (roll < 58 && play(p, r, c)) return;
   if (roll < 66 && n >= 5) return question(p, r);
   if (roll < 74 && watch(p, r)) return;
   if (roll < 80 && animal(p, r, n >= 7 && rnd(3) === 0)) return;
@@ -232,9 +222,8 @@ function tick(p: Player, r: Run) {
   if (r.now % 20 === 0) estateTick(p, r);
   if (m.ending === 4 && r.now % 40 === 0 && dark() && hostile({ p, d }, 11).length) {
     const h = find("warned");
-    if (h && r.now - r.warned > 900 && possible(scene(p, r), h, false)) {
+    if (h && r.now - r.warned > 900 && possible(scene(p, r), h, false) && start(p, r, h)) {
       r.warned = r.now;
-      start(p, r, h);
       return;
     }
   }
@@ -332,12 +321,14 @@ world.afterEvents.playerBreakBlock.subscribe(({ player: p, block: b }) => {
     else hunt(p, r, "rage", true);
   }
 });
-world.afterEvents.playerInteractWithBlock.subscribe(({ player: p, block: b, isFirstEvent }) => {
-  if (!isFirstEvent) return;
+world.afterEvents.playerInteractWithBlock.subscribe(({ player: p, block: b }) => {
   const r = sessions.get(p.id),
     v = b.location,
     t = b.typeId;
-  if (!r || r.m.quiet || b.dimension.id !== "minecraft:overworld") return;
+  // Holding a finger on the screen repeats the event several times a second.
+  if (!r || r.now - r.used < 3) return;
+  r.used = r.now;
+  if ( r.m.quiet || b.dimension.id !== "minecraft:overworld") return;
   if (/(_door|fence_gate|trapdoor)$/.test(t)) {
     hear(p, "door", v);
     if (/_door$/.test(t)) note(r.k, "door", v, today(), 0.5);
@@ -400,6 +391,7 @@ system.runInterval(() => {
     }
 }, 4);
 system.runInterval(advance, 1);
+system.runInterval(closeDoors, 10);
 // Anything left by an interrupted session is removed, other creatures are never touched.
 system.runInterval(() => {
   const d = world.getDimension("overworld");

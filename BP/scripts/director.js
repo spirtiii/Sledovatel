@@ -42,9 +42,9 @@ export function possible(c, h, strict = true) {
         return false;
     }
 }
-export function choose(c, random = Math.random) {
+export function choose(c, skip, random = Math.random) {
     const k = c.r.k, crowd = populated(c);
-    const list = events.filter((h) => possible(c, h));
+    const list = events.filter((h) => !skip?.has(h.id) && possible(c, h));
     const w = list.map((h) => weight(h, k.state, c.day, k.seen[h.id] !== undefined, k.tension) * (crowd && h.id.startsWith("v_") ? 2.6 : 1));
     let roll = random() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < list.length; i++)
@@ -52,17 +52,33 @@ export function choose(c, random = Math.random) {
             return list[i];
     return list[list.length - 1];
 }
+// Returns false if there turned out to be no place or nobody for it. Such an attempt costs nothing.
 export function start(p, r, h) {
     const c = scene(p, r), k = r.k, moment = r.moment, g = h.run(c);
     rest(r);
     r.moment = moment;
     r.mode = "event";
-    r.play = { id: h.id, g, wake: r.now };
+    const q = (r.play = { id: h.id, g, wake: r.now, end: r.now + 600 });
+    tickEvent(r);
+    if (r.play !== q && ["idle", "event"].includes(r.mode))
+        return false;
     k.seen[h.id] = today();
     k.recent = [...k.recent.filter((x) => x !== h.id), h.id].slice(-9);
     k.tension = Math.min(100, k.tension + h.heat);
-    tickEvent(r);
     return true;
+}
+// Several tries: what is possible in principle may still lack a corner to stand in.
+export function play(p, r, c = scene(p, r)) {
+    const skip = new Set();
+    for (let i = 0; i < 5; i++) {
+        const h = choose(c, skip);
+        if (!h)
+            return false;
+        if (start(p, r, h))
+            return true;
+        skip.add(h.id);
+    }
+    return false;
 }
 export function tickEvent(r) {
     const q = r.play;
@@ -72,6 +88,10 @@ export function tickEvent(r) {
     }
     if (r.now < q.wake)
         return;
+    if (r.now > q.end) {
+        finish(r);
+        return;
+    }
     let s;
     try {
         s = q.g.next();
