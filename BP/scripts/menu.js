@@ -40,7 +40,7 @@ export async function menu(p, r) {
     r.busy = true;
     const m = r.m, k = r.k;
     const rows = [
-        ["Как написать в чат", () => openLine(p, r)],
+        ["§lНаписать ему", () => openLine(p, r)],
         ["История", () => story(p, r)],
         ["Досье • что он знает", () => dossier(p, r)],
         ["Случайное событие", () => free(p, r) && surprise(p, r)],
@@ -70,7 +70,9 @@ export async function menu(p, r) {
         ["Завершить сцену", () => (playing(r) ? rest(r) : farewell(p, r, 4))],
     ];
     if (r.ask)
-        rows.unshift(["§lОтветить сейчас", () => openLine(p, r)]);
+        rows[0][0] = "§lОтветить сейчас";
+    if (dateOf(r) < 7)
+        rows.splice(1, 0, ["Сразу к страшному", () => skip(p, r)]);
     try {
         await page(p, r, "Следователь • 0.6", "День " +
             dateOf(r) +
@@ -93,6 +95,20 @@ export async function menu(p, r) {
     finally {
         r.busy = false;
     }
+}
+// The first week is slow on purpose. Whoever wants to see everything at once may say so.
+async function skip(p, r) {
+    await page(p, r, "Пропустить тихие дни?", "Первые два дня он только смотрит издалека, а прятки начинаются с седьмого. Можно начать сразу с седьмого дня. Вернуть назад нельзя.", [
+        ["Оставить как есть", () => undefined],
+        [
+            "Начать с седьмого дня",
+            () => {
+                r.m.started = today() - 6;
+                r.next = r.now + 60;
+                hint(p, "День 7. Он больше не прячется.");
+            },
+        ],
+    ]);
 }
 function surprise(p, r) {
     if (Math.random() < 0.75 && play(p, r))

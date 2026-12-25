@@ -18,7 +18,9 @@ import { canHunt, dark, dateOf, hint, night, owns, pick, rest, rnd, Run, save, s
 import type { NoiseKind } from "./senses.js";
 import { scene } from "./stagecraft.js";
 import { animalTag, kinds, locals, replace } from "./stalking.js";
-import { openLine, penalty, question } from "./talk.js";
+import "./tour.js";
+import { onDiary, openLine, penalty, question } from "./talk.js";
+import { book, greet } from "./welcome.js";
 
 const locked = (r: Run) => ["hide", "search", "scare", "flash"].includes(r.mode);
 
@@ -164,7 +166,7 @@ function tick(p: Player, r: Run) {
   if (r.now % 300 === 40 && !m.quiet) reflect(p, r);
   const item = p.isSneaking ? held : undefined;
   if (item === "minecraft:feather") {
-    if (++r.feather === 7 && !r.busy) openLine(p, r);
+    if (++r.feather === 7 && !r.busy) void openLine(p, r);
   } else r.feather = 0;
   if (rot.x > 64 && item === "minecraft:stick") {
     if (++r.stick === 8 && !r.busy) void menu(p, r);
@@ -257,7 +259,7 @@ world.afterEvents.playerSpawn.subscribe(({ player: p, initialSpawn }) => {
     rest(r);
     return;
   }
-  hint(p, "Следователь 0.5 • Палка, приседание и взгляд вниз — дневник. Перо — подсказка для чата. Играй на копии мира.");
+  greet(p, r);
   r.rain = raining;
 });
 world.beforeEvents.playerLeave.subscribe(({ player: p }) => {
@@ -346,6 +348,19 @@ world.afterEvents.playerInteractWithBlock.subscribe(({ player: p, block: b }) =>
     hear(p, "chest", v);
     note(r.k, "chest", v, today(), 0.5);
   } else if (/(button|lever|furnace|smoker|crafting_table|anvil)/.test(t)) hear(p, "use", v);
+});
+// Whoever holds the diary in a hand has no window open, so a forgotten "busy" must not lock it.
+const opened = new Map<string, number>();
+function diary(p: Player) {
+  const r = state(p);
+  if (Math.abs(r.now - (opened.get(p.id) ?? -99)) < 8) return;
+  opened.set(p.id, r.now);
+  r.busy = false;
+  void menu(p, r);
+}
+onDiary(diary);
+world.afterEvents.itemUse.subscribe(({ source: p, itemStack }) => {
+  if (p instanceof Player && itemStack.typeId === book) diary(p);
 });
 world.afterEvents.itemCompleteUse.subscribe(({ source }) => hear(source, "use"));
 // Feeding shows who is who: he does not know what grass is for.

@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.100",
+  "minecraft:item": {
+    "description": {
+      "identifier": "echo:diary",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "echo_diary",
+      "minecraft:display_name": {
+        "value": "Дневник Следователя"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:interact_button": "Открыть"
+    }
+  }
+}

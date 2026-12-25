@@ -1,4 +1,5 @@
 import { CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, GameMode, Player, system, world, } from "@minecraft/server";
+import { ModalFormData } from "@minecraft/server-ui";
 import { answerBeats, farewell, faceFlash, knocking, mirror, orders, patrol, show, slip, stamp } from "./actor.js";
 import { locate } from "./stagecraft.js";
 import { sidePoint } from "./encounter.js";
@@ -117,16 +118,25 @@ export function track(p, r) {
     const road = roads(r.m, p.location)[0];
     hint(p, r.m.ending !== 3 ? "Эта способность принадлежит Новому Следователю." : road ? "Знакомая тропа • " + pos(road.p) : "Рядом нет следов.");
 }
+// The stable game does not show ordinary chat to add-ons, so there is a line in the diary and a command.
 export function chatHelp(p) {
-    hint(p, 'Ответ в строке чата — /echo:talk "твой ответ". Без кавычек можно написать до восьми слов.');
+    hint(p, "Ответь через дневник, кнопка «Написать ему». Или в чате: /talk и твои слова.");
 }
-export function openLine(p, r) {
-    if (optional) {
-        r.privateUntil = r.now + 200;
-        hint(p, "Пиши в чат. В одиночной игре — без префикса 40 секунд, в общей — с !");
-    }
-    else
-        chatHelp(p);
+// Opened only by the player. He himself never puts a window over the game.
+export async function openLine(p, r) {
+    if (optional && r.ask)
+        return hint(p, world.getAllPlayers().length === 1 ? "Просто напиши в чат." : "Напиши в чат, начни с !");
+    const q = r.ask ? r.k.asked && "Он ждёт ответа. Время идёт." : "Он читает всё, что ты здесь напишешь.";
+    const out = await new ModalFormData()
+        .title("Написать ему")
+        .textField(q || "Он ждёт.", "например: кто ты?")
+        .submitButton("Отправить")
+        .show(p);
+    const text = out.formValues?.[0];
+    if (typeof text !== "string" || !text.trim() || !p.isValid || sessions.get(p.id) !== r)
+        return;
+    p.sendMessage("§7<" + p.name + "> §f" + clean(text));
+    system.runTimeout(() => p.isValid && respond(p, r, text), 12);
 }
 export function question(p, r) {
     if (r.busy || r.ask)
@@ -137,7 +147,7 @@ export function question(p, r) {
     said(r.k, today(), q.text, true);
     tell(p, q.text + " §7У тебя 40 секунд.");
     if (optional)
-        hint(p, world.getAllPlayers().length === 1 ? "Просто ответь в чате." : "Напиши в чат «! твой ответ».");
+        hint(p, world.getAllPlayers().length === 1 ? "Просто ответь в чате." : "Напиши в чат, начни с !");
     else
         chatHelp(p);
 }
@@ -176,7 +186,16 @@ function deliver(p, text) {
             respond(p, state(p), text);
     });
 }
+let diary = () => { };
+export const onDiary = (f) => void (diary = f);
 system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
+    customCommandRegistry.registerCommand({ name: "echo:diary", description: "Открыть дневник Следователя", permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false }, (origin) => {
+        const p = origin.sourceEntity;
+        if (!(p instanceof Player))
+            return;
+        system.run(() => p.isValid && diary(p));
+        return { status: CustomCommandStatus.Success };
+    });
     customCommandRegistry.registerCommand({
         name: "echo:talk",
         description: "Ответить Следователю",
@@ -201,15 +220,15 @@ export function chatInput(ev) {
     if (!r || !ev.message.trim())
         return;
     const solo = world.getAllPlayers().length === 1;
-    if (!directed.test(ev.message) && !(solo && (r.ask > r.now || r.mode === "knock" || r.privateUntil > r.now)))
+    if (!solo && !directed.test(ev.message))
         return;
     const text = clean(ev.message.replace(directed, ""));
     if (!text)
         return;
-    ev.cancel = true;
-    // A conversation goes on without the prefix while it is alive.
-    r.privateUntil = Math.max(r.privateUntil, r.now + 150);
-    deliver(p, text);
+    if (!solo)
+        ev.cancel = true;
+    // Somebody has to read it first.
+    system.runTimeout(() => p.isValid && respond(p, state(p), text), solo && r.mode !== "knock" ? 8 + Math.floor(Math.random() * 14) : 1);
 }
 export const optional = world.beforeEvents.chatSend;
 if (optional)

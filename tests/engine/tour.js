@@ -1,0 +1,48 @@
+import { check, cmd, log, note, over, player, until, wait } from "./lib.js";
+import { board, forms, G, key, zones } from "../tour.js";
+import { rest, sessions } from "../run.js";
+import { id } from "../motion.js";
+
+// The show map: python3 tests/engine.py --beta --world download/Echo-Map.mcworld tour:0/3 tour:1/3 tour:2/3
+export default async function (arg = "0/1") {
+  const p = player(0.5, G, 7.5), d = over();
+  for (const [x, z] of [[0, 0], [50, 0], [-40, 0]]) cmd(`tickingarea add circle ${x} ${G} ${z} 4`);
+  const near = [[0, -38], [-40, -6], [60, 20], [60, -30], [-40, 20], [30, 15]];
+  await until(() => near.every(([x, z]) => { try { return !!d.getBlock({ x, y: G, z }); } catch { return false; } }), 900, 10);
+  await until(() => d.getEntities({ type: id }).length > forms.length, 200, 10);
+  const r = sessions.get(p.id);
+  check("the map is awake", r.m.quiet && r.m.hard === 0, { quiet: r.m.quiet });
+  check("everybody is on show", d.getEntities({ type: id }).length >= forms.length, { n: d.getEntities({ type: id }).length });
+  if (arg === "dump") return dump(d);
+  const [i, n] = arg.split("/").map(Number), list = board().filter((_, j) => j % n === i);
+  const names = new Map(board().map((s) => [key(s.at), s.title]));
+  for (const s of list) {
+    rest(r); r.busy = false;
+    p.teleport({ x: s.at.x + 0.5, y: s.at.y - 1, z: s.at.z + 1.6 }, { rotation: { x: 0, y: 180 } });
+    await until(() => !!d.getBlock(s.at), 100);
+    await wait(6);
+    const b = d.getBlock(s.at), sign = d.getBlock({ ...s.at, y: s.at.y + 1 });
+    if (!check("button «" + s.title + "»", /button/.test(b?.typeId ?? "") && /sign/.test(sign?.typeId ?? ""), { b: b?.typeId, sign: sign?.typeId })) continue;
+    const from = { ...p.location };
+    p.interactWithBlock(s.at);
+    await wait(28);
+    const zone = zones.find((z) => z.title === s.title);
+    if (zone || s.home) { const z = zone ?? zones[0]; check("  arrives", Math.hypot(p.location.x - z.at.x, p.location.z - z.at.z) < 1.5 && Math.abs(p.location.y - z.at.y) < 1, { at: p.location, from }); }
+    else if (r.play || r.mode !== "idle") { note(s.title + " → " + (r.play?.id ?? r.mode)); await until(() => r.mode === "idle", 160); }
+    if (!p.isValid) break;
+  }
+  rest(r);
+  void names; void log;
+}
+async function dump(d) {
+  const rows = [];
+  for (let y = 36; y <= 80; y++) {
+    if (y === 46) y = G - 1;
+    for (let x = -46; x <= 72; x++) for (let z = -44; z <= 32; z++) {
+      let b; try { b = d.getBlock({ x, y, z }); } catch {}
+      if (b && !b.isAir && (y !== G - 1 || b.typeId !== "minecraft:grass_block")) rows.push(x + "," + y + "," + z + "," + b.typeId.slice(10));
+    }
+    await wait(1);
+    if (rows.length > 60 || y > 78) while (rows.length) console.warn("DUMP " + rows.splice(0, 70).join(";"));
+  }
+}
