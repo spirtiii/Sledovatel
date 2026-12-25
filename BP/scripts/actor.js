@@ -400,8 +400,13 @@ function obey(p, r, e) {
     if (r.order === "stay") {
         halt(e);
         // An ordinary animal has a mind of its own and would wander off.
-        if (!own(e) && r.now % 4 === 0)
-            e.addEffect("slowness", 24, { amplifier: 9, showParticles: false });
+        if (!own(e)) {
+            const first = !e.getEffect("slowness");
+            if (first)
+                e.clearVelocity();
+            if (first || r.now % 4 === 0)
+                e.addEffect("slowness", 24, { amplifier: 9, showParticles: false });
+        }
         face(e, p.location);
         return;
     }

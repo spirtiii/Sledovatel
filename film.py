@@ -655,7 +655,7 @@ def film_faces(out):
     """Every shape: from the feet to the face, then he comes at you."""
     parts = []
     hall = box((-3, 3), -1, (-9, 9), 'deepslate_tiles') + box((-3, 3), 5, (-9, 9), 'spruce_planks') + box(-4, (0, 4), (-9, 9), 'deepslate_bricks') + box(4, (0, 4), (-9, 9), 'deepslate_bricks') + box((-3, 3), (0, 4), -10, 'deepslate_bricks') + [[-3, 2, -3, 'torch', {'torch_facing_direction': 'west'}], [3, 2, 2, 'torch', {'torch_facing_direction': 'east'}]]
-    for form, name, h, rest in [('watcher', 'Наблюдатель', 3.0, 'sway'), ('crawler', 'Ползущий', 2.25, 'twitch'), ('hollow', 'Зубастый', 1.95, 'sway'), ('porter', 'Привратник', 3.3, 'none'), ('double', 'Двойник', 1.62, 'none'), ('fracture', 'Сломанный', 1.62, 'twitch'), ('faceless', 'Безликий', 1.62, 'none')]:
+    for form, name, h, rest in [('watcher', 'Наблюдатель', 3.0, 'sway'), ('crawler', 'Ползущий', 2.25, 'twitch'), ('hollow', 'Пустая маска', 1.95, 'sway'), ('porter', 'Привратник', 3.3, 'none'), ('double', 'Незнакомец', 1.62, 'none'), ('fracture', 'Искажённый', 1.62, 'twitch'), ('faceless', 'Безликий', 1.62, 'none')]:
         s = Script(hall, .8, flash=.9, exposure=1.35);parts.append(s);say = dict(title='Новые лица 0.6', text=name);tall = h > 2.1
         s.put('a', form, (C, 0, -3.), 0, pose=rest);s.cam((1.7, .5, 1.9), (C, .9, -3), 52);s.run(1.9, ((1.2, h * .8, 1.2), (C, h * .72, -3)), **say)
         s.run(1.5, ((.75, h - .05, -1.15), (C, h - .08, -3)), do={'a': dict(pose='none')}, flash=.45, **say);s.run(.7, ((.7, h - .05, -1.25), (C, h - .08, -3)), flash=.4, **say)

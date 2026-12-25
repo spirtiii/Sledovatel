@@ -12,6 +12,8 @@ run node_modules/.bin/tsc
 run node tests/logic.mjs
 run node tests/sound.mjs
 run node tests/lore.mjs
+run python3 tests/resources.py
+run python3 tests/anim.py
 if [ ! -x "$server/bedrock_server" ]; then
   echo "Нет сервера в $server, проверки в игре пропущены."
   exit $failed
@@ -20,7 +22,10 @@ game() { run python3 tests/engine.py --server "$server" "$@"; }
 game --seconds 90 motion replica dialog restart
 game --seconds 130 hunt:open hunt:cupboard hunt:lure hunt:home
 game --seconds 90 chat ending sound start lore
+game --seconds 90 acrobat acrobat:follow acrobat:look acrobat:early
+game --seconds 110 acrobat:cave acrobat:pillar scares:0/8 scares:1/8
 if [ "${CHAT_BETA:-1}" = "1" ]; then game --seconds 60 --beta chat:beta; fi
+if [ -f download/Echo-Map.mcworld ]; then game --seconds 100 --beta --world download/Echo-Map.mcworld tour:0/6 tour:1/6 tour:2/6 tour:3/6 tour:4/6 tour:5/6; fi
 if [ "${1:-}" = "full" ]; then
   parts() { for i in 0 1 2 3 4 5; do echo "events:$i/6:$1"; done; }
   game --seconds 220 $(parts night:react)
@@ -28,7 +33,9 @@ if [ "${1:-}" = "full" ]; then
   game --seconds 220 $(parts day:react:clean)
   game --seconds 60 events:join:night:react
   game --seconds 110 days:1-6 days:7-12 days:13-19 days:20-26 days:26-32
-  game --seconds 100 scenes:0/2 scenes:1/2 hunt:wall hunt:bush
+  game --seconds 100 scenes:0/2 scenes:1/2
+  game --seconds 170 hunt:wall hunt:bush
+  game --seconds 110 $(for i in 2 3 4 5 6 7; do echo "scares:$i/8"; done)
 fi
 [ $failed = 0 ] && echo "Всё прошло." || echo "Есть ошибки, журналы в testlog/."
 exit $failed
