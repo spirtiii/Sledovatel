@@ -1,6 +1,8 @@
 """Films without the game: the same geometry, clips and controllers, drawn by three.js in a headless Chromium.
 
     python3 film.py play record.json out.mp4     a session written down on the server, seen by the player
+    python3 film.py log play.log blocks.log out.mp4 [name]
+                                                 the same straight from the server journals: lines FILM {json} and DUMP x,y,z,block;...
     python3 film.py moves|grips|door|poses [dir] the animations of 0.6
     python3 film.py sheet out.png crush,neck     storyboard of some poses
 
@@ -35,10 +37,26 @@ def player():
             # Another shirt, so that the two are easy to tell apart.
             if 16 <= y and s > .12 and .45 < h < .7:im[y, x, :3] = np.array(colorsys.hsv_to_rgb(.09, .62, min(1, v * 1.5))) * 255
     return geo, Image.fromarray(im)
+MOBS = {'cow': ('4b3423', 'c9c2b8', 1.), 'wolf': ('b9b2aa', 'd8d2ca', .62), 'cat': ('8a6a45', 'd9c7a8', .42), 'pig': ('e39a95', 'f0b4ae', .72), 'sheep': ('e4e2dc', 'c9ad96', .92), 'chicken': ('e9e9e6', 'd3a033', .42), 'horse': ('6d4a2c', '3a2718', 1.35), 'fox': ('d97a2b', 'f0e6da', .5), 'goat': ('d8d0c4', '9b8f80', .9), 'rabbit': ('9a7b58', 'c9b394', .3)}
+def mob(kind):
+    """Somebody else's animal: a plain box on four legs. People-like ones borrow the body of the player."""
+    kind = kind.replace('minecraft:', '').split('<')[0]
+    if re.search('villager|zombie|skeleton|husk|drowned|creeper|witch|golem|pillager|player|enderman', kind):return player()
+    a, b, k = next((v for q, v in MOBS.items() if q in kind), ('6f6457', '4e463d', .9));rng = random.Random(kind);im = Image.new('RGBA', (64, 64))
+    for y in range(64):
+        for x in range(64):v = rng.gauss(0, 7) + (18 if rng.random() < .07 else 0);im.putpixel((x, y), (*[max(0, min(255, int(q + v))) for q in rgb(a if x < 32 else b)], 255))
+    for x in (37, 42):im.paste((20, 18, 18, 255), (x, 3, x + 2, 5))
+    def cube(x, y, z, w, h, l, u=0):return {'origin': [x * k, y * k, z * k], 'size': [w * k, h * k, l * k], 'uv': {q: {'uv': [u, 0], 'uv_size': [min(16, w if q not in ('east', 'west') else l), min(16, h if q not in ('up', 'down') else l)]} for q in FACES}}
+    bone = lambda n, p, *c:{'name': n, 'pivot': [q * k for q in p], 'cubes': list(c)}
+    return {'bones': [bone('body', [0, 18, 0], cube(-5, 11, -8, 10, 9, 17)), bone('head', [0, 19, -8], cube(-4, 15, -14, 8, 8, 6, 34))] + [bone(f'leg{i}', [x, 12, z], cube(x - 2, 0, z - 2, 4, 12, 4)) for i, (x, z) in enumerate(((-3, -6), (3, -6), (-3, 6), (3, 6)))]}, im
+def stroll(phase, k, two):
+    """Swing of the legs, and of the arms if there are any."""
+    a = 34 * k * math.sin(phase);r = lambda x:{'rotation': np.array([x, 0., 0.]), 'position': np.zeros(3), 'scale': np.ones(3)}
+    return {'rightleg': r(a), 'leftleg': r(-a), 'rightarm': r(-a * .8), 'leftarm': r(a * .8)} if two else {'leg0': r(a), 'leg3': r(a), 'leg1': r(-a), 'leg2': r(-a)}
 @functools.lru_cache(None)
 def model(name):
     """Faces of every bone and the picture split into colour and glow."""
-    geo, tex = player() if name == 'player' else view.load(name)
+    geo, tex = player() if name == 'player' else mob(name[4:]) if name.startswith('mob:') else view.load(name)
     t = np.array(tex.convert('RGBA'));H, W = t.shape[:2];a = t[..., 3]
     glow = np.zeros_like(t);glow[..., 3] = 255;lamp = (a > 0) & (a < 250);glow[lamp, :3] = t[lamp, :3];t[a > 0, 3] = 255
     out = []
@@ -143,6 +161,9 @@ def tile(name):
     elif 'leaves' in n:
         g = (58, 92, 40) if 'cherry' not in n else (226, 160, 190);noise(g, 14, 9)
         for _ in range(46):im.putpixel((rng.randrange(16), rng.randrange(16)), (0, 0, 0, 0))
+    elif 'bars' in n:
+        noise((84, 86, 90), 6);q = im.copy();im.paste((0, 0, 0, 0), (0, 0, 16, 16))
+        for a in ((1, 0, 3, 16), (5, 0, 7, 16), (9, 0, 11, 16), (13, 0, 15, 16), (0, 0, 16, 1), (0, 15, 16, 16)):im.paste(q.crop(a), a[:2])
     elif 'glass' in n:
         q = rgb(dye) if dye else (190, 215, 220);im.paste((*q, 46), (0, 0, 16, 16));d.rectangle((0, 0, 15, 15), None, (*q, 190))
         for a in ((3, 6, 6, 3), (4, 8, 8, 4)):d.line(a, (255, 255, 255, 120))
@@ -213,7 +234,10 @@ def shape(name, st, near):
     if 'carpet' in name:return [((0, 0, 0, 16, 1, 16), all6(tile(name.replace('carpet', 'wool'))))]
     if name == 'snow_layer':return [((0, 0, 0, 16, 2 + 2 * st.get('height', 0), 16), all6(tile('snow')))]
     if 'pressure_plate' in name:return [((1, 0, 1, 15, 1, 15), all6(tile('oak_planks' if 'stone' not in name else 'stone')))]
-    if 'button' in name or name == 'lever':return [((6, 6, 14, 10, 10, 16), all6(tile('oak_planks')))]
+    if name.endswith(('wall_sign', 'button')) or name == 'lever':
+        x, z = WAY.get({2: 'south', 3: 'north', 4: 'east', 5: 'west'}.get(st.get('facing_direction')), next((w for w in WAY.values() if near((w[0], 0, w[1]))), (0, 1)));a, b, h, l = (0, 16, 4, 12) if 'sign' in name else (6, 10, 6, 10);d = 2
+        q = (a, h, 16 - d, b, l, 16) if z > 0 else (a, h, 0, b, l, d) if z < 0 else (16 - d, h, a, 16, l, b) if x > 0 else (0, h, a, d, l, b);wood = next((w for w in WOOD if name.startswith(w + '_')), 'oak')
+        return [(q, all6(tile(f'{wood}_planks' if 'stone' not in name else 'polished_blackstone' if 'blackstone' in name else 'stone')))]
     if 'trapdoor' in name:return [((0, 0, 0, 16, 3, 16), all6(tile(name)))]
     if name.endswith('sign'):return [((0, 5, 7, 16, 14, 9), all6(tile('oak_planks'))), ((7, 0, 7, 9, 5, 9), all6(tile('oak_log')))]
     if name in ('ladder', 'vine', 'glow_lichen'):
@@ -329,10 +353,15 @@ def render(frames, W=1280, H=720, workers=3, **o):
     n = min(workers, len(frames));ps = [subprocess.Popen(['node', '-e', driver, str(job), str(tmp), exe, str(three()), str(Path(__file__).with_name('film.js')), str(i), str(n)], env={**os.environ, 'NODE_PATH': root}) for i in range(n)]
     if any([p.wait() for p in ps]):raise SystemExit('film.py: Chromium failed')
     return tmp
-def movie(frames, out, W=1280, H=720, crf=23, **o):
+def movie(frames, out, W=1280, H=720, crf=23, limit=7.8, **o):
+    """The pictures as a video for a phone: not heavier than limit megabytes."""
     tmp = render(frames, W, H, **o)
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(tmp / '%05d.jpg'), '-c:v', 'libx264', '-preset', 'slow', '-crf', str(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(out)], check=True)
-    shutil.rmtree(tmp);print(out, round(Path(out).stat().st_size / 1e6, 1), 'MB', round(len(frames) / FPS, 1), 's')
+    while True:
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(tmp / '%05d.jpg'), '-c:v', 'libx264', '-preset', 'slow', '-crf', str(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(out)], check=True)
+        size = Path(out).stat().st_size / 1e6
+        if size <= limit or crf > 33:break
+        crf += max(1, round(6 * math.log2(size / limit)))
+    shutil.rmtree(tmp);print(out, round(size, 1), 'MB', round(len(frames) / FPS, 1), 's')
 
 # ── a session written down on the server ─────────────────────────────────
 wrap = lambda d: (d + 180) % 360 - 180
@@ -340,13 +369,13 @@ mix = lambda a, b, k: a + (b - a) * k
 class Reel:
     """Turns a record (20 frames a second) into pictures of FPS: positions between ticks, poses through the controllers."""
     def __init__(self, rec, **look):
-        self.rec = rec;self.look = look;self.world = World(rec['blocks']);self.mesh = self.world.mesh();self.cast = {};self.seen = {}
+        self.rec = rec;self.look = look;self.world = World(rec['blocks']);self.mesh = self.world.mesh();self.cast = {};self.steps = {};self.heard = []
     def dye(self, dark):
         """Colour of the sky light and of the air."""
         d = min(1, max(0, dark));sky = [mix(1.05, .035, d ** .6), mix(1.08, .05, d ** .6), mix(1.12, .085, d ** .6)];air = [int(mix(a, b, d ** .7)) for a, b in ((150, 6), (178, 9), (205, 14))]
         return sky, '#%02x%02x%02x' % tuple(air), mix(.012, .055, d)
     def shots(self):
-        rec = self.rec;src = rec['frames'];rate = rec.get('fps', 20);n = int(len(src) / rate * FPS);out = [];done = -1;clock = 0.
+        rec = self.rec;src = rec['frames'];rate = rec.get('fps', 20);n = int(len(src) / rate * FPS);out = [];done = -1;inside = []
         for i in range(n):
             x = i * rate / FPS;a = int(x);k = x - a;A = src[a];B = src[min(len(src) - 1, a + 1)]
             changed = False
@@ -354,29 +383,57 @@ class Reel:
                 done += 1
                 if src[done].get('set'):self.world.put(src[done]['set']);changed = True
             if changed:self.mesh = self.world.mesh()
-            sky, air, thick = self.dye(mix(A.get('dark', 1), B.get('dark', 1), k));ca, cb = A['cam'], B['cam']
-            jump = math.dist(ca['p'], cb['p']) > 3;q = 0 if jump else k
-            p = [mix(u, v, q) for u, v in zip(ca['p'], cb['p'])];yaw = math.radians(ca['yaw'] + wrap(cb['yaw'] - ca['yaw']) * q);pit = math.radians(mix(ca['pitch'], cb['pitch'], q))
-            to = [p[0] - math.sin(yaw) * math.cos(pit), p[1] - math.sin(pit), p[2] + math.cos(yaw) * math.cos(pit)]
+            night = self.look.get('dark', 1);sky, air, thick = self.dye(mix(A.get('dark', night), B.get('dark', night), k));ca, cb = A['cam'], B['cam']
+            jump = math.dist(ca['p'], cb['p']) > 3 or ('to' in ca) != ('to' in cb);q = 0 if jump else k
+            p = [mix(u, v, q) for u, v in zip(ca['p'], cb['p'])]
+            if 'to' in ca:to = [mix(u, v, q) for u, v in zip(ca['to'], cb.get('to', ca['to']))]
+            else:
+                yaw = math.radians(ca['yaw'] + wrap(cb.get('yaw', ca['yaw']) - ca['yaw']) * q);pit = math.radians(mix(ca['pitch'], cb.get('pitch', ca['pitch']), q))
+                to = [p[0] - math.sin(yaw) * math.cos(pit), p[1] - math.sin(pit), p[2] + math.cos(yaw) * math.cos(pit)]
+            fov = mix(ca.get('fov', 70), cb.get('fov', 70), q);tags = []
             bodies = [];next_ = {b['id']: b for b in B.get('bodies', [])};here = set()
             for b in A.get('bodies', []):
-                c = next_.get(b['id'], b);far = math.dist(b['p'], c['p']) > 4;kk = 0 if far else k;here.add(b['id'])
+                c = next_.get(b['id'], b);far = math.dist(b['p'], c['p']) > 4;kk = 0 if far else k;here.add(b['id']);pos = [mix(u, v, kk) for u, v in zip(b['p'], c['p'])];turned = b.get('yaw', 0) + wrap(c.get('yaw', 0) - b.get('yaw', 0)) * kk
+                if 'form' not in b:
+                    name = 'mob:' + b.get('type', 'cow');bodies.append(self.body(name, self.walk(b['id'], pos, 'leg0' not in {x['name'] for x in model(name)[0]['bones']}), pos, turned, sky));tags.append((b.get('name'), pos, 1.6));continue
                 props = {'form': b.get('form', 0), 'pose': moves.poses.index(b.get('pose', 'none')), 'gait': moves.gaits.index(b.get('gait', 'idle')), **{f: b.get(f, d) for f, d in (('pace', 0), ('look', 60), ('turn', 90), ('duck', 0), ('hit', 0))}}
                 act = self.cast.get(b['id'])
                 if not act or act.P['form'] != props['form']:act = self.cast[b['id']] = view.Actor(seed=3. + len(self.cast) * 1.7, **props).settle()
                 else:act.step(1 / FPS, **props)
-                pos = [mix(u, v, kk) for u, v in zip(b['p'], c['p'])];name = view.NAME.get(b.get('form', 0), 'double')
-                bodies.append(self.body(name, act.pose(), pos, b['yaw'] + wrap(c['yaw'] - b['yaw']) * kk, sky))
+                name = view.NAME.get(b.get('form', 0), 'double');bodies.append(self.body(name, act.pose(), pos, turned, sky));tags.append((b.get('name'), pos, {'watcher': 3.7, 'porter': 3.9, 'crawler': 2.9, 'hollow': 2.8}.get(name, 2.15)))
             for g in set(self.cast) - here:del self.cast[g]
             many = lambda x:[] if not x else x if isinstance(x, list) else [x]
             for v, w in itertools.zip_longest(many(A.get('victim')), many(B.get('victim'))):
                 if not v:continue
                 if not w or math.dist(v['p'], w['p']) > 4:w = v
                 bodies.append(self.body('player', victim(v.get('anim'), v.get('since', 0) + k / rate), [mix(s, t, k) for s, t in zip(v['p'], w['p'])], v['yaw'] + wrap(w['yaw'] - v['yaw']) * k, sky, .9375))
-            lamp = A.get('flash', self.look.get('flash', 1.));f = {'world': self.mesh, 'cam': {'p': p, 'to': to, 'fov': mix(ca.get('fov', 70), cb.get('fov', 70), q)}, 'bodies': bodies, 'sky': sky,
-                'light': {'flash': 26. * lamp * (.25 + .75 * A.get('dark', 1)), 'key': 0, 'fill': 0}, 'fog': {'color': air, 'density': A.get('fog', self.look.get('fog', thick))}, 'fade': mix(A.get('fade', 0), B.get('fade', 0), k), 'vignette': .55, 'exposure': 1.15}
-            f.update({k_: A[k_] for k_ in ('text', 'title', 'sound') if A.get(k_)});f.update({k_: A[k_] for k_ in ('light', 'labels', 'exposure', 'vignette') if k_ in A})
-            out.append(f)
+            # The scene is watched from outside: the player is in the picture too, as himself or as the body in somebody's hands.
+            if 'to' in ca and A.get('me') and not A.get('victim') and math.dist(A['me']['p'], p) > 1.9:
+                m, w = A['me'], B.get('me') or A['me'];kk = k if math.dist(m['p'], w['p']) < 4 else 0;pos = [mix(u, v, kk) for u, v in zip(m['p'], w['p'])];bodies.append(self.body('player', self.walk('me', pos, True), pos, m['yaw'] + wrap(w['yaw'] - m['yaw']) * kk, sky, .9375))
+            if k < rate / FPS:self.heard += [(i, x) for x in A.get('sound') or []]
+            self.heard = [x for x in self.heard if i - x[0] < 36][-40:];sounds = list(dict.fromkeys(x if x.startswith('♪') else '♪ ' + x for _, x in self.heard))[-4:]
+            if 'to' in ca and a == x and self.world.solid[tuple(np.clip(np.floor(p).astype(int) - self.world.lo, 0, np.array(self.world.solid.shape) - 1))]:inside.append(a)
+            lamp = A.get('flash', self.look.get('flash', 1.));f = {'world': self.mesh, 'cam': {'p': p, 'to': to, 'fov': fov}, 'bodies': bodies, 'sky': sky,
+                'light': {'flash': 26. * lamp * (.25 + .75 * A.get('dark', night)) * (1.7 if 'to' in ca else 1), 'key': 0, 'fill': 0}, 'fog': {'color': air, 'density': A.get('fog', self.look.get('fog', thick))}, 'fade': mix(A.get('fade', 0), B.get('fade', 0), k), 'vignette': .55, 'exposure': self.look.get('exposure', 1.15)}
+            f.update({k_: A[k_] for k_ in ('text', 'title') if A.get(k_)});f.update({k_: A[k_] for k_ in ('light', 'labels', 'exposure', 'vignette') if k_ in A})
+            if sounds:f['sound'] = sounds
+            f['labels'] = list(f.get('labels', [])) + self.names(tags, p, to, fov);out.append(f)
+        if inside:print(f'warning: the scene camera stands inside a block, frames {inside[0]}-{inside[-1]} of the record')
+        return out
+    def walk(self, who, p, two):
+        """Legs of those whom the game moves by itself: by the way they have gone."""
+        q, phase, k = self.steps.get(who, (p, 0., 0.));d = math.hypot(p[0] - q[0], p[2] - q[2]);d = 0 if d > 3 else d;k += (min(1, d * FPS / 3.) - k) * .25;phase += d * (2.4 if two else 3.4);self.steps[who] = (p, phase, k)
+        return stroll(phase, k, two)
+    def names(self, tags, p, to, fov):
+        """Words above the heads, if nothing stands between."""
+        f = np.subtract(to, p);f = f / np.linalg.norm(f);r = np.cross(f, [0, 1, 0]);r = r / max(1e-6, np.linalg.norm(r));u = np.cross(r, f);h = 360 / math.tan(math.radians(fov) / 2);out = []
+        for s, at, tall in tags:
+            if not s:continue
+            v = np.subtract([at[0], at[1] + tall, at[2]], p);z = v @ f;d = np.linalg.norm(v)
+            if z < .4 or d > 24:continue
+            if any(self.world.solid[tuple(np.clip(np.floor(p + v * q).astype(int) - self.world.lo, 0, np.array(self.world.solid.shape) - 1))] for q in np.arange(.3, d, .3) / d):continue
+            size = max(11, min(24, 190 / d))
+            for j, w in enumerate(s.split('\n')):out.append([re.sub('§.', '', w), round(640 + v @ r / z * h, 1), round(360 - v @ u / z * h + j * size * 1.3, 1), round(size, 1), '#efe9da', 'center'])
         return out
     def body(self, name, pose, p, yaw, sky, scale=1.):
         t, s = self.world.value([p[0], p[1] + .9, p[2]]);w = self.world.warm(t);k = (s / 15) ** 1.6 * .8
@@ -593,9 +650,27 @@ def board(names, out):
         for f in ('double', 'watcher'):
             for i in range(8):t = i / 8 * 1.6 if gait else L * i / 7;cells.append({'name': f, 't': t, 'cap': f'{k} {t:.2f}', **({'gait': k, 'pace': 24} if gait else {'pose': k})})
     sheet(cells, out)
+def journal(log, dump, only=None, near=36):
+    """A record out of the journals of the server. Of the map only what is near the camera is taken."""
+    frames, part = [], ''
+    for l in Path(log).read_text(errors='replace').splitlines():
+        m = re.search(r'FILM (\{.*\})', l)
+        if not m:continue
+        f = json.loads(m[1]);part = str(f.get('start', part))
+        if 'cam' in f and (not only or only in part):frames.append(f)
+    if not frames:raise SystemExit('film.py: no frames in ' + str(log))
+    eyes = np.unique(np.array([[round(x / 4) * 4 for x in f['cam']['p']] for f in frames] + [[round(x / 4) * 4 for x in b['p']] for f in frames[::10] for b in f['bodies'] if math.dist(b['p'], f['cam']['p']) < 40]), axis=0);names, at = [], []
+    for l in Path(dump).read_text(errors='replace').splitlines():
+        for q in l.partition('DUMP ')[2].split(';'):
+            x = q.strip().split(',')
+            if len(x) > 3:at.append([int(v) for v in x[:3]]);names.append(','.join(x[3:]))
+    at = np.array(at);keep = np.zeros(len(at), bool)
+    for e in eyes:d = np.abs(at - e);keep |= (d[:, 0] < near) & (d[:, 2] < near) & (d[:, 1] < 14)
+    return {'fps': 20, 'blocks': [[*map(int, p), n] for p, n, k in zip(at, names, keep) if k], 'frames': frames}
 if __name__ == '__main__':
     a = sys.argv[1:]
     if len(a) == 3 and a[0] == 'play':movie(Reel(json.loads(Path(a[1]).read_text())).shots(), a[2])
+    elif len(a) in (4, 5) and a[0] == 'log':movie(Reel(journal(a[1], a[2], *a[4:]), dark=.82, exposure=1.5).shots(), a[3])
     elif len(a) == 3 and a[0] == 'sheet':board(a[2], a[1])
     elif a and a[0] in FILMS:
         f, name = FILMS[a[0]];d = Path(a[1] if len(a) > 1 else '.');d.mkdir(parents=True, exist_ok=True);f(d / name)

@@ -8,6 +8,7 @@ import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import view
+from moves import poses, gaits
 
 out = Path("download")
 out.mkdir(exist_ok=True)
@@ -37,7 +38,7 @@ def forms():
     bg = field(W, H)
     d = ImageDraw.Draw(bg)
     label(d, (76, 45), "СЛЕДОВАТЕЛЬ", 53, bold=True)
-    label(d, (1844, 65), "ОН УЧИТСЯ    /    BEDROCK    0.5", 24, gold, True, "ra")
+    label(d, (1844, 65), "ОН УЧИТСЯ    /    BEDROCK    0.6", 24, gold, True, "ra")
     d.line((76, 133, 1844, 133), "#688290", 2)
     rows = [
         [("double", "Незнакомец", "Твой рост и твоя походка", {}), ("watcher", "Наблюдатель", "Берёзовая маска", {"pose": "tilt", "t": 1}), ("porter", "Привратник", "Открывает двери изнутри", {"t": 1}), ("faceless", "Безликий", "Лицо ещё не выбрано", {"t": .4})],
@@ -53,15 +54,15 @@ def forms():
     bg.save(out / "Forms.png", optimize=True)
 
 moves = [
-    ("watcher", "peek_left", "выглядывает", 1), ("double", "scan", "осматривает", 1.2), ("faceless", "listen", "слушает", 1), ("porter", "knock", "стучит", .5), ("crawler", "unfold", "раскрывается", .9), ("double", "count", "считает", 1),
-    ("fracture", "bridge", "мостик", 1), ("watcher", "squat", "сидит на корточках", 1), ("double", "sit", "сидит", 1), ("hollow", "hang", "висит", 1), ("double", "look_down", "заглядывает", 1), ("faceless", "corner", "в углу", 1),
-    ("porter", "bow", "кланяется", 1.1), ("double", "shush", "просит тишины", 1), ("watcher", "point", "показывает", 1), ("fracture", "scream", "кричит", .5), ("double", "owl", "поворот головы", 1.6), ("faceless", "press", "у стекла", 1),
+    ("watcher", "peek_left", "выглядывает", 1), ("double", "scan", "осматривает", 1.2), ("faceless", "listen", "слушает", 1), ("porter", "knock", "стучит", .5), ("crawler", "unfold", "раскрывается", .9), ("double", "smile", "улыбается", 2),
+    ("fracture", "bridge", "мостик", 1), ("watcher", "squat", "сидит на корточках", 1), ("double", "headless", "держит голову", 1.5), ("hollow", "twitch", "дёргается", .7), ("double", "look_down", "заглядывает", 1), ("faceless", "corner", "в углу", 1),
+    ("porter", "grab", "хватает", .3), ("double", "shush", "просит тишины", 1), ("watcher", "beckon", "манит", 1), ("fracture", "leap", "прыгает", .3), ("double", "owl", "поворот головы", 1.6), ("faceless", "rage", "в ярости", 1),
 ]
 def sheet():
     W, H = 1920, 1180
     bg = field(W, H, .45)
     d = ImageDraw.Draw(bg)
-    label(d, (76, 40), "54 ПОЗЫ И 7 ПОХОДОК", 40, bold=True)
+    label(d, (76, 40), f"{len(poses) - 1} ПОЗ И {len(gaits)} ПОХОДОК", 40, bold=True)
     label(d, (1844, 52), "ВОСЕМНАДЦАТЬ ИЗ НИХ", 22, gold, True, "ra")
     d.line((76, 108, 1844, 108), "#688290", 2)
     for i, (name, pose, title, t) in enumerate(moves):

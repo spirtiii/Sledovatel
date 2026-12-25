@@ -99,6 +99,7 @@ function draw(f) {
   if (f.title) line(f.title, W / 2, 44 * k, 30, "#f4bf71", "center", true);
   if (f.text) f.text.split("\n").forEach((s, i, l) => line(s, W / 2, H - (46 + (l.length - 1 - i) * 34) * k, 25, "#f1ecdc", "center"));
   (f.sound ?? []).forEach((s, i) => line(s, W - 26 * k, H - (110 + i * 30) * k, 19, "#c9d3da", "right"));
-  for (const l of f.labels ?? []) line(l[0], l[1], l[2], l[3] ?? 18, l[4] ?? "#e9e5d6", l[5] ?? "center");
+  // Labels are placed as if the picture were 1280 x 720.
+  for (const l of f.labels ?? []) line(l[0], l[1] * k, l[2] * k, l[3] ?? 18, l[4] ?? "#e9e5d6", l[5] ?? "center");
   return page.toDataURL("image/jpeg", 0.93).split(",")[1];
 }
