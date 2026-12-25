@@ -1,6 +1,8 @@
+import { sting } from "./atmosphere.js";
 import { footing } from "./cells.js";
+import { whip } from "./cinema.js";
 import { add, dist } from "./house.js";
-import { face, go, halt, openDoor, pose, spot } from "./motion.js";
+import { face, go, halt, openDoor, pose, spot, style } from "./motion.js";
 import { pick, rnd, sound, tell } from "./run.js";
 import { act, back, center, doorOpen, enter, foothold, leave, locate, until, walkTo, watched } from "./stagecraft.js";
 import { approachSpot, beast, behindView, gather, kinds, locals, lookout } from "./stalking.js";
@@ -22,6 +24,11 @@ const aside = (c, near, min = 3, max = 9) => {
             return v;
     }
 };
+// The head turns to a glance before anything else does.
+function noticed(c, e) {
+    whip(e, c.p.location);
+    sting(c.p, c.r.m.soft, "look", e.location);
+}
 const hold = (all, at) => {
     for (const e of all)
         if (e.isValid) {
@@ -77,8 +84,10 @@ event({
             hold(all, foot);
             yield 1;
         }
-        yield 4;
-        yield* leave(c, e, 0.9);
+        noticed(c, e);
+        yield 5;
+        style(e, "rush");
+        yield* leave(c, e, 1.3);
     },
 });
 event({
@@ -166,6 +175,7 @@ event({
         const e = enter(c, 13, v);
         act(c, e, "stiff", 40);
         if (yield* until(() => watched(c.p, e, 0.95), 100)) {
+            noticed(c, e);
             yield 6;
             pose(e, "beckon");
             yield 14;
@@ -231,8 +241,9 @@ event({
             swing(c, d, true);
             sound(c.p, "hinge", center(d), 0.7);
             if (yield* until(() => watched(c.p, e, 0.93) || dist(c.p.location, v) < 5, 200)) {
+                noticed(c, e);
                 yield 6;
-                act(c, e, "stare", 4);
+                act(c, e, rnd(2) ? "stare" : "smile", 4);
                 yield 10;
                 swing(c, d, false);
                 yield 3;
@@ -389,6 +400,8 @@ event({
             if (dist(e.location, c.p.location) < 7)
                 break;
         }
+        noticed(c, e);
+        yield 5;
         act(c, e, pick(["point", "tilt"]));
         yield 9;
         yield* leave(c, e, 0.7);

@@ -1,6 +1,6 @@
-import { GameMode } from "@minecraft/server";
-import { blink, darkness, tremble } from "./atmosphere.js";
+import { sting, tremble } from "./atmosphere.js";
 import { passes, standing } from "./cells.js";
+import { fate, held, seize, whip } from "./cinema.js";
 import { find, start, tickEvent } from "./director.js";
 import { anchor, nearby, perform, sidePoint } from "./encounter.js";
 import { choose, line, scenes } from "./events.js";
@@ -8,10 +8,20 @@ import { pets } from "./happenings.js";
 import { add, block, dist, mid, pos, stand } from "./house.js";
 import { material, tickHunt } from "./hunt.js";
 import { react, roads } from "./memory.js";
-import { face, form, gait, glance, go, halt, own, pose, posing, prop, relocate, slide, spot, style, trouble } from "./motion.js";
+import { face, form, gait, go, halt, own, pose, posing, prop, slide, spot, style, trouble } from "./motion.js";
 import { canHunt, dateOf, hint, name, night, pick, rest, rnd, save, say, sound, spawn, tell, today, } from "./run.js";
-import { aimed, approachSpot, beast, behindView, flank, gather, ground, hiding, kinds, locals, lookout, peek, replace, rescue, tamed } from "./stalking.js";
+import { broke } from "./rules.js";
+import { scene } from "./stagecraft.js";
+import { aimed, approachSpot, beast, behindView, hiding, kinds, lookout, replace, rescue, shadow, tamed } from "./stalking.js";
 import { chapters, day, ready } from "./story.js";
+// What a scene has borrowed comes back even if the scene is replaced before its end.
+function repay(r) {
+    for (const f of r.undo.splice(0).reverse())
+        try {
+            f();
+        }
+        catch { }
+}
 export function stamp(p, r, key) {
     const m = r.m;
     if (m.ending || m.marks.includes(key))
@@ -65,84 +75,34 @@ export function animal(p, r, dog) {
     return true;
 }
 function stalk(p, r, e) {
-    // A direct crosshair hit is the only trigger for a watcher to change shape.
-    if (aimed(p, e)) {
+    // A direct crosshair hit is the only trigger for a watcher to change shape. The head turns first, every time,
+    // the rest of him needs a moment longer.
+    if (!r.metAt && aimed(p, e)) {
+        r.metAt = r.now;
         if (!r.reaction) {
             r.reaction = true;
             r.k.exposed++;
             react(r.k, "stared", today(), "у дерева");
         }
-        disguise(p, r);
+        halt(e);
+        whip(e, p.location);
+        sting(p, r.m.soft, "look", e.location);
         return;
     }
-    const a = e.location, b = p.location, range = dist(a, b), t = r.trail, step = t.length > 5 ? { x: b.x - t[t.length - 6].p.x, y: 0, z: b.z - t[t.length - 6].p.z } : { x: 0, y: 0, z: 0 }, walked = Math.hypot(step.x, step.z);
-    const n = r.until - r.now;
-    if (range > 40) {
-        // Nobody saw him, so nobody sees him start again somewhere else.
-        if (behindView(p, a)) {
-            const v = lookout(p, dateOf(r) <= 2);
-            if (!v)
-                rest(r);
-            else {
-                relocate(e, v);
-                r.post = v;
-            }
-        }
-        return;
-    }
-    if (range < 13) {
-        // Steps back slowly, facing the player, until something solid is between them.
-        if (!r.goal || r.now % 20 === 0)
-            r.goal = hiding(p, a, 6, 15);
-        if (behindView(p, a) && r.now % 5 === 0) {
-            rest(r);
+    if (r.metAt) {
+        if (r.now - r.metAt < 4)
             return;
-        }
-        if (r.goal) {
-            style(e, "sneak");
-            go(e, r.goal, range < 8 ? 0.7 : 0.42);
-            glance(e, b);
-        }
+        r.metAt = 0;
+        if (dateOf(r) < 3 || rnd(2))
+            return disguise(p, r);
+        // Runs like nothing that has lived with a skeleton.
+        style(e, "rush");
+        farewell(p, r, 9);
+        r.leaned = true;
         return;
     }
-    r.goal = undefined;
-    if (walked > 0.9 && r.now % 3 === 0 && n > 40 && r.running > 15) {
-        // The player is going somewhere. Keep level, behind the trees.
-        if (!r.points.length || r.now % 12 === 0) {
-            const v = flank(p, e, step);
-            if (v && ground(p.dimension, v) && dist(v, b) > 13)
-                r.points = [v];
-        }
-        if (r.points[0]) {
-            style(e, "sneak");
-            go(e, r.points[0], 0.82);
-            glance(e, b);
-            r.post = undefined;
-        }
-        return;
-    }
-    if (!r.post) {
-        r.points = [];
-        const s = go(e, hiding(p, a, 1, 6) ?? a, 0.5);
-        if (s !== "go" || r.running === 0) {
-            halt(e);
-            r.post = e.location;
-        }
-        return;
-    }
-    // Lean out, look, hide, listen.
-    const beat = r.now % 34;
-    if (beat === 0 || beat === 22) {
-        r.leaned = beat === 0;
-        peek(e, r.post, p, r.leaned);
-        pose(e, r.leaned ? pick(["peek_left", "peek_right", "tilt"]) : "none");
-    }
-    else if (r.leaned && r.now % 4 === 0)
-        glance(e, b);
-    if (dateOf(r) >= 3 && r.now % 25 === 0) {
-        const { herd, guards } = locals(p);
-        gather([...herd, ...guards].filter((m) => dist(m.location, a) < 10), a);
-    }
+    if (shadow(p, r, e) === "gone")
+        rest(r);
 }
 // ─── Copying ──────────────────────────────────────────────────────────────────────────────────────────────
 export function mirror(p, r, exact = false) {
@@ -225,6 +185,7 @@ function route(p, r, e) {
 export function faceFlash(p, r, lethal, variant = rnd(5)) {
     const m = r.m;
     r.play = undefined;
+    repay(r);
     r.hunt = undefined;
     r.act = undefined;
     r.mode = lethal ? "scare" : "flash";
@@ -258,22 +219,26 @@ export function faceFlash(p, r, lethal, variant = rnd(5)) {
 function punish(p, r) {
     rest(r);
     save(p, r);
-    const mode = p.getGameMode();
-    if (mode !== GameMode.Survival && mode !== GameMode.Adventure) {
-        hint(p, "В творческом режиме поимка не убивает.");
+    if (fate(p, r, true) && r.m.hard === 0)
+        tell(p, "В этот раз я только посмотрел.");
+}
+// The hunt is over: first the picture, then the verdict.
+function capture(p, r) {
+    const e = r.actor, kind = r.hunt?.kind === "rage" ? "maul" : pick(["crush", "crush", "neck"]);
+    if (!e?.isValid || !own(e))
+        return faceFlash(p, r, true);
+    r.hunt = undefined;
+    r.act = undefined;
+    r.mode = "event";
+    r.play = { id: "caught", g: caught(scene(p, r), e, kind), wake: r.now, end: r.now + 60 };
+    tickEvent(r);
+}
+function* caught(c, e, kind) {
+    if (!(yield* seize(c, e, kind)))
         return;
-    }
-    if (r.m.hard > 0) {
-        p.kill();
-        return;
-    }
-    // The calm difficulty: two hearts and darkness instead of death.
-    const health = p.getComponent("minecraft:health");
-    if (health && health.currentValue > 4)
-        health.setCurrentValue(4);
-    blink(p, r.m.soft, 1);
-    darkness(p, r.m.soft, 100);
-    tell(p, "В этот раз я только посмотрел.");
+    save(c.p, c.r);
+    if (c.r.m.hard === 0)
+        tell(c.p, "В этот раз я только посмотрел.");
 }
 // ─── The hundred short scenes ─────────────────────────────────────────────────────────────────────────────
 export function haunt(p, r, index) {
@@ -340,6 +305,7 @@ export function farewell(p, r, seconds = 14) {
         return;
     }
     r.mode = "away";
+    r.leaned = false;
     r.goal = undefined;
     r.until = r.now + seconds * 5;
 }
@@ -353,8 +319,11 @@ function depart(p, r, e) {
     if (!r.goal)
         r.goal = hiding(p, e.location) ?? spot(e.dimension, add(e.location, (e.location.x - p.location.x) * 0.8, 0, (e.location.z - p.location.z) * 0.8), 3, 12) ?? e.location;
     if (r.until - r.now > 10) {
-        if (go(e, r.goal, 0.8) !== "go")
+        // leaned is a sign that he runs: he has been seen where he should not have been.
+        if (go(e, r.goal, r.leaned ? 1.35 : 0.8) !== "go")
             r.until = r.now + 10;
+        if (r.leaned && r.now % 3 === 0)
+            sound(p, material(block(e.dimension, add(e.location, 0, -0.3))?.typeId ?? ""), e.location, 1.05, 0.9);
     }
     else if (own(e) && posing(e) === "none") {
         halt(e);
@@ -364,6 +333,9 @@ function depart(p, r, e) {
 }
 // ─── Orders ───────────────────────────────────────────────────────────────────────────────────────────────
 export function orders(p, r, act, mask) {
+    // Nobody listens to orders with somebody's head in his hands.
+    if (held(p))
+        return;
     const d = p.dimension, m = r.m;
     let goal;
     if (act === "there") {
@@ -546,7 +518,7 @@ export function tickActor(p, r) {
     if (!e?.isValid || dist(p.location, e.location) > 72)
         return rest(r);
     if (r.mode === "hide" || r.mode === "search")
-        return tickHunt(p, r, () => faceFlash(p, r, true));
+        return tickHunt(p, r, () => capture(p, r));
     if (r.now % 25 === 7 && own(e))
         scent(p, r, e);
     if (r.mode === "away") {
@@ -587,11 +559,12 @@ function scent(p, r, e) {
 // The player hit him.
 export function struck(p, r, e) {
     react(r.k, "hit", today(), "удар");
-    if (["hide", "search", "scare", "flash"].includes(r.mode))
+    if (["hide", "search", "scare", "flash"].includes(r.mode) || held(p))
         return;
     if (!own(e)) {
         // The animal does not bleed. It gets up.
         const v = e.location;
+        broke(p, r, "beast");
         if (canHunt(r)) {
             const next = replace(p, e, 1);
             if (r.actor?.id === e.id || !r.actor?.isValid)
@@ -633,10 +606,11 @@ export function show(p, r) {
 }
 export function slip(p, r) {
     const e = r.actor;
-    if (!e?.isValid || ["hide", "search", "scare", "flash"].includes(r.mode))
+    if (!e?.isValid || ["hide", "search", "scare", "flash"].includes(r.mode) || held(p))
         return;
     sound(p, "grass", e.location, 1.1, 0.8);
     r.play = undefined;
+    repay(r);
     farewell(p, r, 10);
 }
 export const kindOf = (e) => kinds.indexOf(e.typeId);

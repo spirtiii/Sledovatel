@@ -10,7 +10,7 @@ import { pets } from "./happenings.js";
 import { add, block, dist, mid, pos, stand } from "./house.js";
 import { material, tickHunt } from "./hunt.js";
 import { react, roads } from "./memory.js";
-import { face, form, gait, glance, go, halt, own, pose, posing, prop, relocate, slide, spot, style, trouble } from "./motion.js";
+import { face, form, gait, go, halt, own, pose, posing, prop, slide, spot, style, trouble } from "./motion.js";
 import type { Pose } from "./poses.js";
 import {
   canHunt,
@@ -31,7 +31,7 @@ import {
 } from "./run.js";
 import { broke } from "./rules.js";
 import { Ctx, scene, Script } from "./stagecraft.js";
-import { aimed, approachSpot, beast, behindView, flank, gather, ground, hiding, kinds, locals, lookout, peek, replace, rescue, tamed } from "./stalking.js";
+import { aimed, approachSpot, beast, behindView, hiding, kinds, lookout, replace, rescue, shadow, tamed } from "./stalking.js";
 import { chapters, day, Mark, ready } from "./story.js";
 
 // What a scene has borrowed comes back even if the scene is replaced before its end.
@@ -117,77 +117,7 @@ function stalk(p: Player, r: Run, e: Entity) {
     r.leaned = true;
     return;
   }
-  const a = e.location,
-    b = p.location,
-    range = dist(a, b),
-    t = r.trail,
-    step = t.length > 5 ? { x: b.x - t[t.length - 6].p.x, y: 0, z: b.z - t[t.length - 6].p.z } : { x: 0, y: 0, z: 0 },
-    walked = Math.hypot(step.x, step.z);
-  const n = r.until - r.now;
-  if (range > 40) {
-    // Nobody saw him, so nobody sees him start again somewhere else.
-    if (behindView(p, a)) {
-      const v = lookout(p, dateOf(r) <= 2);
-      if (!v) rest(r);
-      else {
-        relocate(e, v);
-        r.post = v;
-      }
-    }
-    return;
-  }
-  if (range < 13) {
-    // Steps back slowly, facing the player, until something solid is between them.
-    if (!r.goal || r.now % 20 === 0) r.goal = hiding(p, a, 6, 15);
-    if (behindView(p, a) && r.now % 5 === 0) {
-      rest(r);
-      return;
-    }
-    if (r.goal) {
-      style(e, "stalk");
-      go(e, r.goal, range < 8 ? 0.7 : 0.42);
-      glance(e, b);
-    }
-    return;
-  }
-  r.goal = undefined;
-  if (walked > 0.9 && r.now % 3 === 0 && n > 40 && r.running > 15) {
-    // The player is going somewhere. Keep level, behind the trees.
-    if (!r.points.length || r.now % 12 === 0) {
-      const v = flank(p, e, step);
-      if (v && ground(p.dimension, v) && dist(v, b) > 13) r.points = [v];
-    }
-    if (r.points[0]) {
-      style(e, "stalk");
-      go(e, r.points[0], 0.82);
-      glance(e, b);
-      r.post = undefined;
-    }
-    return;
-  }
-  if (!r.post) {
-    r.points = [];
-    const s = go(e, hiding(p, a, 1, 6) ?? a, 0.5);
-    if (s !== "go" || r.running === 0) {
-      halt(e);
-      r.post = e.location;
-    }
-    return;
-  }
-  // Lean out, look, hide, listen.
-  const beat = r.now % 34;
-  if (beat === 0 || beat === 22) {
-    r.leaned = beat === 0;
-    peek(e, r.post, p, r.leaned);
-    pose(e, r.leaned ? pick(["peek_left", "peek_right", "tilt"] as Pose[]) : "none");
-  } else if (r.leaned && r.now % 4 === 0) glance(e, b);
-  if (dateOf(r) >= 3 && r.now % 25 === 0) {
-    const { herd, guards } = locals(p);
-    gather(
-      [...herd, ...guards].filter((m) => dist(m.location, a) < 10),
-      a,
-    );
-  }
+  if (shadow(p, r, e) === "gone") rest(r);
 }
 
 // ─── Copying ──────────────────────────────────────────────────────────────────────────────────────────────

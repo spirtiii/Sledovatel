@@ -1,11 +1,14 @@
 import { EquipmentSlot, ItemStack, world } from "@minecraft/server";
-import { blink, borrow as borrowEyes, darkness, giveBack, haze, tremble } from "./atmosphere.js";
+import { ceiling, cling, creep, drop } from "./acrobat.js";
+import { blink, borrow as borrowEyes, darkness, giveBack, haze, sting, tremble } from "./atmosphere.js";
 import { cell, footing } from "./cells.js";
+import { whip } from "./cinema.js";
 import { feel, quote } from "./dialogue.js";
 import { add, block, dist, floor, mid } from "./house.js";
 import { clock, spots, usualReturn } from "./memory.js";
-import { ahead, face, form, gait, glance, go, halt, openDoor, pose, prop, sight, slide, spot } from "./motion.js";
+import { ahead, face, form, gait, glance, go, halt, openDoor, pose, prop, sight, slide, spot, style } from "./motion.js";
 import { wrap } from "./replica.js";
+import { broke } from "./rules.js";
 import { hint, name, night, pick, rnd, sound, tell, today } from "./run.js";
 import { act, aimed, also, back, borrow, center, cover, doorOpen, enter, familiar, fits, foothold, front, leave, locate, steps, still, under, until, walking, walkTo, watched, } from "./stagecraft.js";
 import { approachSpot, beast, behindView, gaze, lookout, tamed } from "./stalking.js";
@@ -14,6 +17,11 @@ const event = (h) => list.push(h);
 const animals = (c, range = 24) => c.d
     .getEntities({ location: c.p.location, maxDistance: range })
     .filter((e) => /^minecraft:(cow|sheep|pig|chicken|horse|goat|rabbit|donkey|llama|mooshroom)$/.test(e.typeId) && !e.hasTag("echo.temporary"));
+// He turns to a glance at once, every time. The body follows later or not at all.
+function noticed(c, e) {
+    whip(e, c.p.location);
+    sting(c.p, c.r.m.soft, "look", e.location);
+}
 const word = (c) => quote({ m: c.r.m, k: c.r.k, name: c.p.name, today: today() + 1 })?.t ?? c.r.m.hello;
 const double = (c) => (c.day >= 14 && rnd(4) === 0 ? 13 : 3);
 // A place where something can appear honestly: on the ground, out of sight.
@@ -312,11 +320,14 @@ event({
             yield 8 + (i > 7 ? 7 : 0);
         }
         // Nothing at zero. The answer comes when it has been forgotten.
+        const stood = { ...c.p.location };
         yield 230 + rnd(200);
         const v = foothold(c.d, back(c.p, 4), 1);
         sound(c.p, "knock", v ?? back(c.p, 3), 0.8);
         yield 4;
         tell(c.p, "Ноль.");
+        if (dist(stood, c.p.location) < 6)
+            broke(c.p, c.r, "count");
     },
 });
 // ─── Figures ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -339,9 +350,11 @@ event({
         for (let i = 0; i < 5; i++) {
             act(c, e, rnd(2) ? "peek_left" : "peek_right");
             if (yield* until(() => watched(c.p, e, 0.97), 26)) {
-                yield 2;
-                pose(e, "none");
-                yield* leave(c, e, 0.8, 26);
+                noticed(c, e);
+                yield 4;
+                if (c.day >= 4 && rnd(2))
+                    style(e, "rush");
+                yield* leave(c, e, c.day >= 4 ? 1.2 : 0.8, 26);
                 return;
             }
             pose(e, "none");
@@ -411,6 +424,8 @@ event({
             yield 1;
         }
         halt(e);
+        noticed(c, e);
+        yield 5;
         act(c, e, "wave");
         yield 14;
         yield* leave(c, e, 1);
@@ -474,8 +489,9 @@ event({
         const v = away(c, 14, 22);
         if (!v)
             return;
-        const e = enter(c, pick([13, 11, 2]), v), set = ["reach", "tilt", "stiff", "lunge", "look_up", "corner", "beckon", "bow"];
+        const e = enter(c, pick([13, 11, 2]), v), set = ["reach", "tilt", "stiff", "smile", "look_up", "corner", "beckon", "headless", "twitch"];
         let last = -1;
+        style(e, "stalk");
         act(c, e, "stiff");
         // It moves only while nobody sees it, and it is never in the same pose twice.
         for (let i = 0; i < 260 && e.isValid; i++) {
@@ -491,8 +507,9 @@ event({
             else if (go(e, c.p.location, 0.9, { near: 2.6 }) === "here") {
                 // Right behind. It does nothing. The player has to turn round.
                 sound(c.p, "breath", e.location, 0.8);
-                act(c, e, "look_down", 60);
+                act(c, e, "smile", 60);
                 yield* until(() => watched(c.p, e, 0.6), 40);
+                sting(c.p, c.r.m.soft, "behind", e.location);
                 yield 2;
                 sound(c.p, "hollow", e.location, 1.2);
                 blink(c.p, c.r.m.soft, 0.3);
@@ -651,6 +668,8 @@ event({
             yield* leave(c, e);
             return;
         }
+        noticed(c, e);
+        yield 3;
         // While he is being looked at, he tries to remember whose face this is.
         for (const f of [3, 13, 2, 13, 3]) {
             yield 5;
@@ -688,7 +707,7 @@ event({
         }
         if (!a || !b)
             return;
-        const e = enter(c, 1, a);
+        const e = enter(c, pick([1, 2, 13]), a, "rush");
         sound(c.p, "grass", a, 1.1);
         yield* walkTo(e, b, 1.5, 40, 1.5);
         if (e.isValid)
@@ -738,9 +757,12 @@ event({
                 yield 1;
             }
             halt(e);
-            act(c, e, "snap");
-            yield 6;
-            yield* leave(c, e, 1.3);
+            act(c, e, "land");
+            yield 5;
+            noticed(c, e);
+            yield 5;
+            style(e, "rush");
+            yield* leave(c, e, 1.4);
             return;
         }
     },
@@ -757,33 +779,43 @@ event({
     *run(c) {
         let v;
         for (let i = 0; i < 26 && !v; i++) {
-            const s = foothold(c.d, front(c.p, 5 + rnd(10), (Math.random() - 0.5) * 6.28), 1.5);
-            if (!s)
-                continue;
-            let h = 2;
-            while (h < 9 && fits(c.d, add(s, 0, h - 1)))
-                h++;
-            if (h >= 4 && h < 9 && !sight(c.d, c.p.getHeadLocation(), add(s, 0, h - 1.4)))
-                v = add(s, 0, h - 2, 0);
+            const s = foothold(c.d, front(c.p, 5 + rnd(10), (Math.random() - 0.5) * 6.28), 1.5), up = s && ceiling(c.d, s, 4);
+            if (up && behindView(c.p, up))
+                v = up;
         }
         if (!v)
             return;
         const e = enter(c, 11, v);
-        act(c, e, "hang");
+        cling(e, v);
+        face(e, c.p.location, true);
         sound(c.p, "crumble", v, 1.3, 0.4);
         if (!(yield* until(() => watched(c.p, e, 0.92) || dist(floor(c.p.location), floor(v)) < 4, 160)))
             return;
-        yield 4;
-        pose(e, "owl", 1);
-        sound(c.p, "rattle", e.location);
-        yield 6;
-        const down = foothold(c.d, add(v, 0, -3), 1, true) ?? v;
-        slide(e, down, 6);
-        yield 2;
+        cling(e, v, true);
+        sting(c.p, c.r.m.soft, "look", v);
+        yield 7;
+        // Not today: goes along the ceiling into the dark, and only there comes down.
+        const a = c.p.location, r = Math.max(1, Math.hypot(v.x - a.x, v.z - a.z));
+        pose(e, "none");
+        for (let i = 0; i < 40 && e.isValid; i++) {
+            const at = e.location, next = ceiling(c.d, add(at, ((v.x - a.x) / r) * 1.2, -3, ((v.z - a.z) / r) * 1.2), 2, 9);
+            if (!next || Math.abs(next.y - at.y) > 1.1 || behindView(c.p, at))
+                break;
+            creep(e, next, 0.7);
+            if (i % 6 === 0)
+                sound(c.p, "rattle", at, 1.2, 0.5);
+            yield 1;
+        }
+        if (!e.isValid || behindView(c.p, e.location))
+            return;
+        const down = foothold(c.d, add(e.location, 0, -3), 1, true) ?? v;
+        yield Math.ceil(drop(e, down) / 4);
         form(e, 1);
         c.r.form = 1;
+        pose(e, "land");
         sound(c.p, "scrape", down);
         tremble(c.p, c.r.m.soft);
+        yield 5;
         yield* leave(c, e, 1.5, 30);
     },
 });
@@ -860,8 +892,12 @@ event({
                 act(c, e, r === 10 ? "stare" : "look_up", 60);
             }
         }
-        yield 14;
-        yield* leave(c, e);
+        if (yield* until(() => watched(c.p, e, 0.9), 14)) {
+            noticed(c, e);
+            yield 6;
+            style(e, "rush");
+        }
+        yield* leave(c, e, 1.2);
     },
 });
 event({
@@ -920,6 +956,8 @@ event({
                 break;
             yield 4;
         }
+        noticed(c, e);
+        yield 5;
         act(c, e, "wave");
         yield 13;
         tell(c.p, pick(["Я закончил за тебя левый край.", "Отдохни. У меня получается так же."]));
@@ -965,8 +1003,9 @@ event({
         yield 12;
         tell(c.p, "Ты подошёл. Записываю.");
         c.r.k.brave += (1 - c.r.k.brave) * 0.15;
-        form(e, 1);
-        c.r.form = 1;
+        form(e, 2);
+        c.r.form = 2;
+        style(e, "rush");
         yield* leave(c, e, 1.5);
     },
 });
@@ -1036,13 +1075,16 @@ event({
             const e = enter(c, 3, v);
             act(c, e, "press", 60);
             if (yield* until(() => watched(c.p, e, 0.95), 150)) {
+                noticed(c, e);
                 yield 9;
                 // Waves with the player's own hand and goes deeper into the house.
                 pose(e, "wave");
                 yield 14;
                 yield* leave(c, e, 0.6, 30);
-                if (yield* until(() => dist(h, c.p.location) < 5, 160))
+                if (yield* until(() => dist(h, c.p.location) < 5, 160)) {
+                    broke(c.p, c.r, "window");
                     tell(c.p, "Я только посмотрел, как это выглядит изнутри.");
+                }
                 return;
             }
             yield* leave(c, e, 0.6, 20);
@@ -1074,7 +1116,10 @@ event({
                     return;
                 }
             }
+            noticed(c, e);
             yield 4;
+            pose(e, "smile", 2);
+            yield 7;
             // Sinks below the sill. Nobody runs away.
             pose(e, "sink");
             yield 9;
@@ -1108,7 +1153,7 @@ event({
         for (let i = 0; i < 40; i++) {
             if (doorOpen(c.d, door)) {
                 // Caught. He is as surprised as the player.
-                act(c, e, "snap");
+                noticed(c, e);
                 yield 5;
                 pose(e, "shrug");
                 tell(c.p, pick(["Я как раз уходил.", "Ты громко думаешь."]));
@@ -1139,8 +1184,9 @@ event({
         const at = center(door);
         for (let round = 0; round < 3; round++) {
             for (let i = 0; i < 3; i++) {
+                // An even beat: from now on the number of blows means something.
                 sound(c.p, "tap", at, 0.75 - round * 0.1, 1);
-                yield 2;
+                yield 4;
             }
             if (yield* until(() => doorOpen(c.d, door), 45)) {
                 // Nobody on the threshold. Somebody at the edge of the dark.
@@ -1582,8 +1628,9 @@ event({
             return d > 70;
         }, 40);
         if (turned) {
-            act(c, e, "scream", 1);
-            sound(c.p, c.r.m.soft ? "breath" : "crack", e.location, 1.2);
+            broke(c.p, c.r, "back");
+            act(c, e, "rage");
+            sting(c.p, c.r.m.soft, "behind", e.location);
             tremble(c.p, c.r.m.soft, 0.4, 0.5);
             yield 4;
             blink(c.p, c.r.m.soft, 0.3);
@@ -2173,6 +2220,8 @@ event({
                 break;
             yield 5;
         }
+        noticed(c, e);
+        yield 4;
         act(c, e, "rise");
         yield 9;
         pose(e, "shush", 3);
@@ -2205,8 +2254,9 @@ event({
             if (dist(c.p.location, e.location) < 7)
                 break;
         }
-        act(c, e, "snap");
+        noticed(c, e);
         yield 7;
+        style(e, "rush");
         yield* leave(c, e, 1.4);
     },
 });
@@ -2246,7 +2296,7 @@ event({
             return;
         // Walks across the clearing dragging a leg and never looks at the player. That is worse.
         const e = enter(c, pick([2, 11]), v), side = foothold(c.d, front(c.p, 18, dist(v, front(c.p, 18, 0.9)) > 14 ? 0.9 : -0.9), 3);
-        pose(e, "drag");
+        pose(e, rnd(2) ? "drag" : "sway");
         for (let i = 0; i < 110 && e.isValid && side; i++) {
             if (go(e, side, 0.3) !== "go")
                 break;
@@ -2257,9 +2307,10 @@ event({
             yield 1;
         }
         halt(e);
-        act(c, e, "snap");
+        noticed(c, e);
         yield 8;
-        yield* leave(c, e, 1.2);
+        style(e, "rush");
+        yield* leave(c, e, 1.4);
     },
 });
 event({

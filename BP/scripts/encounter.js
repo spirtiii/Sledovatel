@@ -1,8 +1,9 @@
 import { world } from "@minecraft/server";
 import { predict, roads } from "./memory.js";
 import { add, dist, floor, stand, mid } from "./house.js";
-import { face, sight, go, halt, spot, prop, pose, posing, relocate } from "./motion.js";
+import { face, sight, go, halt, spot, prop, pose, posing, relocate, style } from "./motion.js";
 import { behindView } from "./stalking.js";
+import { whip } from "./cinema.js";
 export function nearby(p, m, now, moment) {
     const v = p.location, hour = world.getTimeOfDay(), list = ["any"];
     if (hour >= 13000 && hour < 23500)
@@ -61,16 +62,18 @@ export function anchor(p, m, s) {
 }
 // What the body does while it waits, by the kind of scene.
 const idle = {
-    freeze: ["stiff", "reach", "broken"],
-    blink: ["tilt", "stare", "flicker"],
-    approach: ["beckon", "reach"],
-    vanish: ["shush", "wave", "stare"],
-    stare: ["stare", "tilt", "owl"],
-    swap: ["spasm", "wring", "rock"],
-    behind: ["look_down", "reach"],
-    still: ["stiff", "jaw", "corner"],
+    freeze: ["stiff", "reach", "broken", "twitch"],
+    blink: ["tilt", "stare", "flicker", "smile"],
+    approach: ["beckon", "reach", "sway"],
+    vanish: ["shush", "wave", "stare", "smile"],
+    stare: ["stare", "tilt", "owl", "smile"],
+    swap: ["spasm", "wring", "rock", "twitch"],
+    behind: ["look_down", "reach", "smile"],
+    still: ["stiff", "jaw", "corner", "sway"],
     drift: ["listen", "scan"],
 };
+// How the body moves, by the kind of scene. Everything not named here simply walks.
+const manner = { rush: "rush", flee: "rush", freeze: "stalk", behind: "stalk", orbit: "stalk" };
 // Result strings leave health, chat, and end-of-scene cleanup to the caller.
 export function perform(p, e, act, now) {
     const s = act.card, n = now - act.at, k = s.trick;
@@ -87,6 +90,11 @@ export function perform(p, e, act, now) {
     const looked = dot > 0.76 && sight(p.dimension, eye, target);
     const first = looked && !act.seen;
     act.seen = act.seen || looked;
+    if (n === 1 && manner[k])
+        style(e, manner[k]);
+    // He turns to every glance. The head comes round before the body does.
+    if (first && !["echo", "flee", "still", "freeze"].includes(k))
+        whip(e, p.location);
     let dest, speed = 0.48;
     if (k === "freeze" && !looked) {
         dest = b;
@@ -115,7 +123,9 @@ export function perform(p, e, act, now) {
         dest = act.where;
         speed = 0.72;
     }
-    if (k === "echo") {
+    if (posing(e) === "whip")
+        halt(e);
+    else if (k === "echo") {
         const r = p.getRotation();
         e.setRotation({ x: 0, y: r.y });
         prop(e, "duck", +p.isSneaking);
