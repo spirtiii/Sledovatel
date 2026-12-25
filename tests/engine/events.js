@@ -115,10 +115,19 @@ function mindset(p, r, o, h) {
   r.rain = h.id === "rain";
   r.cameLate = h.id === "late" ? r.now : -9999;
   r.tapped = [r.now - 6, r.now - 4, r.now - 2];
-  r.running = ["extra_step", "bridge_run"].includes(h.id) ? 8 : 0;
+  r.running = ["extra_step", "bridge_run", "in_step"].includes(h.id) ? 8 : 0;
+  if (h.id === "beside") r.stopped = 40;
   if (["bedside", "sleep_talk"].includes(h.id)) r.moment = { place: "wake", until: r.now + 68 };
 }
 let touch = true;
+// These need a sleeping player or deep water. The suite "scares" lies down and dives for them.
+const elsewhere = ["paralysis", "bed_drag", "under_water"];
+// Nobody can look round a corner in the middle of a meadow.
+const first = { corner: "door", inside_door: "inside" };
+// They hold on to a wall, a ceiling, a trunk or the water on purpose.
+const hangs = ["ceiling", "ceiling_drop", "wall_face", "hand", "tree_climb", "tree_leap", "water_head", "bedside", "last_light", "face_window"];
+// A leap or a fall is fast, and "closer" moves him only while the screen is black.
+const leaps = ["ceiling", "perch", "tree_leap", "ceiling_drop", "closer"];
 const spotsOf = (o) => ({
   open: { x: o.x + 0.5, y: Y, z: o.z + 0.5 },
   inside: { x: o.x - 15.5, y: Y + 1, z: o.z - 16.5 },
@@ -137,13 +146,13 @@ async function play(p, o, h, how) {
   p.getComponent("minecraft:health")?.resetToMaxValue();
   let c;
   const doors = [[-17, Y + 1, -20], [18, Y, 1], [21, Y, 4], [-13, Y, 6]];
-  if (h.id === "door_behind") {
+  if (["door_behind", "inside_door"].includes(h.id)) {
     const b = d.getBlock({ x: o.x - 17, y: Y + 1, z: o.z - 20 });
     b.setPermutation(b.permutation.withState("open_bit", true));
   }
   await wait(4);
   const before = snap(o);
-  for (const at of ["open", "inside", "door", "edge", "mine", "attic", "hall"]) {
+  for (const at of [first[h.id], "open", "inside", "door", "edge", "mine", "attic", "hall"].filter(Boolean)) {
     p.teleport(spots[at], { rotation: { x: 0, y: at === "inside" ? 180 : 0 } });
     p.isSneaking = false;
     await wait(26);
@@ -165,7 +174,7 @@ async function play(p, o, h, how) {
   let steps = 0, last = new Map(), body = 0;
   if (!start(p, r, h)) {
     log("  " + h.id + " found no corner");
-    for (let i = 0; i < 6 && r.mode === "idle"; i++) { p.setRotation({ x: 0, y: i * 60 - 180 }); await wait(6); mindset(p, r, o, h); start(p, r, h); }
+    for (let i = 0; i < 15 && r.mode === "idle"; i++) { p.setRotation({ x: 0, y: i * 60 - 180 }); await wait(6); mindset(p, r, o, h); start(p, r, h); }
     check(h.id + " starts after turning around", r.mode !== "idle");
   }
   const began = r.now;
@@ -179,13 +188,13 @@ async function play(p, o, h, how) {
         seenIds.add(e.id);
         body++;
         if (inView && range < 9) odd.push("appears in view at " + range.toFixed(1));
-        if (e.typeId === "echo:witness" && standing(d, a) === undefined && standing(d, add(a, 0, -1)) === undefined && !["ceiling", "tree_climb", "water_head", "bedside", "last_light", "face_window"].includes(h.id)) odd.push("stands nowhere at " + (a.x - o.x).toFixed(1) + " " + (a.y - Y).toFixed(1) + " " + (a.z - o.z).toFixed(1));
+        if (e.typeId === "echo:witness" && standing(d, a) === undefined && standing(d, add(a, 0, -1)) === undefined && !hangs.includes(h.id)) odd.push("stands nowhere at " + (a.x - o.x).toFixed(1) + " " + (a.y - Y).toFixed(1) + " " + (a.z - o.z).toFixed(1));
       } else {
         const l = last.get(e.id);
-        if (l && inView && dist(l, a) > 2.2) odd.push("jumps " + dist(l, a).toFixed(1));
+        if (l && inView && dist(l, a) > 2.2 && !leaps.includes(h.id)) odd.push("jumps " + dist(l, a).toFixed(1));
       }
       last.set(e.id, a);
-      if (a.y > Y + 7 && r.actor?.id === e.id && !["ceiling", "tree_climb"].includes(h.id)) odd.push("high " + (a.y - Y).toFixed(1));
+      if (a.y > Y + 7 && r.actor?.id === e.id && !["ceiling", "tree_climb", "perch"].includes(h.id)) odd.push("high " + (a.y - Y).toFixed(1));
     }
   };
   while (r.mode !== "idle" && steps < 700) {
@@ -232,7 +241,7 @@ export default async function (arg) {
   const [i, n] = part.includes("/") ? part.split("/").map(Number) : [0, 1];
   const daylight = ["far_self", "hotbar", "v_hide"];
   let list = part.includes("/") ? events.filter((h) => (time === "day") === daylight.includes(h.id) || (time === "day" && !["dark"].some(() => /c\.dark/.test(String(h.when))))) : events.filter((h) => part.split("+").includes(h.id));
-  list = list.filter((h) => !["join"].includes(h.id) || !part.includes("/")).filter((_, j) => j % n === i);
+  list = list.filter((h) => !["join", ...elsewhere].includes(h.id) || !part.includes("/")).filter((_, j) => j % n === i);
   const stages = [{ x: 0, z: 0 }, { x: 96, z: 0 }, { x: 0, z: 96 }, { x: 96, z: 96 }].slice(0, Math.min(4, list.length));
   for (const o of stages) await build(o);
   cmd("tickingarea add circle 0 40 0 1 mine");

@@ -58,7 +58,8 @@ for f in [out / f"Echo-0.6{suffix}.mcaddon", Path("personal.mcaddon")]:
                     assert ImageChops.difference(pic("double"), pic("fracture")).getbbox()
                     assert ImageChops.difference(pic("double"), pic("faceless")).getbbox()
                     assert pic("double").getpixel((10, 12)) == source.getpixel((10, 12))
-                    assert pic("fracture").getpixel((10, 12))[0] >= 240
+                    # The whites of the two eyes on both halves of the head.
+                    assert all(pic("fracture").getpixel(v)[0] >= 240 for v in ((9, 12), (14, 11)))
                 print(f.name, k, version, len(names))
 assert all(len(v) == 1 for v in ids.values()), ids
 print("ok")
