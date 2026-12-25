@@ -65,6 +65,13 @@ export function respond(p, r, raw) {
         save(p, r);
         return;
     }
+    // Out of the game: no name, no colour of his, and any scene is over.
+    if (out.intent === "care") {
+        rest(r);
+        r.hushed = r.now + 4800;
+        p.sendMessage(out.line);
+        return save(p, r);
+    }
     tell(p, out.line);
     save(p, r);
     if (a === "story")

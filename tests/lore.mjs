@@ -71,11 +71,11 @@ group("страницы: длина, голоса, тексты", () => {
 group("лист как предмет", () => {
   for (const x of pages) {
     const i = pageItem(x.id);
-    check(x.id + ": бумага", i.typeId === "minecraft:paper" && i.amount === 1);
+    check(x.id + ": бумага", i.typeId === "echo:page" && i.amount === 1);
     check(x.id + ": строк до 20, в каждой до 50", i.lore.length <= 20 && i.lore.every((s) => s.length <= 50 && s.length > 4), i.lore);
     check(x.id + ": узнаётся по имени", read(i)?.id === x.id);
   }
-  check("обычная бумага — просто бумага", !read({ typeId: "minecraft:paper" }) && !read({ typeId: "minecraft:paper", nameTag: "Лист на траве" }) && !read(undefined));
+  check("обычная бумага — просто бумага", !read({ typeId: "minecraft:paper" }) && !read({ typeId: "echo:page", nameTag: "Лист на траве" }) && !read(undefined));
   check("переименованный камень тоже", !read({ typeId: "minecraft:stone", nameTag: "§r§eЛист на траве" }));
 });
 

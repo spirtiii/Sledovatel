@@ -4,6 +4,8 @@ import { haunt, mirror, watch } from "./actor.js";
 import { events, find, start } from "./director.js";
 import { raise } from "./estate.js";
 import { hunt } from "./hunt.js";
+import { leaf, pageItem, pages } from "./lore.js";
+import { rules } from "./rules.js";
 import { seize, Kill } from "./cinema.js";
 import { add, block, bounds, dist } from "./house.js";
 import { form, gait, id, pose } from "./motion.js";
@@ -167,6 +169,23 @@ const grab =
       r.play = { id: "tour", g: seize(scene(p, r), e, kind, { lethal: false }), wake: r.now, end: r.now + 90 };
     }, 10);
   };
+// One after another, in the order in which thirty days would bring them.
+function letter(p: Player, r: Run) {
+  const x = pages.find((q) => !r.m.pages.includes(q.id));
+  if (!x) return p.sendMessage("§7◇ Это все листы.");
+  r.m.pages.push(x.id);
+  const left = p.getComponent("minecraft:inventory")?.container.addItem(pageItem(x.id));
+  if (left) p.dimension.spawnItem(left, p.location);
+  sting(p, r.m.soft, "page");
+  p.sendMessage("§6" + leaf(p, r, x.id).title + "§r\n" + leaf(p, r, x.id).body);
+}
+function law(p: Player, r: Run) {
+  const x = rules.find((q) => !r.m.rules.includes(q.id));
+  if (!x) return p.sendMessage("§7◇ Правил больше нет.");
+  r.m.rules.push(x.id);
+  sting(p, r.m.soft, "rule");
+  p.sendMessage("§7◇ Правило\n§f" + x.text);
+}
 const soundRow = (title: string, name: Sting): Row => [title, (p, r) => sting(p, r.m.soft, name, add(p.location, 0, 0, 3))];
 
 export const zones: Zone[] = [
@@ -259,6 +278,19 @@ zones.push(
       soundRow("Погоня", "chase"),
       soundRow("Далёкий крик", "far"),
       soundRow("Колыбельная", "lullaby"),
+    ],
+  },
+  {
+    id: "story",
+    title: "Кто жил здесь",
+    about: "Страницы и правила",
+    at: v(-41.5, G, 10.5),
+    yaw: 180,
+    panel: v(-44, G + 1, 7),
+    rows: [
+      ["Страница", (p, r) => letter(p, r)],
+      ["Правило", (p, r) => law(p, r)],
+      ["Сначала", (_, r) => ((r.m.pages = []), (r.m.rules = []))],
     ],
   },
   {

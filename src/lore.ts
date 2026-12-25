@@ -314,10 +314,11 @@ const looks: Record<Hand, string> = {
 };
 const look = (x: Page) => x.look ?? looks[x.hand];
 const label = "§r§e";
-// Plain paper with a name. The text is not in the item: it is read in a form and may mention the player.
+export const sheet = "echo:page";
+// An item of our own only for the sake of the button "read" on a touch screen. The text is not in the item: it is read in a form and may mention the player.
 export function pageItem(id: string) {
   const x = pageFor(id),
-    s = new ItemStack("minecraft:paper", 1);
+    s = new ItemStack(sheet, 1);
   if (!x) return s;
   s.nameTag = label + x.title;
   // The engine allows twenty lines of fifty characters. Checked in tests/engine/lore.js.
@@ -325,7 +326,7 @@ export function pageItem(id: string) {
   return s;
 }
 export function read(item: ItemStack | undefined): Page | undefined {
-  if (item?.typeId !== "minecraft:paper" || !item.nameTag?.startsWith(label)) return;
+  if (item?.typeId !== sheet || !item.nameTag?.startsWith(label)) return;
   const title = item.nameTag.slice(label.length);
   return pages.find((x) => x.title === title);
 }

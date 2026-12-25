@@ -31,7 +31,7 @@ export default async function () {
   check("every page is a real thing", !bad.length, bad);
   note("longest line of lore " + long);
   let limit = "";
-  try { const s = new ItemStack("minecraft:paper"); s.setLore(["я".repeat(50)]); s.setLore(["я".repeat(51)]); limit = "51 is allowed"; } catch (e) { limit = String(e).slice(0, 80); }
+  try { const s = new ItemStack("echo:page"); s.setLore(["я".repeat(50)]); s.setLore(["я".repeat(51)]); limit = "51 is allowed"; } catch (e) { limit = String(e).slice(0, 80); }
   note("lore limit: " + limit);
   bag.clearAll();
   // Changes of the bag are reported later than they happen.
@@ -43,7 +43,7 @@ export default async function () {
   world.afterEvents.playerInventoryItemChange.subscribe(({ player: q, itemStack }) => {
     const x = read(itemStack);
     if (x) { events++; find(q, state(q), x.id); }
-  }, { ignoreQuantityChange: true, includeItems: ["minecraft:paper"] });
+  }, { ignoreQuantityChange: true, includeItems: ["echo:page"] });
   check("a page in the pocket", slipIn(p, r, "grass") && m.pages.includes("grass") && papers().includes("grass"), papers());
   check("only once", !slipIn(p, r, "grass") && !find(p, r, "grass") && papers().length === 1);
   const e = leave(p, r, "boots");

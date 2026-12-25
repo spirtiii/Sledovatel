@@ -9,9 +9,11 @@ import { raise } from "./estate.js";
 import { choose as pickScene, scenes } from "./events.js";
 import { add, bounds, floor, pos } from "./house.js";
 import { hunt } from "./hunt.js";
+import { find as pickUp, found, leaf } from "./lore.js";
 import { clock, portrait, spots, usualReturn } from "./memory.js";
 import { steps } from "./replica.js";
 import { dateOf, hint, name, rest, save, sessions, tell, today } from "./run.js";
+import { rulebook } from "./rules.js";
 import { scene } from "./stagecraft.js";
 import { chapters, day, endings, journal, ready } from "./story.js";
 import { openLine, question } from "./talk.js";
@@ -42,6 +44,8 @@ export async function menu(p, r) {
     const rows = [
         ["§lНаписать ему", () => openLine(p, r)],
         ["История", () => story(p, r)],
+        ["Правила • " + m.rules.length, () => page(p, r, "Правила", rulebook(r), [["Закрыть", () => undefined]])],
+        ["Страницы • " + m.pages.length, () => papers(p, r)],
         ["Досье • что он знает", () => dossier(p, r)],
         ["Случайное событие", () => free(p, r) && surprise(p, r)],
         ["Выбрать событие", () => free(p, r) && catalogue(p, r, 0)],
@@ -91,6 +95,30 @@ export async function menu(p, r) {
     }
     catch (e) {
         console.warn("Echo menu: " + String(e));
+    }
+    finally {
+        r.busy = false;
+    }
+}
+async function papers(p, r) {
+    const list = found(r);
+    await page(p, r, "Страницы", list.length ? "Сверху последняя." : "Пока ни одной. Проверь карманы.", [
+        ...list.map((x) => [x.title, () => sheet(p, r, x.id)]),
+        ["Закрыть", () => undefined],
+    ]);
+}
+const sheet = (p, r, id) => {
+    const x = leaf(p, r, id);
+    return page(p, r, x.title, x.body, [["Сложить лист", () => undefined]]);
+};
+// A page held in the hand.
+export async function paper(p, r, id) {
+    if (r.busy)
+        return;
+    r.busy = true;
+    try {
+        pickUp(p, r, id);
+        await sheet(p, r, id);
     }
     finally {
         r.busy = false;
