@@ -98,7 +98,7 @@ const lie = async (p, o) => { p.interactWithBlock({ x: o.x - 18, y: Y + 1, z: o.
 const full = (k) => k.hp === 20, spared = (k) => k.hp >= 4 && k.hp < 20 && !k.died, two = (k) => k.hp <= 5 && k.hp >= 4 && !k.died;
 const cases = {
   "paralysis.away": { from: "bed", before: lie, step: (s, p, o, r, k) => { if (held(p)) { k.locked = 1; turn(p, { x: o.x - 13, y: Y + 9, z: o.z - 12 }); } }, want: (k) => full(k) && k.locked },
-  "paralysis.stare": { from: "bed", before: lie, step: (s, p, o, r, k) => { const e = body(r); if (e && held(p)) { k.locked = 1; const eye = { x: o.x - 17.5, y: Y + 2.03, z: o.z - 14.5 }, a = e.location, [far, high] = { lean: [0.9, 1.33], mount: [0.62, 0.78] }[posing(e)] ?? [0, 1.5], n = far / Math.max(0.1, flat(a, eye)); turn(p, { x: a.x + (eye.x - a.x) * n, y: a.y + high, z: a.z + (eye.z - a.z) * n }, eye); } }, want: (k, r) => two(k) && k.locked && r.m.rules.includes("bed") },
+  "paralysis.stare": { from: "bed", before: lie, step: (s, p, o, r, k) => { const e = body(r); if (e && held(p)) { k.locked = 1; const eye = { x: o.x - 17.5, y: Y + 2.14, z: o.z - 14.2 }, a = e.location, [far, high] = { lean: [0.9, 1.33], mount: [0.62, 0.78] }[posing(e)] ?? [0, 1.5], n = far / Math.max(0.1, flat(a, eye)); turn(p, { x: a.x + (eye.x - a.x) * n, y: a.y + high, z: a.z + (eye.z - a.z) * n }, eye); } }, want: (k, r) => two(k) && k.locked && r.m.rules.includes("bed") },
   "bed_drag.stay": { from: "bed", before: lie, step: (s, p, o, r, k) => { k.far = Math.max(k.far ?? 0, flat(p.location, { x: o.x - 17.5, z: o.z - 14.5 })); if (held(p)) k.locked = 1; }, want: (k) => spared(k) && k.far > 3 && k.locked },
   "bed_drag.up": { from: "bed", before: lie, step: (s, p, o) => { if (s === 5) p.teleport({ x: o.x - 15.5, y: Y + 1, z: o.z - 15.5 }); }, want: full },
   "ceiling_drop.look": { from: "hall", step: (s, p, o, r) => { const e = body(r); if (e && s > 14) turn(p, at(e, 0)); }, want: (k) => k.hp >= 4 && k.bodies },
@@ -287,11 +287,22 @@ async function grips(p, o, opt) {
         alive = yield* seize(c, e, kind, { lethal: kill });
       } });
       const began = system.currentTick;
+      const turned = [];
       let t = 0, moved = 0, lock = 0;
       for (; r.mode !== "idle" && t < 200; t++) {
         const e = r.actor;
         if (held(p)) lock++;
-        if (e?.isValid && t === 6) near = dist(e.location, p.location);
+        if (e?.isValid && t === 6) {
+          near = dist(e.location, p.location);
+          // Everybody looks where the drawn pair looks: he at the player, or away from him with the ankle in the hand.
+          const way = (Math.atan2(-(p.location.x - e.location.x), p.location.z - e.location.z) * 180) / Math.PI,
+            off = (a, b) => Math.abs(((a - b + 900) % 360) - 180),
+            his = off(e.getRotation().y, way), mine = off(p.getRotation().y, way + 180), pull = posing(e) === "pull", back = posing(e) === "neck";
+          if (pull ? his < 140 : his > 40) turned.push("he looks " + his.toFixed(0) + " away");
+          if (back ? mine < 140 : mine > 40) turned.push("the player looks " + mine.toFixed(0) + " away");
+          // The light of the scene itself is not a wall.
+          if (![0.1, 1.1].every((y) => { const v = { ...e.location, y: e.location.y + y }; return cell(d, v)?.pass || /light_block/.test(block(d, v)?.typeId); })) turned.push("he stands in a block");
+        }
         moved = Math.max(moved, flat(from, p.location));
         if (block(d, { x: 0, y: 0, z: 0 })) lit++;
         await wait(2);
@@ -311,6 +322,7 @@ async function grips(p, o, opt) {
       const blow = { crush: 44, neck: 30, maul: 32 }[kind];
       if (where === "open" && blow && !rec.heard.some(([, at]) => Math.abs(at - began - blow) <= 2)) odd.push("no blow at " + blow + ": " + rec.heard.map(([n, at]) => at - began + " " + n).join(", "));
       if (kind === "drag" && where !== "cupboard" && moved < 3.5) odd.push("dragged only " + moved.toFixed(1));
+      odd.push(...turned);
       if (near > 1.7) odd.push("too far " + near.toFixed(1));
       if (d.getEntities({ type: "echo:witness", location: from, maxDistance: 40 }).length) odd.push("left behind");
       for (const q of rec.shots) if (!cell(d, q.location)?.pass) odd.push("camera inside " + block(d, q.location)?.typeId);

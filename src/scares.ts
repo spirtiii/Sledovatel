@@ -153,7 +153,8 @@ scare({
       soft = r.m.soft,
       bed = lair(c);
     if (!bed) return;
-    const eye = add(bed.head, bed.x * 0.05, 1.03, bed.z * 0.05),
+    // A little behind the head, so the player sees his own body lying there.
+    const eye = add(bed.head, bed.x * -0.3, 1.14, bed.z * -0.3),
       side = { x: -bed.z, z: bed.x },
       // The far corner, the foot of the bed, over the bed, on the chest.
       place: V[] = [];
@@ -176,8 +177,11 @@ scare({
     const far = place[0],
       foot = foothold(c.d, add(bed.head, bed.x * 2.1, 0, bed.z * 2.1), 0.3, true);
     place.push(foot && dist(foot, bed.head) < 2.9 ? foot : add(far, (bed.head.x - far.x) * 0.45, 0, (bed.head.z - far.z) * 0.45));
-    place.push([1, -1].map((k) => add(bed.head, side.x * k * 1.25 + bed.x * 0.5, 0, side.z * k * 1.25 + bed.z * 0.5)).find((v) => standing(c.d, v) !== undefined) ?? place[1]);
-    place.push(add(bed.head, bed.x * 1.1, 0.56, bed.z * 1.1));
+    // Bends over from one block away. Beside the pillow there is often a wall, then a little lower.
+    const lying = add(bed.head, bed.x * 0.7, 0.57, bed.z * 0.7),
+      beside = [0, 0.5].flatMap((k) => [1, -1].map((s) => add(bed.head, side.x * s + bed.x * k, 0, side.z * s + bed.z * k)));
+    place.push(beside.find((v) => standing(c.d, v) !== undefined) ?? place[1]);
+    place.push(lying);
     // In bed the game itself darkens the screen. He wakes up in the middle of the same night.
     if (p.isSleeping) {
       yield 7;
@@ -187,8 +191,8 @@ scare({
     yield 5;
     const yaw = yawOf(bed.head, add(bed.head, bed.x, 0, bed.z));
     hold(p, r);
-    // The lying body is drawn from its head: the feet are where he looks.
-    p.teleport(add(bed.head, 0, 0.57, 0), { rotation: { x: 8, y: yaw } });
+    // The point of a lying body is under the small of the back, the head is behind it.
+    p.teleport(lying, { rotation: { x: 8, y: yaw } });
     suffer(p, "sleep", 40);
     const open = prone(p, r, eye);
     glow(c, floor(add(far, 0, 1)), 30);
@@ -211,11 +215,11 @@ scare({
       const f = p.getViewDirection(),
         a = e.location,
         away = Math.max(0.1, flat(a, eye)),
-        // Bent over the bed or sitting on the chest, his face is far in front of his feet.
+        // Bent over the bed or sitting on the chest, his face is far in front of his feet and takes half of the view.
         near = [0, 0, 0.9, 0.62][at] / away,
         t = add(a, (eye.x - a.x) * near, [1.5, 1.5, 1.33, 0.78][at], (eye.z - a.z) * near),
         n = Math.max(0.1, dist(eye, t)),
-        looks = ((t.x - eye.x) * f.x + (t.y - eye.y) * f.y + (t.z - eye.z) * f.z) / n > 0.86;
+        looks = ((t.x - eye.x) * f.x + (t.y - eye.y) * f.y + (t.z - eye.z) * f.z) / n > (at > 1 ? 0.7 : 0.86);
       fear = Math.max(0, fear + (looks ? 1 : -0.8));
       calm = looks ? 0 : calm + 1;
       if (i % 7 === 0) sound(p, "pulse", undefined, 0.8 + at * 0.12, 0.4 + at * 0.15);
@@ -239,7 +243,7 @@ scare({
       if (!e.isValid) break;
       if (soft) slide(e, place[at], 6);
       else e.teleport(place[at]);
-      face(e, eye, true);
+      face(e, at === 2 ? bed.head : eye, true);
       pose(e, stance[at], 60);
       if (at === 3) hit(c, "behind", eye);
     }
@@ -413,19 +417,19 @@ scare({
       blink(p, soft, 0.15);
       hurt(p, 4, e);
       if (known) broke(p, r, "ceiling");
-      yield 2;
+      yield 3;
       pose(e, "rage");
       face(e, p.location, true);
-      yield 3;
+      yield 5;
       yield* flee(c, e);
       if (!known) teach(p, r, "ceiling");
       return;
     }
     tremble(p, soft, 0.3, 0.4);
-    yield 2;
+    yield 5;
     face(e, p.location, true);
     pose(e, "rage");
-    yield 6;
+    yield 7;
     yield* flee(c, e);
   },
 });
@@ -1384,7 +1388,7 @@ scare({
     if (to && dist(to, p.location) > 4) {
       yield Math.ceil((leap(e, to, 1.5) || drop(e, to)) / 4);
       pose(e, "land");
-      yield 2;
+      yield 5;
       yield* flee(c, e, 24);
     } else yield* vanish(c, e);
   },

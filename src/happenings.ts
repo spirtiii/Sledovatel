@@ -757,7 +757,7 @@ event({
       }
       halt(e);
       act(c, e, "land");
-      yield 3;
+      yield 5;
       noticed(c, e);
       yield 5;
       style(e, "rush");
@@ -806,11 +806,12 @@ event({
     if (!e.isValid || behindView(c.p, e.location)) return;
     const down = foothold(c.d, add(e.location, 0, -3), 1, true) ?? v;
     yield Math.ceil(drop(e, down) / 4);
-    pose(e, "land");
     form(e, 1);
     c.r.form = 1;
+    pose(e, "land");
     sound(c.p, "scrape", down);
     tremble(c.p, c.r.m.soft);
+    yield 5;
     yield* leave(c, e, 1.5, 30);
   },
 });

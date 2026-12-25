@@ -1,6 +1,6 @@
 import { EasingType, Entity, EntityDamageCause, GameMode, InputPermissionCategory, Player, system, Vector3 as V } from "@minecraft/server";
 import { darkness, sting, tremble } from "./atmosphere.js";
-import { cell, passes, surface } from "./cells.js";
+import { cell, passes, sees, surface } from "./cells.js";
 import { add, block, dist, floor } from "./house.js";
 import { ahead, face, glance, halt, pose, posing, slide, style } from "./motion.js";
 import { once, Victim, victim } from "./poses.js";
@@ -182,7 +182,7 @@ function stance(c: Ctx, e: Entity, gap: number) {
     for (const t of round) {
       const s = spin(x, z, t),
         v = add(a, s.x * k, 0, s.z * k);
-      if (![0.1, 1.1].every((y) => passes(c.d, add(v, 0, y))) || !clear(c, add(a, 0, 0.9), add(v, 0, 0.9), 0)) continue;
+      if (![0.1, 1.1].every((y) => passes(c.d, add(v, 0, y))) || !sees(c.d, add(a, 0, 0.9), add(v, 0, 0.9))) continue;
       // Beside a bed or on a slab his feet are on the floor, not in the air.
       for (const y of [0, -1]) {
         const f = floor(add(v, 0, y + 0.1)),
@@ -191,17 +191,22 @@ function stance(c: Ctx, e: Entity, gap: number) {
       }
       return v;
     }
-  return add(a, x * 0.6, 0, z * 0.6);
-}
-function clear(c: Ctx, a: V, b: V, margin = 0.35) {
-  const r = dist(a, b);
-  if (r < 0.05) return true;
-  try {
-    return !c.d.getBlockFromRay(a, { x: (b.x - a.x) / r, y: (b.y - a.y) / r, z: (b.z - a.z) / r }, { maxDistance: r + margin, includePassableBlocks: false, includeLiquidBlocks: false });
-  } catch {
-    return false;
+  // A cupboard one block wide: as far as the air goes, never into the wall.
+  for (let k = 0.6; k > 0.3; k -= 0.05) {
+    const v = add(a, x * k, 0, z * k);
+    if ([0.1, 1.1].every((y) => passes(c.d, add(v, 0, y)))) return v;
   }
+  return add(a, x * 0.3, 0, z * 0.3);
 }
+// A camera needs a little air around it, otherwise it looks into the nearest wall from inside.
+const roomy = (c: Ctx, v: V) =>
+  [
+    [0, 0],
+    [0.2, 0],
+    [-0.2, 0],
+    [0, 0.2],
+    [0, -0.2],
+  ].every(([x, z]) => airy(c, add(v, x, 0, z)));
 const airy = (c: Ctx, v: V) => {
   const s = cell(c.d, v);
   return !!s?.pass && !s.water && !s.door && s.hold < 0.3;
@@ -217,11 +222,12 @@ export function frame(c: Ctx, at: V, he: V, low = false): Film | undefined {
     for (const t of [0, 3.14, 0.45, -0.45, 2.7, -2.7, 0.9, -0.9, 2.25, -2.25]) {
       const s = spin(x, z, t),
         wide = add(mid, s.x * far, low ? 0.75 : 0.3, s.z * far);
-      if (!airy(c, wide) || !clear(c, mid, wide)) continue;
+      if (!roomy(c, wide) || !sees(c.d, mid, wide)) continue;
       const head = add(at, (he.x - at.x) * 0.15, low ? 0.5 : 1.6, (he.z - at.z) * 0.15),
         near = add(mid, s.x * Math.max(1.5, far * 0.58), low ? 0.35 : 0.2, s.z * Math.max(1.5, far * 0.58)),
         close = add(head, s.x * 1.1, 0.12, s.z * 1.1);
-      return { wide, near, close: airy(c, close) && clear(c, head, close, 0.2) ? close : near, mid, head };
+      if (!roomy(c, near)) continue;
+      return { wide, near, close: roomy(c, close) && sees(c.d, head, close) ? close : near, mid, head };
     }
 }
 // He stands with his back to somebody: the head comes round at once, the body a third of a second later. Face to face
@@ -253,7 +259,8 @@ export function* seize(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = 
     if (done) return o.lethal ? fate(p, r, true) : true;
     kind = "maul";
   }
-  halt(e);
+  // Whatever he was in the middle of, a jump included.
+  halt(e, true);
   style(e);
   p.isSleeping && p.teleport(p.location);
   hold(p, r, true);
@@ -384,7 +391,7 @@ function* haul(c: Ctx, e: Entity): Generator<number, boolean, void> {
   if (length < 5) return false;
   p.isSleeping && p.teleport(p.location);
   hold(p, r, true);
-  halt(e);
+  halt(e, true);
   style(e);
   path[0] = { ...from, y: path[0].y };
   const rope = 1.25,
