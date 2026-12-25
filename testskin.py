@@ -38,12 +38,15 @@ for f in [out / f"Echo-0.6{suffix}.mcaddon", Path("personal.mcaddon")]:
     with zipfile.ZipFile(f) as z:
         assert not z.testzip()
         assert sorted(z.namelist()) == ["Echo_BP.mcpack", "Echo_RP.mcpack"], z.namelist()
-        version = [0, 6, (2 if suffix else 0) + (f.name == "personal.mcaddon")]
+        version = [0, 6, 4 + (2 if suffix else 0) + (f.name == "personal.mcaddon")]
         for k in ("BP", "RP"):
             with zipfile.ZipFile(io.BytesIO(z.read(f"Echo_{k}.mcpack"))) as sub:
                 assert not sub.testzip()
                 names = sub.namelist()
-                assert not any(n.startswith("sounds/") or n.endswith((".ogg", ".wav", ".mp3")) for n in names)
+                audio = {n for n in names if n.endswith((".ogg", ".wav", ".mp3", ".fsb"))}
+                own = json.loads(sub.read("sounds/sound_definitions.json"))["sound_definitions"] if k == "RP" else {}
+                assert audio == {s["name"] + ".ogg" for d in own.values() for s in d["sounds"]}, audio
+                assert len(audio) > 40 or k == "BP"
                 m = json.loads(sub.read("manifest.json"))
                 assert m["header"]["version"] == version and all(x["version"] == version for x in m["modules"]), m["header"]["version"]
                 ids.setdefault(k, set()).add((m["header"]["uuid"], *(x["uuid"] for x in m["modules"])))

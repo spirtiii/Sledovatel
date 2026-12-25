@@ -4,7 +4,7 @@ import base64, json, zipfile, io, sys
 
 RELEASE = "0.6"
 # Stable, personal, Chat Beta and personal Chat Beta. The page with the skin adds one to its own edition.
-STABLE, BETA = [0,6,0], [0,6,2]
+STABLE, BETA = [0,6,4], [0,6,6]
 FIXED = (2026,1,1,0,0,0)
 
 def zipped(files):
@@ -23,8 +23,9 @@ def files_for(folder, beta):
     for key, blob in files.items():
         if key.endswith(".json"):
             json.loads(blob)
-        if key.startswith("sounds/") or key.endswith((".ogg",".wav",".mp3")):
-            raise ValueError(f"Only native Minecraft audio allowed: {key}")
+        # Only what sounds.py has taken from the public domain, see REFERENCES.md.
+        if key.endswith((".ogg",".wav",".mp3",".fsb",".flac")) and not (key.startswith("sounds/echo/") and blob[:4]==b"OggS"):
+            raise ValueError(f"An unknown recording: {key}")
     if beta:
         manifest = json.loads(files["manifest.json"])
         version = BETA
@@ -67,7 +68,7 @@ if __name__=="__main__":
         if "__" in template.replace("__FILES__",""):
             raise ValueError("A placeholder is left in the page with the skin")
         (out/f"Skin{suffix}.html").write_text(template.replace("__FILES__",json.dumps(data)))
-    single=["art.py","moves.py","items.py","maps.py","maps/build.js","acts.py","rig.py","film.py","film.js","view.py","gallery.py","package.py","package.json","package-lock.json","tsconfig.json","skin-template.html","check.sh","testskin.py",".gitignore"]
+    single=["art.py","moves.py","items.py","sounds.py","maps.py","maps/build.js","acts.py","rig.py","film.py","film.js","view.py","gallery.py","package.py","package.json","package-lock.json","tsconfig.json","skin-template.html","check.sh","testskin.py",".gitignore"]
     for p in [*Path("src").glob("*.ts"),*Path("tests").rglob("*.*"),*Path(".").glob("*.md"),*map(Path,single)]:
         if p.is_file() and "__pycache__" not in p.parts:src[p.as_posix()]=p.read_bytes()
     (out/"Echo-Source.zip").write_bytes(zipped(src))

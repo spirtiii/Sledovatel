@@ -195,8 +195,10 @@ async function one(p, o, name, opt) {
   p.isSneaking = false;
   const [x, y, z] = places[c.from];
   p.teleport({ x: o.x + x, y, z: o.z + z }, { rotation: { x: 0, y: 0 } });
-  p.getComponent("minecraft:health").resetToMaxValue();
   await wait(24);
+  // On a busy machine the ground comes late: he is still falling, and the fall would be counted as damage of the scene.
+  await until(() => p.isOnGround || p.isInWater, 60);
+  p.getComponent("minecraft:health").resetToMaxValue();
   const before = snap(o);
   mindset(p, r, o, h, opt, c);
   if (c.before) await c.before(p, o);

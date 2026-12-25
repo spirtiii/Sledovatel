@@ -1,0 +1,296 @@
+{
+ "format_version": "1.14.0",
+ "sound_definitions": {
+  "echo.scream": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/scream1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/scream2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/scream3",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/scream4",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/scream5",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/scream6",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.yell": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/yell1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/yell2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/yell3",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/yell4",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.roar": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/roar1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/roar2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/roar3",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/roar4",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.growl": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/growl1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/growl2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/growl3",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/growl4",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.breath": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/breath1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/breath2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/breath3",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/breath4",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.laugh": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/laugh1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/laugh2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/laugh3",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/laugh4",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.kids": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/kids1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/kids2",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.sob": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/sob1",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.hum": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/hum1",
+     "load_on_low_memory": true,
+     "stream": true
+    },
+    {
+     "name": "sounds/echo/hum2",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.choke": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/choke1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/choke2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/choke3",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/choke4",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.bone": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/bone1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/bone2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/bone3",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/bone4",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.crush": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/crush1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/crush2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/crush3",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.flesh": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/flesh1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/flesh2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/flesh3",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.whisper": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/whisper1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/whisper2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/whisper3",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.chant": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/chant1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/chant2",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.drone": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/drone1",
+     "load_on_low_memory": true,
+     "stream": true
+    },
+    {
+     "name": "sounds/echo/drone2",
+     "load_on_low_memory": true,
+     "stream": true
+    }
+   ]
+  }
+ }
+}

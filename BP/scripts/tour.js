@@ -377,10 +377,12 @@ zones.push({
     about: "Надень наушники",
     at: v(-23.5, G, -26.5),
     yaw: 180,
-    panel: v(-32, G + 1, -30),
+    panel: v(-34, G + 1, -30),
     rows: [
+        soundRow("Крик в лицо", "grab"),
         soundRow("Он за спиной", "behind"),
         soundRow("Дыхание", "breath"),
+        soundRow("Шёпот", "whisper"),
         soundRow("Паралич", "paralysis"),
         soundRow("Камешки сверху", "ceiling"),
         soundRow("Падение", "drop"),

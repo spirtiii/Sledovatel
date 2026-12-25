@@ -199,7 +199,7 @@ export function faceFlash(p, r, lethal, variant = rnd(5)) {
         e.teleport(ahead);
         face(e, p.location, true);
         pose(e, pick(["scream", "lunge", "jaw", "reach"]), 2);
-        sound(p, ["crack", "scare", "rattle", "snarl", "crack"][variant]);
+        sound(p, ["scare", "scare", "crack", "scare", "crack"][variant]);
         tremble(p, false, lethal ? 0.7 : 0.45, 0.6);
         p.onScreenDisplay.setTitle(lethal ? "§4НАШЁЛ" : ["§4ОТКРОЙ", "§cЭТО Я", "§6НЕ МОРГАЙ", "§4ЧУЖОЙ", "§8КТО Я"][variant], {
             fadeInDuration: 0,

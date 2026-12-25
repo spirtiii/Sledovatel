@@ -331,7 +331,7 @@ export function tickHunt(p, r, caught) {
             face(e, p.location, true);
         }
         pose(e, h.kind === "game" ? "whip" : "scream", h.kind === "game" ? 0.6 : 0.8);
-        sound(p, h.kind === "game" ? "stare" : "crack", a, 1.1);
+        sound(p, h.kind === "game" ? "stare" : "scare", a, 1.1);
         tremble(p, r.m.soft, 0.2, 0.5);
     }
     else if (!h.visible && h.heard === r.now && ["go", "check", "listen", "lost"].includes(h.phase) && h.b.p) {

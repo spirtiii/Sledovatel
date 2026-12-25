@@ -52,7 +52,7 @@ export default async function () {
   score(p, false);
   rest(r);
   sounds.length = 0;
-  check("the hum is stopped", commands.some(([s, n]) => /^stopsound @s beacon/.test(s) && n === 1), commands);
+  check("the hum is stopped", commands.some(([s, n]) => /^stopsound @s echo\.drone/.test(s) && n === 1), commands);
   await wait(90);
   check("an interrupted scene is silent", !sounds.length, sounds);
   const m = { day: 20, dark: true, deep: false, home: false, tension: 40, calm: false, soft: false },

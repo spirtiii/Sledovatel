@@ -353,8 +353,23 @@ class Pack:
                 if re.search(rf'(?:get|set)Property\("echo:{k}"', s):self.r.check(f, 'echo:' + k in self.props, f'нет свойства echo:{k}')
             for k in set(re.findall(r'(?:new ItemStack|spawnEntity)\(\s*"(echo:\w+)"', s)):self.r.check(f, k in self.goods or k in self.entities, f'нет {k}')
         if not (self.root / 'RP/texts').exists():self.r.maybe('тексты', 'damagingEntity: e' not in text, 'RP без texts: если игрок умрёт от удара с damagingEntity, на экране смерти будет entity.echo:witness.name')
+    # ── recordings ──
+    def recordings(self):
+        base = self.root / 'RP/sounds';path = base / 'sound_definitions.json';left = {p.relative_to(self.root / 'RP').as_posix() for p in base.rglob('*') if p.is_file() and p != path}
+        if not path.exists():return self.r.check('звуки', not left, 'файлы есть, а sound_definitions.json нет')
+        for k, d in (self.json(path) or {}).get('sound_definitions', {}).items():
+            self.r.check(k, k.startswith('echo.') and d.get('sounds'), 'имя без echo. перекроет звук игры, или нет файлов')
+            for s in d.get('sounds', []):
+                f = s['name'] + '.ogg'
+                if not self.r.check(k, (self.root / 'RP' / f).is_file(), f'нет {f}'):continue
+                left.discard(f);b = (self.root / 'RP' / f).read_bytes();ok = b[:4] == b'OggS' and b[28:35] == b'\x01vorbis'
+                if not self.r.check(f, ok, 'не Ogg Vorbis'):continue
+                # A stereo file has no place in the world: it sounds in the middle of the head from anywhere.
+                rate = struct.unpack('<I', b[40:44])[0];long = struct.unpack('<q', b[b.rfind(b'OggS') + 6:][:8])[0] / rate
+                self.r.check(f, b[39] == 1 and rate in (22050, 44100, 48000), f'каналов {b[39]}, частота {rate}');self.r.check(f, .3 < long < 12, f'длина {long:.1f} с');self.r.check(f, s.get('load_on_low_memory') is True, 'слабый телефон его не загрузит')
+        for f in sorted(left):self.r.check(f, False, 'лишний файл, его никто не играет')
     def run(self):
-        self.manifests();self.server();self.textures();self.items();self.models()
+        self.recordings();self.manifests();self.server();self.textures();self.items();self.models()
         # Variables of the entity are needed before the animations are read.
         for p in (self.root / 'RP/entity').glob('*.json'):
             for l in re.findall(r'"((?:variable|v)\.\w+) = ', p.read_text()):self.known.add('variable.' + l.split('.')[1])

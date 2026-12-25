@@ -2,7 +2,7 @@
 //   node tests/sound.mjs --refresh old.json new.json   rewrites tests/sounds.json after new sounds were added to the code.
 //   Both files are sound_definitions.json of Mojang/bedrock-samples: tag v1.21.110.2 and branch main.
 import "./stub.mjs";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const { system } = await import("@minecraft/server");
 const A = await import("../BP/scripts/atmosphere.js");
 const { ambience, cues, ears, gentle, grounds, harsh, hush, peak, play, score, silence, sting, stings, strays, under, voices, waiting } = A;
@@ -28,6 +28,7 @@ if (process.argv[2] === "--refresh") {
     now = JSON.parse(readFileSync(file, "utf8")),
     next = {};
   for (const k of used) {
+    if (k.startsWith("echo.")) { next[k] = now.sounds[k]; continue; } // written by sounds.py
     if (!old[k] || !fresh[k]) console.log("✗ " + k + " есть не везде: 1.21.110 " + !!old[k] + ", новая " + !!fresh[k]);
     const max = Math.min(old[k]?.max_distance ?? 16, fresh[k]?.max_distance ?? 16);
     next[k] = { from: old[k] ? "1.21.110" : "?", ...(old[k]?.max_distance || fresh[k]?.max_distance ? { max } : {}), ...(now.sounds[k]?.db ? { db: now.sounds[k].db } : {}) };
@@ -82,7 +83,14 @@ const together = (l, phone) => {
 };
 
 group("имена есть в 1.21.110 и в новой версии", () => {
-  for (const k of used) check(k + " в списке tests/sounds.json", sounds[k]?.from === "1.21.110", sounds[k]);
+  for (const k of used) check(k + " в списке tests/sounds.json", sounds[k]?.from === (k.startsWith("echo.") ? "RP" : "1.21.110"), sounds[k]);
+  // Our own recordings: the name, every file behind it, and a phone with little memory which would otherwise stay silent.
+  const pack = new URL("../RP/", import.meta.url), own = JSON.parse(readFileSync(new URL("sounds/sound_definitions.json", pack), "utf8")).sound_definitions;
+  for (const k of used.filter((k) => k.startsWith("echo."))) {
+    check(k + " описан в RP", own[k]?.sounds.length > 0);
+    for (const s of own[k]?.sounds ?? []) check(s.name + " на месте", existsSync(new URL(s.name + ".ogg", pack)) && s.load_on_low_memory === true);
+  }
+  for (const k of Object.keys(own)) check(k + " нужен игре", used.includes(k));
   for (const k of Object.keys(sounds)) check(k + " ещё используется", used.includes(k));
   const old = "step grass gravel stone ladder tap dig crumble hit knock count scare breath hinge shut glass pane wings chime scrape pulse rattle crack listen near snarl whine hiss bell refusal mumble haggle chest lid iron stare cave eat burp drink page click lever pop splash bow anvil thunder moan whisper hollow ghost swoop portal fizz baby parrot";
   for (const k of old.split(" ")) check("старое имя " + k, !!cues[k]);
@@ -113,8 +121,8 @@ group("сцены из нескольких слоёв", () => {
       const start = system.currentTick, l = listen(() => sting(p, false, name, i % 2 ? at : undefined));
       n += l.length / 30;
       const mark = l.map((h) => h.t - start + h.event).join();
-      check(name + ": не повторяется подряд", mark !== prev || mark.includes("step."), mark);
-      prev = mark;
+      check(name + ": не повторяется подряд", mark !== prev || /step\.|echo\./.test(mark), mark);
+      prev = mark; // Behind one name with "echo." there are several recordings, the game picks one itself.
       check(name + ": пределы", l.length > 0 && l.every((h) => h.volume > 0 && h.volume <= 1 && h.pitch >= 0.3 && h.pitch <= 2));
       if (s.peak) check(name + ": удар в свой тик", l.some((h) => h.t === start + peak(name)) && Math.max(...l.map((h) => (h.t === start + s.peak ? 1 : 0))) === 1);
       phone = Math.min(phone, together(l, true)); ringed = Math.max(ringed, together(l, false)); long = Math.max(long, l.at(-1).t - start);
@@ -147,7 +155,7 @@ group("место и направление", () => {
   check("крик позади и сбоку", front === 0 && sides > 80, [front, sides]);
   const far = listen(() => sting(p, false, "burst", { x: 60, y: 70, z: 0 }));
   check("далёкое место подвинуто", Math.hypot(far[0].location.x, far[0].location.z) < 12);
-  for (const cue of ["count", "knock"]) {
+  for (const cue of ["count", "knock", "scare", "ghost"]) {
     const h = listen(() => play(p, cue, false, { x: 55, y: 70, z: 0.5 }))[0];
     check("сигнал слышен издалека: " + cue, h.location.x > 11 && h.location.x < 13 && ear(h) > -42, ear(h));
   }
@@ -172,12 +180,12 @@ group("хвосты: выход, прерывание, накопление", ()
   hush(q);
   heard = []; pass(300);
   check("hush обрывает всё", !heard.length && !queue.length, heard.length);
-  check("долгий гул выключен", q.stopped.some((c) => c === "stopsound @s beacon.deactivate"), q.stopped.slice(0, 4));
+  check("долгий гул выключен", q.stopped.some((c) => c === "stopsound @s echo.drone"), q.stopped.slice(0, 4));
   heard = [];
-  sting(q, false, "crush"); pass(10); sting(q, false, "lullaby"); pass(1); silence(q.id);
+  sting(q, false, "crush"); pass(10); sting(q, false, "rule"); pass(1); silence(q.id);
   const before = heard.length;
   pass(300);
-  check("конец сцены обрывает захват, мелодия остаётся", heard.length > before && heard.slice(before).every((h) => h.event.startsWith("note.")), heard.slice(before).map((h) => h.event));
+  check("конец сцены обрывает захват, страница остаётся", heard.length > before && heard.slice(before).every((h) => /^(note|item\.book|block\.cart)/.test(h.event)), heard.slice(before).map((h) => h.event));
   const k = person();
   heard = []; const t0 = system.currentTick;
   sting(k, false, "drop", undefined, 17); pass(100);
@@ -187,7 +195,7 @@ group("хвосты: выход, прерывание, накопление", ()
   hush(k); pass(20); heard = [];
   const started = system.currentTick;
   for (let i = 0; i < 90; i++) { sting(k, false, "paralysis"); pass(1); }
-  check("сцена просит каждый шаг, а гул один", heard.filter((h) => h.event === "beacon.deactivate").length === 1, heard.map((h) => h.t - started + h.event));
+  check("сцена просит каждый шаг, а гул один", heard.filter((h) => h.event === "echo.drone").length === 1, heard.map((h) => h.t - started + h.event));
 });
 group("музыка охоты возвращает канал игре", () => {
   const p = person();

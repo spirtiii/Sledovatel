@@ -13,7 +13,36 @@
 
 ## Звуки
 
-Собственных аудиофайлов в сборках нет, клиент воспроизводит музыку и звуки Minecraft. Имена взяты из [каталога звуков Bedrock от Mojang](https://github.com/Mojang/bedrock-samples/blob/main/resource_pack/sounds/sound_definitions.json) и сверены с двумя версиями: [v1.21.110.2](https://github.com/Mojang/bedrock-samples/blob/v1.21.110.2/resource_pack/sounds/sound_definitions.json), это минимум аддона, и v1.26.70.3, она была последней в декабре 2026. Код использует 116 событий, каждое есть в обеих версиях. Список лежит в `tests/sounds.json`, `node tests/sound.mjs` сверяет с ним код.
+Крики, рёв, дыхание, смех и хруст — настоящие записи из интернета: 52 отрывка с 20 страниц [OpenGameArt](https://opengameart.org). Каждую автор выложил с лицензией [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.ru): её можно менять и раздавать в составе мода, указывать автора не обязательно. Мы всё равно указываем. Лицензии проверены на страницах 25 декабря 2026. На двух страницах лицензий несколько, использована CC0.
+
+| Страница | Автор | Что взято |
+| --- | --- | --- |
+| [female-high-pitched-scream-sfx](https://opengameart.org/content/female-high-pitched-scream-sfx) | WuxiaScrub | крик женщины |
+| [female-scream-1](https://opengameart.org/content/female-scream-1) | Nocturnal_Vanguard (AuraVoice) | крик женщины |
+| [girly-scream](https://opengameart.org/content/girly-scream) | Ferk, голос Mariel Carmona Varo | крик женщины |
+| [male-gruntyelling-sounds](https://opengameart.org/content/male-gruntyelling-sounds) | HaelDB | крик мужчины, плач |
+| [big-scary-troll-sounds](https://opengameart.org/content/big-scary-troll-sounds) | Darsycho | рёв, рычание |
+| [monster-snarls](https://opengameart.org/content/monster-snarls) | Darsycho | рёв, рычание |
+| [monster-or-beast-sounds](https://opengameart.org/content/monster-or-beast-sounds) | pauliuw | рёв, дыхание, далёкие голоса, бормотание |
+| [ghost-voice-pack](https://opengameart.org/content/ghost-voice-pack) | Sorth | рычание, дыхание |
+| [evil-creature](https://opengameart.org/content/evil-creature) | qubodup | дыхание |
+| [ghostly-cackle-laugh-1](https://opengameart.org/content/ghostly-cackle-laugh-1) | Nocturnal_Vanguard (AuraVoice) | смех |
+| [evil-cackle-laugh-2](https://opengameart.org/content/evil-cackle-laugh-2) | Nocturnal_Vanguard (AuraVoice) | смех |
+| [maniacal-laughter-pack-1](https://opengameart.org/content/maniacal-laughter-pack-1) | Nocturnal_Vanguard (AuraVoice) | смех |
+| [ghostly-humming](https://opengameart.org/content/ghostly-humming) | Nocturnal_Vanguard (AuraVoice) | колыбельная |
+| [grunts-male-death-and-pain](https://opengameart.org/content/grunts-male-death-and-pain) | thebardofblasphemy | стон жертвы |
+| [fleshy-bone-breaksnap-sfx](https://opengameart.org/content/fleshy-bone-breaksnap-sfx) | Zane Little Music | хруст |
+| [2-wooden-squish-splatter-sequences](https://opengameart.org/content/2-wooden-squish-splatter-sequences) | independent.nu, выложил qubodup | раздавленная голова |
+| [8-wet-squish-slurp-impacts](https://opengameart.org/content/8-wet-squish-slurp-impacts) | independent.nu, выложил qubodup | удар |
+| [creepy-incoherent-chanting](https://opengameart.org/content/creepy-incoherent-chanting) | OwlishMedia | шёпот, бормотание |
+| [voices-of-madness](https://opengameart.org/content/voices-of-madness) | eugeneloza | шёпот |
+| [4-atmospheric-ghostly-loops](https://opengameart.org/content/4-atmospheric-ghostly-loops) | independent.nu, выложил qubodup | гул паралича |
+
+Звуки не синтезированы и не смешаны. `sounds.py` скачивает оригиналы, вырезает кусок, убирает тишину в начале, сводит в моно, выравнивает громкость и пишет `RP/sounds/echo/*.ogg`. Там же записаны все файлы и секунды. Google только ищет записи, а не выдаёт на них разрешение. Условия его собственной библиотеки звуков выяснить не удалось, поэтому из неё ничего не взято. Freesound, Pixabay и BigSoundBank не разрешают скачивать скриптами.
+
+Отрывки выбраны не на слух, а по спектру и с помощью [YAMNet](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet), открытой модели, которая узнаёт звуки.
+
+Шаги, двери, камни, мобы и музыка остались из Minecraft. Имена взяты из [каталога звуков Bedrock от Mojang](https://github.com/Mojang/bedrock-samples/blob/main/resource_pack/sounds/sound_definitions.json) и сверены с двумя версиями: [v1.21.110.2](https://github.com/Mojang/bedrock-samples/blob/v1.21.110.2/resource_pack/sounds/sound_definitions.json), это минимум аддона, и v1.26.70.3, она была последней в декабре 2026. Код использует 75 таких событий, каждое есть в обеих версиях. Список лежит в `tests/sounds.json`, `node tests/sound.mjs` сверяет с ним код.
 
 После добавления нового звука скачай оба файла и обнови список. Если имени где-то нет, скрипт об этом напишет.
 

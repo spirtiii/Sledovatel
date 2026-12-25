@@ -973,7 +973,7 @@ event({
     pose(e, "cry");
     c.p.sendMessage("§8§oпомоги…");
     for (let i = 0; i < 55; i++) {
-      if (i % 5 === 0) sound(c.p, "whine", e.location, 0.55, 1);
+      if (i % 4 === 0) sound(c.p, "ghost", e.location, 0.8, 1);
       if (dist(c.p.location, e.location) < 5) break;
       if (i === 30) c.p.sendMessage("§8§oя здесь… это же ты?");
       yield 4;
@@ -985,7 +985,7 @@ event({
     // The body stays with its back to the player, the head does not.
     yield 6;
     pose(e, "owl", 3.2);
-    sound(c.p, "crack", e.location, 1.3);
+    sound(c.p, "bone", e.location, 0.9);
     tremble(c.p, c.r.m.soft);
     yield 12;
     tell(c.p, "Ты подошёл. Записываю.");
@@ -2318,7 +2318,7 @@ event({
     if (v) {
       const e = enter(c, 2, v);
       act(c, e, "scream", 2);
-      sound(c.p, "crack", v, 0.9);
+      sound(c.p, "scare", v, 0.9);
       tremble(c.p, c.r.m.soft, 0.4, 1);
       yield 12;
     }

@@ -111,6 +111,7 @@ function* charge(c: Ctx, e: Entity): Script {
   if (!e.isValid) return;
   if (r.m.soft) return yield* vanish(c, e);
   pose(e, "scream");
+  hit(c, "grab", e.location);
   tremble(p, false, 0.45, 0.4);
   yield 1;
   black(p, 0.05, 0.35, 0.7);
@@ -1769,7 +1770,7 @@ scare({
     pose(e, "rise");
     yield 9;
     act(c, e, "headless");
-    sound(p, "crack", e.location, 1.4, 0.6);
+    sound(p, "bone", e.location, 0.8);
     hit(c, "whisper", e.location);
     yield 11;
     mutter(c, pick(["подержи. устала", "она смотрит на тебя, а я нет", "не говори ей, что я здесь"]));
