@@ -68,6 +68,15 @@ async function scenario(name, c) {
       openDoor(p.dimension, door, true); await wait(16);
       if (title === "Три удара") { await at({ x: 31.5, y: G, z: 23.6 }, 12); await wait(24); await step(31.5, 22.4, 24); await wait(40); }
     } else await wait(30);
+    const one = () => actor() ?? r.extras.find((e) => e.isValid && e.typeId === id);
+    if (title === "Все спиной") for (let i = 0; i < 14 && r.mode !== "idle"; i++) { await turn(180 + i * 60, 0, 22); await wait(4); }
+    if (title === "Повернись обратно") { await wait(40); await turn(0, 0, 9); await wait(34); await turn(180, 0, 12); }
+    if (["С дерева", "Голова в руках"].includes(title)) {
+      // Looks for him and comes close, as a curious person would.
+      await turn(120, 0, 24); await turn(240, -6, 36);
+      const e = one();
+      if (e) { await at(e.location, 16); const a = p.location, b = e.location, n = Math.hypot(b.x - a.x, b.z - a.z), k = Math.max(0, 1 - (title === "С дерева" ? 1.5 : 6.5) / n); await step(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, Math.round(n * k * 4.5)); }
+    }
     for (let i = 0; i < 900 && r.mode !== "idle"; i += 6) { const e = actor(); if (e) await at(face(e), 6); else await wait(6); }
     await idle(100); await wait(40);
   }

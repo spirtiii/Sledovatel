@@ -69,7 +69,7 @@ export function record(p, label = "") {
     if (now.text && tick - now.textAt < 90) f.text = now.text;
     if (now.title && tick - now.titleAt < 60) f.title = now.title;
     if (now.sound.length) f.sound = now.sound.splice(0);
-    if (now.victim) { const s = (tick - now.victim.at) / 20; if (s < (now.victim.anim === "sleep" ? 40 : 4) && now.cam) f.victim = { anim: now.victim.anim, since: q(s), p: v3(p.location), yaw: q(rot.y) }; else now.victim = undefined; }
+    if (now.victim) { const s = (tick - now.victim.at) / 20; if (s < ({ sleep: 40, drag: 14 }[now.victim.anim] ?? 4) && now.cam) f.victim = { anim: now.victim.anim, since: q(s), p: v3(p.location), yaw: q(rot.y) }; else now.victim = undefined; }
     f.bodies = [];
     for (const e of over().getEntities({ location: p.location, maxDistance: 48, excludeTypes: ["minecraft:player"] })) {
       if (e.typeId === id) { const g = (k) => e.getProperty("echo:" + k); f.bodies.push({ id: e.id, form: g("form"), pose: poses[g("pose")], gait: gaits[g("gait")], pace: g("pace"), look: g("look"), turn: g("turn"), duck: g("duck"), hit: g("hit"), p: v3(e.location), yaw: q(e.getRotation().y), ...(e.nameTag ? { name: e.nameTag.replace(/§./g, "") } : {}) }); }

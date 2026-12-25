@@ -105,7 +105,7 @@ function tend() {
 // ─── Scenes ───────────────────────────────────────────────────────────────────────────────────────────────
 export const house = { a: v(26, G - 1, 14), b: v(36, G + 4, 22) };
 export const cave = { a: v(-44, 36, 12), b: v(-14, 45, 26) };
-const inHouse = v(31.5, G, 17.5), inCave = v(-17.5, 38, 19.5), inWood = v(56.5, G, -6.5), inYard = v(-23.5, G, 24.5);
+const inHouse = v(31.5, G, 17.5), inBed = v(28.5, G + 0.6, 16), inCave = v(-17.5, 38, 19.5), inWood = v(56.5, G, -6.5), inYard = v(-23.5, G, 24.5);
 export const pond = v(-30, G, 38);
 // The house of the map is "his" from the start: scenes at home need to know its borders.
 const own = (p, r) => {
@@ -117,6 +117,31 @@ const own = (p, r) => {
 const ajar = (p, r) => {
     own(p, r);
     openDoor(p.dimension, v(31, G, house.b.z), true);
+};
+// On the map everybody should see the scene, so it says what to do. In a usual world nobody says it.
+const tips = {
+    door_three: "Сосчитай удары. Три — можно открыть.",
+    door_four: "Сосчитай удары. Четыре — лучше не открывать. Или открой и посмотри.",
+    paralysis: "Не можешь встать. Посмотри ему в лицо — или отвернись.",
+    bed_drag: "Под кроватью кто-то скребёт. Слезешь — не достанет.",
+    inside_door: "К дому бегут. Закрой дверь.",
+    wall_face: "Смотри в окно.",
+    reflection: "Подойди к окну и посмотри на отражение.",
+    face_window: "Смотри в окно.",
+    door_listener: "Кто-то стоит за дверью. Открой, если решишься.",
+    chest_breath: "Сундук дышит. Открой его.",
+    ceiling_drop: "Сверху сыплются камешки. Посмотри на потолок.",
+    tunnel: "Иди вперёд. Побежит навстречу — присядь.",
+    tree_leap: "Одно дерево шевелится. Подойди к нему.",
+    corner: "Оглядись.",
+    perch: "Посмотри наверх.",
+    head_in_hands: "Кто-то поёт. Найди его и подойди.",
+    closer: "Смотри в темноту и не отворачивайся.",
+    turn_back: "Шаги за спиной. Обернись. А потом обернись обратно.",
+    beside: "Просто постой. Потом посмотри в сторону.",
+    hand: "Постой на месте.",
+    backs: "Оглянись вокруг.",
+    under_water: "Поплавай и посмотри вниз.",
 };
 // Puts the player where the scene looks best, then starts it like the diary does.
 export function scenery(event, at, yaw, prepare) {
@@ -132,6 +157,8 @@ export function scenery(event, at, yaw, prepare) {
                 return;
             if (!start(p, r, h))
                 p.sendMessage("§7◇ Он не нашёл, где появиться. Нажми ещё раз.");
+            else if (tips[event])
+                p.sendMessage("§7◇ " + tips[event]);
         }, 12);
     };
 }
@@ -270,7 +297,7 @@ zones.push({
         ["Три удара", scenery("door_three", inHouse, 0, own)],
         ["Четыре удара", scenery("door_four", inHouse, 0, own)],
         ["Паралич", scenery("paralysis", inHouse, 150, own)],
-        ["За ногу", scenery("bed_drag", inHouse, 150, own)],
+        ["За ногу", scenery("bed_drag", inBed, 0, own)],
         ["Закрыл дверь", scenery("inside_door", inHouse, 180, ajar)],
         ["По стене к окну", scenery("wall_face", inHouse, 90, own)],
         ["Отражение", scenery("reflection", inHouse, 90, own)],

@@ -305,14 +305,16 @@ scare({
         const bed = lair(c);
         if (!bed)
             return;
-        const low = add(bed.head, bed.x, -0.2, bed.z);
+        const low = add(bed.head, bed.x, -0.2, bed.z), 
+        // On the map nobody sleeps: there it is enough to be on the mattress.
+        abed = () => c.p.isSleeping || (flat(c.p.location, add(bed.head, bed.x * 0.5, 0, bed.z * 0.5)) < 1.2 && c.p.location.y - bed.head.y > 0.3);
         yield 3;
         // Three scratches under the mattress. Whoever gets up now sees only an empty bed.
         for (let i = 0; i < 3; i++) {
             sound(c.p, "scrape", low, 0.7 + i * 0.12, 0.7 + i * 0.3);
             if (i === 1)
                 hit(c, "breath", low);
-            if (yield* until(() => !c.p.isSleeping, 5)) {
+            if (yield* until(() => !abed(), 5)) {
                 if (flat(c.p.location, low) > 6)
                     return;
                 yield 4;
@@ -328,7 +330,7 @@ scare({
             return;
         black(c.p, c.r.m.soft ? 0.5 : 0.1, 0.35, 0.4);
         yield c.r.m.soft ? 3 : 1;
-        const e = enter(c, pick([1, 2, 11]), v);
+        const e = enter(c, pick([1, 11, 0]), v);
         face(e, c.p.location, true);
         yield* seize(c, e, "drag", { lethal: false });
         yield 8;
@@ -924,7 +926,7 @@ scare({
         const { p, r } = c, v = foothold(c.d, back(p, 1.5), 0.4), taught = again(c, "dont_move");
         if (!v || dist(v, p.location) < 0.8 || dist(v, p.location) > 2.4 || !behindView(p, v))
             return;
-        const e = enter(c, pick([11, 2, 13]), v);
+        const e = enter(c, pick([11, 12, 13]), v);
         face(e, p.location, true);
         pose(e, "sway", 60);
         hit(c, "behind", e.location);
@@ -1545,6 +1547,8 @@ scare({
     *run(c) {
         const { p, r } = c, soft = r.m.soft;
         let nest, foot;
+        // Leaves with nothing under them, on all four sides of the trunk.
+        const perches = [];
         for (const t of locate(c.d, "trunk", p.location, 15, 5)) {
             if (dist(t, p.location) < 4 || !footing(c.d, center(add(t, 1, 0, 0))) || cell(c.d, add(t, 0, -1))?.pass)
                 continue;
@@ -1557,8 +1561,14 @@ scare({
                         foot = center(t);
                     }
                 }
-            if (nest)
+            if (nest) {
+                for (const [x, z] of sides) {
+                    const v = center(add(t, x, nest.y - t.y, z));
+                    if (cell(c.d, v)?.leaf && passes(c.d, add(v, 0, -1)))
+                        perches.push(v);
+                }
                 break;
+            }
         }
         if (!nest || !foot)
             return;
@@ -1586,6 +1596,17 @@ scare({
                 braver(c, 0.08);
                 yield* flee(c, e);
                 return;
+            }
+            if (range < 4 && i > 9 && !sight(c.d, add(nest, 0, -0.4), p.getHeadLocation())) {
+                // The trunk is between them. He creeps round it without leaving the leaves.
+                const other = perches.find((v) => sight(c.d, add(v, 0, -0.4), p.getHeadLocation()));
+                if (other) {
+                    nest = other;
+                    slide(e, nest, 6);
+                    sound(p, "grass", nest, 0.8, 1.2);
+                    yield 2;
+                    continue;
+                }
             }
             if (range < 4 && i > 9 && sight(c.d, add(nest, 0, -0.4), p.getHeadLocation())) {
                 pose(e, "rage", 0.6);
