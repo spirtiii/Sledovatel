@@ -1,5 +1,5 @@
 import { BlockTypes, Dimension, Vector3 as V } from "@minecraft/server";
-import { add, block, dist } from "./house.js";
+import { add, block, dist, floor } from "./house.js";
 
 // What one block means for somebody 1.8 blocks tall.
 // hold is the height of the surface inside the cell: 0 — nothing to stand on, 0.5 — slab, 1 — full block.
@@ -95,6 +95,16 @@ export const passes = (d: Dimension, v: V) => {
   const c = cell(d, v);
   return !!c && c.pass && !c.water && !(c.hold > 0.6);
 };
+// The lower side of this block is flat, whole and strong enough for somebody who hangs under it.
+export function holds(d: Dimension, v: V) {
+  const c = cell(d, v);
+  if (!c || c.pass || c.bad || c.leaf || c.tall || c.hold !== 1) return false;
+  const id = block(d, v)!.typeId;
+  return (
+    !/(slab|stairs|door|chain|dripstone$|_rod$|hopper|bell|lectern|cauldron|composter|brewing|_head$|_skull$|chest|bamboo|cluster|_bud$|lantern|snow_layer|anvil|grindstone|egg)/.test(id) ||
+    /(double_.*slab|sea_lantern|dripstone_block|bamboo_(block|planks|mosaic)$)/.test(id)
+  );
+}
 // Height at which feet rest inside the cell, or undefined if nobody can stand here.
 export function surface(at: (v: V) => Cell | undefined, v: V) {
   const foot = at(v);
@@ -122,12 +132,25 @@ function transparent() {
 export function sees(d: Dimension, a: V, b: V) {
   const r = dist(a, b);
   if (r < 0.1) return true;
+  const way = { x: (b.x - a.x) / r, y: (b.y - a.y) / r, z: (b.z - a.z) / r };
   try {
-    return !d.getBlockFromRay(
-      a,
-      { x: (b.x - a.x) / r, y: (b.y - a.y) / r, z: (b.z - a.z) / r },
-      { maxDistance: r, includePassableBlocks: false, includeLiquidBlocks: false, excludeTypes: transparent() },
-    );
+    // maxDistance is spent on every crossed border of a block, not on metres: with the plain distance a slanted ray
+    // ends half way and everybody sees through walls.
+    const hit = d.getBlockFromRay(a, way, {
+      maxDistance: Math.abs(b.x - a.x) + Math.abs(b.y - a.y) + Math.abs(b.z - a.z) + 2,
+      includePassableBlocks: false,
+      includeLiquidBlocks: false,
+      excludeTypes: transparent(),
+    });
+    if (!hit) return true;
+    const q = hit.block.location,
+      t = floor(b);
+    if (q.x === t.x && q.y === t.y && q.z === t.z) return true;
+    // Where the ray enters that block. Behind the target it does not matter.
+    let enter = 0;
+    for (const k of ["x", "y", "z"] as const)
+      if (Math.abs(way[k]) > 1e-6) enter = Math.max(enter, Math.min((q[k] - a[k]) / way[k], (q[k] + 1 - a[k]) / way[k]));
+    return enter > r - 0.02;
   } catch {
     return false;
   }

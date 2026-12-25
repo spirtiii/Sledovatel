@@ -1,7 +1,13 @@
-import { Entity, Player, Vector3 as V, Dimension } from "@minecraft/server";
+import { BlockTypes, BlockVolume, Entity, Player, Vector3 as V, Dimension, world } from "@minecraft/server";
+import { down, grounded } from "./acrobat.js";
+import { patience } from "./brain.js";
 import { add, dist, block, floor } from "./house.js";
-import { sight, face, id, form, spot, go, halt, relocate, slide } from "./motion.js";
+import { material } from "./hunt.js";
+import { eyes, face, form, glance, go, halt, id, own, pose, relocate, sight, slide, spot, style } from "./motion.js";
 import { footing, passes, standing } from "./cells.js";
+import type { Pose } from "./poses.js";
+import { dateOf, dark, pick, rnd, Run, sound, spawn, today } from "./run.js";
+import { facing } from "./senses.js";
 export const kinds = [
   "",
   "",
@@ -33,8 +39,11 @@ export function replace(p: Player, e: Entity, n: number) {
     if (e.typeId === id) form(e, n);
     return e;
   }
-  const next = make(p, n, e.location);
+  const next = make(p, n, e.location),
+    high = !grounded(e);
   e.remove();
+  // Whoever changes in the air or on a wall comes down in the new shape.
+  if (high && own(next)) down(next);
   return next;
 }
 export function aimed(p: Player, e: Entity) {
@@ -64,10 +73,70 @@ const directions = [
   [0, 1],
   [0, -1],
 ];
+let solids: string[] | undefined;
+const posts = () =>
+  (solids ??= BlockTypes.getAll()
+    .map((t) => t.id)
+    .filter((id) => /(_log|_wood|_stem|planks|:stone|cobblestone|bricks|:dirt|grass_block|granite|diorite|andesite|sandstone|terracotta|deepslate|tuff|:clay|:mud|hay_block|leaves|_roots)$/.test(id)));
+// Cells right behind something solid, seen from the eyes of the player. keep is how far from him they have to be.
+export function covers(p: Player, from: V, min: number, max: number, keep = 12, limit = 5) {
+  const d = p.dimension,
+    b = p.location,
+    eye = p.getHeadLocation(),
+    a = floor(from),
+    seen = new Set<string>(),
+    list: { v: V; s: number }[] = [],
+    out: V[] = [];
+  try {
+    const box = new BlockVolume(add(a, -max, 1, -max), add(a, max, 1, max));
+    for (const c of d.getBlocks(box, { includeTypes: posts() }, true).getBlockLocationIterator()) {
+      const x = c.x + 0.5 - b.x,
+        z = c.z + 0.5 - b.z,
+        r = Math.hypot(x, z) || 1;
+      // The cell which lies best on the line from the eyes through the trunk.
+      let off = 0.47,
+        v: V | undefined;
+      for (let i = -2; i <= 2; i++)
+        for (let j = -2; j <= 2; j++) {
+          const along = (i * x + j * z) / r,
+            side = Math.abs(i * z - j * x) / r + along * 0.02;
+          if (along > 0.8 && along < 2.4 && side < off) {
+            off = side;
+            v = { x: c.x + i + 0.5, y: a.y, z: c.z + j + 0.5 };
+          }
+        }
+      if (!v) continue;
+      const way = Math.hypot(v.x - from.x, v.z - from.z),
+        key = v.x + " " + v.z;
+      if (seen.has(key) || way < min || way > max || Math.hypot(v.x - b.x, v.z - b.z) < keep) continue;
+      seen.add(key);
+      list.push({ v, s: way + Math.random() * 6 });
+      if (list.length > 400) break;
+    }
+  } catch {
+    return out;
+  }
+  list.sort((x, y) => x.s - y.s);
+  for (const { v } of list.slice(0, 26)) {
+    const y = [0, 1, -1, 2, -2].find((y) => footing(d, add(v, 0, y)));
+    if (y === undefined) continue;
+    const t = add(v, 0, y);
+    if (sight(d, eye, add(t, 0, 1.5)) || sight(d, eye, add(t, 0, 0.8))) continue;
+    out.push(t);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
 // Search the *edge* of a two-block trunk, wall or rock. Never fall back to the middle of a field in the prologue.
 export function lookout(p: Player, strict = true, from: V = p.location) {
   const d = p.dimension,
     c = from;
+  // Best of all is a trunk somewhere ahead: he is hidden behind it and only has to lean out.
+  const near = covers(p, c, strict ? 17 : 13, 30, strict ? 17 : 13, 8).filter((v) => ground(d, v));
+  if (near.length) {
+    const shown = near.filter((v) => gaze(p, add(v, 0, 1.5)) > 0.25);
+    return pick(shown.length && rnd(4) ? shown : near);
+  }
   let wall: V | undefined, edge: V | undefined;
   const offset = Math.random() * 6.28;
   for (let i = 0; i < 64; i++) {
@@ -89,7 +158,13 @@ export function lookout(p: Player, strict = true, from: V = p.location) {
       break;
     }
   }
-  return wall ?? (strict ? undefined : edge);
+  // An open field in the dark is a cover too, if it is far enough.
+  if (wall || !strict) return wall ?? edge;
+  if (dark())
+    for (let i = 0; i < 12; i++) {
+      const v = spot(d, c, 27, 33);
+      if (v && ground(d, v) && dist(v, p.location) > 26 && behindView(p, v)) return v;
+    }
 }
 export function approachSpot(p: Player, min = 10, max = 19) {
   for (let i = 0; i < 14; i++) {
@@ -113,15 +188,19 @@ export function hiding(p: Player, from: V, min = 5, max = 14) {
   }
   return best;
 }
-// Lean out from behind a trunk by a third of a block, wait, hide again.
-export function peek(e: Entity, home: V, p: Player, out: boolean) {
+// Lean out from behind a trunk by a third of a block, wait, hide again. Chooses the side from which he can see
+// something and returns the pose for it.
+export function peek(e: Entity, home: V, p: Player, out: boolean): Pose {
   const to = p.location,
+    d = e.dimension,
     r = Math.max(0.1, Math.hypot(to.x - home.x, to.z - home.z)),
-    side = { x: (to.z - home.z) / r, z: -(to.x - home.x) / r };
-  const want = add(home, side.x * 0.46, 0, side.z * 0.46);
-  const v = out && passes(e.dimension, want) && passes(e.dimension, add(want, 0, 1)) ? want : home;
+    side = (k: number) => add(home, ((to.z - home.z) / r) * 0.46 * k, 0, (-(to.x - home.x) / r) * 0.46 * k);
+  const free = out ? [1, -1].filter((k) => passes(d, side(k)) && passes(d, add(side(k), 0, 1))) : [],
+    k = free.find((k) => sight(d, add(side(k), 0, 1.5), p.getHeadLocation())) ?? free[0],
+    v = k ? side(k) : home;
   if (dist(v, e.location) > 0.04) slide(e, v, 9);
   face(e, to);
+  return !k ? "none" : k > 0 ? "peek_left" : "peek_right";
 }
 // A point level with the player, twenty blocks aside, where the wood is.
 export function flank(p: Player, e: Entity, heading: V) {
@@ -190,4 +269,423 @@ export function rescue(p: Player, e: Entity, v?: V) {
   if (!to || !behindView(p, to)) return false;
   relocate(e, to);
   return true;
+}
+
+// ─── He knows that he is being looked at ──────────────────────────────────────────────────────────────────
+
+// How close he dares to come by himself. The first two days only from afar, then a little closer every day.
+export const closest = (day: number) => (day < 3 ? 17 : day < 7 ? 14 - 2 * (day - 3) : Math.max(3, 6.5 - 0.25 * (day - 7)));
+// The player is looking at him, not just in his direction.
+export function looks(p: Player, e: Entity) {
+  const a = p.getHeadLocation(),
+    v = add(eyes(e), 0, -0.2),
+    near = dist(a, v) < 10;
+  if (gaze(p, v) < (near ? 0.9 : 0.955)) return false;
+  return sight(p.dimension, a, v) || sight(p.dimension, a, add(e.location, 0, 0.8));
+}
+const met = new Map<string, number>();
+// Call it once a second. True when the player has not seen him for so long that he may think nothing is there.
+// Then something should happen now, and once more in a minute and a half if it was missed.
+export function overdue(p: Player, r: Run) {
+  let t = met.get(p.id);
+  if (t === undefined || t > r.now) met.set(p.id, (t = r.now));
+  if ([r.actor, ...r.extras].some((e) => e?.isValid && own(e) && looks(p, e))) {
+    met.set(p.id, r.now);
+    return false;
+  }
+  const limit = patience(dateOf(r), r.m.pace);
+  if (r.now - t < limit || r.k.calm > 0 || r.k.away > today() || r.m.quiet) return false;
+  met.set(p.id, r.now - limit + 450);
+  return true;
+}
+
+export type Nerve = "freeze" | "whip" | "tilt" | "slip" | "charge" | "gone";
+type Shock = { e: Entity; kind?: Nerve; last?: Nerve; n: number; eyes: number; blind: number; dull: number; stay: number; goal?: V };
+const shocks = new Map<string, Shock>();
+const dashes = new Map<string, { e: Entity; goal: V; from: V; n: number; doubt: number }>();
+const tails = new Map<string, Tail>();
+const shades = new Map<string, Shade>();
+function forget(e: Entity) {
+  for (const m of [shocks, dashes, tails, shades]) m.delete(e.id);
+  if (e.isValid) style(e);
+}
+function sweep() {
+  for (const m of [shocks, dashes, tails, shades] as Map<string, { e: Entity }>[])
+    if (m.size > 3) for (const [k, x] of m) if (!x.e.isValid) m.delete(k);
+}
+function roll<T extends string>(w: Record<T, number>): T {
+  const list = Object.entries(w) as [T, number][];
+  let x = Math.random() * list.reduce((s, [, n]) => s + n, 0);
+  for (const [k, n] of list) if ((x -= n) <= 0 && n > 0) return k;
+  return list[0][0];
+}
+function begin(s: Shock, k?: Nerve) {
+  s.last = s.kind ?? s.last;
+  s.kind = k;
+  s.n = 0;
+  s.goal = undefined;
+  s.stay = 9 + rnd(16);
+}
+// What a look does to him. Call it on every step while he follows or waits. undefined — nobody looks, go on with
+// your business. "gone" — he is out of sight for good, the caller removes him. Everything else he does himself.
+export function startle(p: Player, e: Entity, day = 3): Nerve | undefined {
+  sweep();
+  let s = shocks.get(e.id);
+  if (!s) shocks.set(e.id, (s = { e, n: 0, eyes: 0, blind: 0, dull: 0, stay: 0 }));
+  const seen = looks(p, e),
+    a = e.location,
+    b = p.location,
+    range = dist(a, b);
+  s.eyes = seen ? s.eyes + 1 : 0;
+  s.blind = seen ? 0 : s.blind + 1;
+  if (!s.kind) {
+    if (!seen) return;
+    // It takes a moment to understand that he was noticed. One time in six he goes on walking, and only then stops.
+    if (s.eyes === 1) s.dull = pick([0, 0, 1, 1, 2, 5]);
+    if (s.eyes <= s.dull) return;
+    const away = facing(e, b) < 0.25,
+      tight = range < closest(day);
+    const w = {
+      whip: away ? 7 : 1.6,
+      freeze: 3,
+      tilt: range < 24 ? 2 : 0.8,
+      slip: tight ? 6 : 1.8,
+      charge: day >= 3 && !tight && range > 8 && range < 27 ? 1.5 : 0,
+    };
+    if (s.last && s.last in w) w[s.last as keyof typeof w] *= 0.25;
+    begin(s, roll(w));
+  }
+  s.n++;
+  const n = s.n;
+  if (s.kind === "whip") {
+    if (n === 1) {
+      halt(e);
+      face(e, b, true);
+      pose(e, "whip");
+    }
+    if (n >= 5) begin(s, rnd(3) ? "freeze" : "tilt");
+  } else if (s.kind === "freeze") {
+    if (n === 1) halt(e);
+    // First only the eyes.
+    if (n > 3) glance(e, b);
+    if (s.blind >= 2) {
+      begin(s);
+      return;
+    }
+    if (n > s.stay) begin(s, roll({ tilt: 2, slip: 3, charge: day >= 3 && range > 8 && range < 27 ? 1.6 : 0 }));
+  } else if (s.kind === "tilt") {
+    if (n === 1) {
+      halt(e);
+      face(e, b);
+    }
+    if (n === 4) pose(e, "tilt", 5);
+    if (s.blind >= 4) {
+      pose(e, "none");
+      begin(s);
+      return;
+    }
+    if (n > 14 + s.stay) begin(s, roll({ slip: 3, freeze: 1, charge: day >= 3 && range > 8 && range < 27 ? 1 : 0 }));
+  } else if (s.kind === "slip") {
+    // Backs away round the corner with the face to the player.
+    if (n > 2 && s.blind && behindView(p, a)) {
+      forget(e);
+      return "gone";
+    }
+    if (n === 1) {
+      pose(e, "none");
+      // Nothing to hide behind: simply farther and farther away.
+      s.goal = covers(p, a, 1, 11, Math.min(range, 9), 2)[0] ?? hiding(p, a, 2, 13) ?? spot(e.dimension, add(a, ((a.x - b.x) / range) * 12, 0, ((a.z - b.z) / range) * 12), 0, 4);
+      style(e, "stalk");
+    }
+    if (n < 3) halt(e);
+    else if (s.goal && go(e, s.goal, range < 9 ? 0.8 : 0.5, { facing: b }) === "go") glance(e, b);
+    else halt(e);
+    if (n > 70) begin(s, "freeze");
+  } else if (s.kind === "charge") {
+    if (n === 1) {
+      halt(e);
+      face(e, b, true);
+      s.goal = blind(p, a, Math.max(4.5, closest(day) * 0.6));
+      if (!s.goal) begin(s, "slip");
+      else pose(e, "squat", 0.6);
+    } else if (n > 3) {
+      // Straight at him, and at the last moment behind a tree.
+      style(e, "rush");
+      const way = go(e, s.goal!, 1.32, { near: 0.4 });
+      if (n % 2 === 0) footfall(p, e, 0.9);
+      if (n > 5 && s.blind > 1 && behindView(p, a)) {
+        forget(e);
+        return "gone";
+      }
+      if (way !== "go" || n > 34 || range < 3.4) begin(s, "slip");
+    }
+  }
+  return s.kind;
+}
+// Somewhere between him and the player there is a place where the player will not see him.
+function blind(p: Player, a: V, keep: number) {
+  const b = p.location,
+    range = dist(a, b),
+    x = (b.x - a.x) / range,
+    z = (b.z - a.z) / range;
+  const from = add(a, x * range * 0.45, 0, z * range * 0.45);
+  let best: V | undefined,
+    top = -Infinity;
+  for (const v of covers(p, from, 0, Math.max(5, range * 0.45), keep, 6)) {
+    const off = Math.abs((v.x - a.x) * z - (v.z - a.z) * x),
+      s = range - dist(v, b) - off * 0.5;
+    if (range - dist(v, b) > 2 && s > top) {
+      top = s;
+      best = v;
+    }
+  }
+  return best;
+}
+function footfall(p: Player, e: Entity, volume: number, pitch = 0.82) {
+  sound(p, material(block(e.dimension, add(e.location, 0, -0.3))?.typeId ?? ""), e.location, pitch + Math.random() * 0.1, volume);
+}
+
+// ─── From cover to cover ──────────────────────────────────────────────────────────────────────────────────
+
+// Runs across to the next tree, if possible through the edge of the view: something moved there.
+// Call it on every step until it says "here". "none" — there is nothing to hide behind.
+export function dash(p: Player, e: Entity, day = 3): "go" | "here" | "none" {
+  let s = dashes.get(e.id);
+  const a = e.location;
+  if (!s) {
+    const eye = p.getHeadLocation(),
+      keep = closest(day);
+    let goal: V | undefined,
+      top = -Infinity;
+    for (const v of covers(p, a, 4, 15, keep, 7)) {
+      const m = add(a, (v.x - a.x) / 2, 1.4, (v.z - a.z) / 2),
+        g = gaze(p, m),
+        x = (g > 0.35 && g < 0.95 ? 2 : 0) + (sight(p.dimension, eye, m) ? 2 : 0) - Math.abs(dist(v, p.location) - keep - 4) * 0.12 + Math.random();
+      if (x > top) {
+        top = x;
+        goal = v;
+      }
+    }
+    goal ??= hiding(p, a, 4, 13);
+    if (!goal || dist(goal, p.location) < keep - 1) return "none";
+    // Sometimes he changes his mind half way.
+    dashes.set(e.id, (s = { e, goal, from: a, n: 0, doubt: rnd(8) ? 0 : 5 + rnd(4) }));
+    pose(e, "none");
+    style(e, "rush");
+  }
+  if (++s.n === s.doubt) [s.goal, s.from] = [s.from, s.goal];
+  if (s.n % 2 === 0) footfall(p, e, 0.55);
+  if (go(e, s.goal, 1.28, { near: 0.35 }) === "go" && s.n < 60) return "go";
+  dashes.delete(e.id);
+  style(e);
+  halt(e);
+  face(e, p.location);
+  return "here";
+}
+
+// ─── Step for step ────────────────────────────────────────────────────────────────────────────────────────
+
+type Tail = { e: Entity; crumbs: V[]; still: number; lag: number; wait: number; gap: number; late: number };
+// Walks along the player's own trail. The player goes — he goes, the player stops — he stops, sometimes a step
+// too late. While nobody looks he comes closer, down to closest(day). Call it on every step.
+export function trail(p: Player, r: Run, e: Entity): "follow" | "still" | "near" | "seen" | "gone" | "lost" {
+  const day = dateOf(r),
+    keep = closest(day),
+    a = e.location,
+    b = p.location,
+    range = dist(a, b);
+  let t = tails.get(e.id);
+  if (!t) tails.set(e.id, (t = { e, crumbs: [], still: 0, lag: 0, wait: 0, gap: Math.max(keep, Math.min(16, range)), late: 0 }));
+  const last = t.crumbs[t.crumbs.length - 1];
+  if (!last || dist(last, b) > 0.8) t.crumbs.push(b);
+  if (t.crumbs.length > 40) t.crumbs.shift();
+  const nerve = startle(p, e, day);
+  if (nerve) {
+    if (nerve === "gone") tails.delete(e.id);
+    // After a look he keeps a little farther away for a while.
+    else t.gap = Math.min(20, Math.max(t.gap, range + 1));
+    return nerve === "gone" ? "gone" : "seen";
+  }
+  if (range > 44) return "lost";
+  const f = r.trail,
+    old = f[f.length - 3]?.p ?? b,
+    pace = Math.hypot(b.x - old.x, b.z - old.z) / 2;
+  if (pace > 0.07 || (t.still && t.still < 2)) {
+    t.still = pace > 0.07 ? 0 : t.still;
+    if (pace <= 0.07) t.still++;
+    t.lag = t.late++ % 9 === 8 ? 1 + rnd(3) : 0;
+    t.gap = Math.max(keep, t.gap - 0.035);
+    // The point of the trail which is far enough behind.
+    let far = dist(b, t.crumbs[t.crumbs.length - 1]),
+      to = a;
+    for (let i = t.crumbs.length - 1; i >= 0; i--) {
+      if (i < t.crumbs.length - 1) far += dist(t.crumbs[i], t.crumbs[i + 1]);
+      if (far >= t.gap) {
+        to = t.crumbs[i];
+        break;
+      }
+      if (!i && range > t.gap) to = b;
+    }
+    if (range < t.gap - 0.7 || dist(to, a) < 0.6) {
+      halt(e);
+      glance(e, b);
+      return "follow";
+    }
+    const speed = Math.max(0.3, Math.min(1.2, pace * (range > t.gap + 4 ? 1.4 : range > t.gap + 1 ? 1.12 : 1)));
+    style(e, range < 13 && speed < 0.95 ? "stalk" : undefined);
+    go(e, to, speed, { near: 0.5 });
+    glance(e, b);
+    if (r.now % 3 === 0 && pace > 0.12) footfall(p, e, 0.3);
+    return "follow";
+  }
+  t.still++;
+  if (t.still <= t.lag + 1) {
+    // One step more than there should be.
+    if (t.lag && t.still === t.lag + 1) footfall(p, e, 0.85, 0.76);
+    return "follow";
+  }
+  if (t.still === t.lag + 2) {
+    halt(e);
+    t.wait = 9 + rnd(16);
+  }
+  if (range <= keep + 0.5) {
+    halt(e);
+    glance(e, b);
+    return "near";
+  }
+  // Nobody looks. A few steps, a pause to listen, a few steps more.
+  const n = t.still - t.lag - t.wait;
+  if (n > 0) {
+    if (n % 24 < 13) {
+      style(e, "stalk");
+      if (go(e, b, 0.34, { near: keep }) !== "go") halt(e);
+      t.gap = Math.max(keep, Math.min(t.gap, range));
+    } else if (n % 24 === 13) {
+      halt(e);
+      if (rnd(3) === 0) pose(e, "listen", 2);
+    }
+  }
+  return "still";
+}
+
+// ─── The whole evening of a watcher ───────────────────────────────────────────────────────────────────────
+
+type Plan = "post" | "cross" | "tail";
+type Shade = { e: Entity; plan: Plan; since: number; len: number; post?: V; out: boolean; seen: number; calls: number };
+function decideOn(x: Shade, r: Run, plan: Plan) {
+  x.plan = plan;
+  x.since = r.now;
+  x.len = 45 + rnd(60);
+  x.post = undefined;
+  x.out = false;
+}
+// Watches from behind a tree, runs to the next one, follows in the player's steps, starts at a look.
+// "gone" — the caller calls rest(r): he has left and nobody saw how.
+export function shadow(p: Player, r: Run, e: Entity): Plan | "seen" | "gone" {
+  const day = dateOf(r),
+    a = e.location,
+    b = p.location,
+    range = dist(a, b),
+    keep = closest(day);
+  let x = shades.get(e.id);
+  if (!x) {
+    shades.set(e.id, (x = { e, plan: "post", since: r.now, len: 45, out: false, seen: 0, calls: 0 }));
+    decideOn(x, r, "post");
+  }
+  if (range > 42 && behindView(p, a)) {
+    // Nobody saw him, so nobody sees him start again somewhere else.
+    const v = lookout(p, day < 3);
+    if (!v) {
+      forget(e);
+      return "gone";
+    }
+    relocate(e, v);
+    for (const m of [shocks, dashes, tails]) m.delete(e.id);
+    decideOn(x, r, "post");
+    x.post = v;
+    return "post";
+  }
+  if (x.plan === "tail") {
+    const s = trail(p, r, e);
+    if (s === "gone" || s === "lost") {
+      if (s === "lost") return "tail";
+      forget(e);
+      return "gone";
+    }
+    if (s === "seen") x.seen = r.now;
+    // Stood right behind for a while, or walked long enough. Now he has to disappear before anyone turns round.
+    if ((s === "near" && rnd(26) === 0) || r.now - x.since > 260) {
+      tails.delete(e.id);
+      decideOn(x, r, "cross");
+    }
+    return s === "seen" ? "seen" : "tail";
+  }
+  const nerve = startle(p, e, day);
+  if (nerve === "gone") {
+    // Out of sight does not mean that he has left.
+    if (day >= 3 && rnd(3) === 0) {
+      decideOn(x, r, "post");
+      shades.set(e.id, x);
+      return "seen";
+    }
+    forget(e);
+    return "gone";
+  }
+  if (nerve) {
+    x.seen = r.now;
+    x.post = undefined;
+    dashes.delete(e.id);
+    return "seen";
+  }
+  if (x.plan === "cross") {
+    if (dash(p, e, day) !== "go") decideOn(x, r, "post");
+    return "cross";
+  }
+  const n = r.now - x.since;
+  if (!x.post) {
+    if (behindView(p, a) && !sight(p.dimension, p.getHeadLocation(), add(a, 0, 1.4))) x.post = a;
+    else {
+      const v = r.goal && n % 15 ? r.goal : (covers(p, a, 0.6, 9, keep, 1)[0] ?? hiding(p, a, 1, 9));
+      r.goal = v;
+      style(e, "stalk");
+      if (!v || go(e, v, range < keep ? 0.85 : 0.5, { near: 0.3 }) !== "go" || n > 40) {
+        halt(e);
+        r.goal = undefined;
+        x.post = e.location;
+      } else glance(e, b);
+    }
+    return "post";
+  }
+  // Leans out, looks, hides, listens. The rhythm is never the same.
+  const beat = n % 31;
+  if (beat === 2 || beat === 21) {
+    x.out = beat === 2;
+    const side = peek(e, x.post, p, x.out);
+    pose(e, x.out ? (rnd(4) ? side : "tilt") : "none");
+  } else if (x.out && n % 3 === 0) glance(e, b);
+  // Nobody has noticed him for a while. A branch cracks.
+  if (beat === 7 && r.now - x.seen > 60 && x.calls < 3 && !looks(p, e) && range < 30) {
+    x.calls++;
+    footfall(p, e, 1, 1.1);
+  }
+  if (n > x.len || range < keep - 2 || (range > 30 && r.running > 12)) {
+    const tail = day >= 3 && range < 28 ? (r.running > 3 ? 4 : 2) : 0;
+    decideOn(x, r, roll<Plan>({ cross: 3, tail, post: range < keep - 2 ? 0 : 1 }));
+  }
+  return "post";
+}
+// The beginning of such an evening. Returns false if there is nothing to hide behind.
+export function prowl(p: Player, r: Run, seconds = 75) {
+  const day = dateOf(r),
+    v = lookout(p, day < 3) ?? (day < 3 ? undefined : approachSpot(p, Math.max(11, closest(day)), 21));
+  if (!v) return false;
+  spawn(p, r, day < 3 ? 0 : day < 7 ? pick([0, 0, 3]) : pick([0, 3, 13, 11]), v, "watch", seconds);
+  return true;
+}
+// Not even a tree around. Then at least a few steps behind the back, and silence when the player stops to listen.
+export function rustle(p: Player, r: Run) {
+  const t = ((p.getRotation().y + 180 + (Math.random() - 0.5) * 90) * Math.PI) / 180,
+    far = Math.max(9, closest(dateOf(r)) - 5),
+    v = add(p.location, -Math.sin(t) * far, 0, Math.cos(t) * far);
+  sound(p, material(block(p.dimension, add(v, 0, -1))?.typeId ?? "minecraft:grass_block"), v, 0.8 + Math.random() * 0.1, 0.9);
 }

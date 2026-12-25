@@ -1,13 +1,18 @@
 import { Dimension, Player, Vector3 as V } from "@minecraft/server";
 import { add, dist, floor } from "./house.js";
-import { Cell, cell, footing, surface } from "./cells.js";
+import { Cell, cell, footing, holds, surface } from "./cells.js";
 import { behindView } from "./stalking.js";
 
-export type Hop = { p: V; at: V; door?: boolean; climb?: boolean; swim?: boolean };
-type Node = { v: V; h: number; g: number; f: number; door?: boolean; climb?: boolean; swim?: boolean; parent?: Node };
+// leap is the width of the gap to jump over.
+export type Hop = { p: V; at: V; door?: boolean; climb?: boolean; swim?: boolean; leap?: number };
+type Node = { v: V; h: number; g: number; f: number; door?: boolean; climb?: boolean; swim?: boolean; leap?: number; parent?: Node };
 export type Options = {
-  // Climb walls as high as three blocks and hang down from ledges. Only for getting out of a dead end.
+  // Climb walls and hang down from ledges. Only for getting out of a dead end, or for a beast on a chase.
   scramble?: boolean;
+  // How high a wall may be, three blocks if not told otherwise.
+  climb?: number;
+  // Gaps one or two blocks wide are jumped over. In a hurry even those that could be walked through.
+  jump?: "yes" | "hurry";
   avoid?: V[];
   reach?: number;
 };
@@ -22,6 +27,33 @@ const around = [
   [1, -1],
 ];
 const span = 96;
+function push<T extends { f: number }>(q: T[], n: T) {
+  let i = q.push(n) - 1;
+  while (i > 0) {
+    const up = (i - 1) >> 1;
+    if (q[up].f <= n.f) break;
+    q[i] = q[up];
+    i = up;
+  }
+  q[i] = n;
+}
+function pop<T extends { f: number }>(q: T[]) {
+  const top = q[0],
+    last = q.pop()!;
+  if (q.length) {
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= q.length) break;
+      if (c + 1 < q.length && q[c + 1].f < q[c].f) c++;
+      if (q[c].f >= last.f) break;
+      q[i] = q[c];
+      i = c;
+    }
+    q[i] = last;
+  }
+  return top;
+}
 // A* over the blocks which are actually loaded. It can be stopped after any number of nodes and continued on
 // the next tick. If the goal is closed off, the result leads to the nearest reachable place.
 export class Finder {
@@ -55,7 +87,7 @@ export class Finder {
     }
     this.best = start;
     this.gap = this.far(start.v);
-    this.push(start);
+    push(this.open, start);
     this.seen.set(this.key(start.v), 0);
   }
   private key(v: V) {
@@ -80,36 +112,7 @@ export class Finder {
       z = Math.abs(v.z - g.z);
     return Math.max(x, z) + 0.41 * Math.min(x, z) + 0.8 * Math.abs(v.y - g.y);
   }
-  private push(n: Node) {
-    const q = this.open;
-    let i = q.push(n) - 1;
-    while (i > 0) {
-      const up = (i - 1) >> 1;
-      if (q[up].f <= n.f) break;
-      q[i] = q[up];
-      i = up;
-    }
-    q[i] = n;
-  }
-  private pop() {
-    const q = this.open,
-      top = q[0],
-      last = q.pop()!;
-    if (q.length) {
-      let i = 0;
-      for (;;) {
-        let c = 2 * i + 1;
-        if (c >= q.length) break;
-        if (c + 1 < q.length && q[c + 1].f < q[c].f) c++;
-        if (q[c].f >= last.f) break;
-        q[i] = q[c];
-        i = c;
-      }
-      q[i] = last;
-    }
-    return top;
-  }
-  private add(from: Node, v: V, cost: number, climbing = false) {
+  private add(from: Node, v: V, cost: number, climbing = false, leap?: number) {
     const h = this.rest(v);
     if (h === undefined) return false;
     const o = this.origin;
@@ -129,7 +132,7 @@ export class Finder {
       old = this.seen.get(k);
     if (old !== undefined && old <= g) return true;
     this.seen.set(k, g);
-    this.push({
+    push(this.open, {
       v,
       h,
       g,
@@ -138,6 +141,7 @@ export class Finder {
       door: c.door || this.at(add(v, 0, 1))?.door,
       climb: climbing || c.climb,
       swim: c.water,
+      leap,
     });
     return true;
   }
@@ -175,7 +179,7 @@ export class Finder {
           continue;
         }
         if (this.o.scramble && !c.tall)
-          for (let k = 2; k <= 3; k++) {
+          for (let k = 2; k <= (this.o.climb ?? 3); k++) {
             if (!clear(add(v, 0, k + 1))) break;
             if (this.rest(add(t, 0, k)) !== undefined) {
               this.add(n, add(t, 0, k), 9 * k, true);
@@ -190,6 +194,7 @@ export class Finder {
         if (!b || b.bad || !b.pass) break;
         if (this.add(n, low, k > 3 ? 4 * k : 1 + 0.3 * k, k > 3)) break;
       }
+      if (this.o.jump && !here.water) this.vault(n, x, z, clear);
     }
     const over = this.at(add(v, 0, 1)),
       under = this.at(add(v, 0, -1));
@@ -201,6 +206,23 @@ export class Finder {
     }
     if (under?.climb || (here.climb && under?.pass)) this.add(n, add(v, 0, -1), 1.2, true);
   }
+  // Over one or two missing blocks. Never over lava: there a mistake would be seen.
+  private vault(n: Node, x: number, z: number, clear: (p: V) => boolean) {
+    const v = n.v;
+    if (!clear(add(v, 0, 2))) return;
+    for (let gap = 1; gap <= 2; gap++) {
+      const over = add(v, x * gap, 0, z * gap);
+      if (![0, 1, 2].every((y) => clear(add(over, 0, y))) || this.at(add(over, 0, -1))?.bad || this.at(add(over, 0, -2))?.bad) return;
+      for (const y of gap === 1 ? [0, -1, 1] : [0, -1]) {
+        const to = add(v, x * (gap + 1), y, z * (gap + 1)),
+          h = this.rest(to);
+        if (h === undefined || y + h - n.h > 1.05 || this.at(to)!.door || this.at(to)!.water) continue;
+        if (y < 0 && !clear(add(to, 0, 2))) continue;
+        this.add(n, to, gap + 1 + (this.o.jump === "hurry" ? 0.7 : 3), false, gap);
+        return;
+      }
+    }
+  }
   run(nodes: number) {
     while (!this.done && nodes-- > 0) {
       if (!this.open.length || this.spent >= this.limit) {
@@ -208,7 +230,7 @@ export class Finder {
         this.end();
         break;
       }
-      const n = this.pop();
+      const n = pop(this.open);
       if (n.g > (this.seen.get(this.key(n.v)) ?? Infinity)) continue;
       this.spent++;
       const gap = this.far(n.v);
@@ -235,6 +257,7 @@ export class Finder {
         door: n.door,
         climb: n.climb,
         swim: n.swim,
+        leap: n.leap,
       });
       n = n.parent;
     }
@@ -242,6 +265,141 @@ export class Finder {
     this.open = [];
     this.cells.clear();
     this.seen.clear();
+  }
+}
+type Grip = { v: V; g: number; f: number; parent?: Grip };
+// The same search upside down. A cell of such a road is the free block right under a full one, so the body in it
+// is exactly one block below the ceiling. Steps of the ceiling up to three blocks high are crawled round.
+export class Overhead {
+  done = false;
+  reached = false;
+  path: V[] = [];
+  spent = 0;
+  private open: Grip[] = [];
+  private seen = new Map<string, number>();
+  private cells = new Map<string, boolean>();
+  private best?: Grip;
+  private gap = Infinity;
+  private goal: V;
+  constructor(
+    private d: Dimension,
+    from: V,
+    to: V,
+    private limit = 420,
+  ) {
+    this.goal = { x: Math.floor(to.x), y: Math.round(to.y), z: Math.floor(to.z) };
+    const v = grip(d, from);
+    if (!v) {
+      this.done = true;
+      return;
+    }
+    this.best = { v, g: 0, f: 0 };
+    this.gap = this.far(v);
+    push(this.open, this.best);
+    this.seen.set(this.key(v), 0);
+  }
+  private key = (v: V) => v.x + " " + v.y + " " + v.z;
+  private free(v: V) {
+    const k = this.key(v);
+    let r = this.cells.get(k);
+    if (r === undefined) this.cells.set(k, (r = airy(this.d, v)));
+    return r;
+  }
+  private roof(v: V) {
+    const k = "r" + this.key(v);
+    let r = this.cells.get(k);
+    if (r === undefined) this.cells.set(k, (r = holds(this.d, add(v, 0, 1))));
+    return r;
+  }
+  private far(v: V) {
+    const x = Math.abs(v.x - this.goal.x),
+      z = Math.abs(v.z - this.goal.z);
+    return Math.max(x, z) + 0.41 * Math.min(x, z) + 0.5 * Math.abs(v.y - this.goal.y);
+  }
+  private fits = (v: V) => this.free(v) && this.roof(v) && this.free(add(v, 0, -1));
+  private add(from: Grip, v: V, cost: number) {
+    const g = from.g + cost,
+      k = this.key(v);
+    if ((this.seen.get(k) ?? Infinity) <= g) return;
+    this.seen.set(k, g);
+    push(this.open, { v, g, f: g + 1.05 * this.far(v), parent: from });
+  }
+  private expand(n: Grip) {
+    const v = n.v;
+    for (let i = 0; i < 8; i++) {
+      const [x, z] = around[i],
+        t = add(v, x, 0, z);
+      if (i > 3) {
+        if (this.fits(t) && this.fits(add(v, x)) && this.fits(add(v, 0, 0, z))) this.add(n, t, 1.41);
+        continue;
+      }
+      if (this.fits(t)) {
+        this.add(n, t, 1);
+        continue;
+      }
+      const higher = this.free(t);
+      for (let k = 1; k <= 3; k++) {
+        // Up into a hollow, or down round the edge of a lower part.
+        const to = add(t, 0, higher ? k : -k);
+        if (!this.free(higher ? to : add(v, 0, -k - 1))) break;
+        if (this.fits(to)) {
+          this.add(n, to, 1 + 1.3 * k);
+          break;
+        }
+      }
+    }
+  }
+  run(nodes: number) {
+    while (!this.done && nodes-- > 0) {
+      const n = this.open.length && this.spent < this.limit ? pop(this.open) : undefined;
+      if (!n) {
+        this.end();
+        break;
+      }
+      if (n.g > this.seen.get(this.key(n.v))!) continue;
+      this.spent++;
+      const gap = this.far(n.v);
+      if (gap < this.gap - 0.01) {
+        this.best = n;
+        this.gap = gap;
+      }
+      if (gap < 0.1 || (gap <= 1.5 && n.v.x === this.goal.x && n.v.z === this.goal.z)) {
+        this.best = n;
+        this.reached = true;
+        this.end();
+        break;
+      }
+      this.expand(n);
+    }
+    return this.done;
+  }
+  private end() {
+    this.done = true;
+    const list: V[] = [];
+    for (let n = this.best; n; n = n.parent) list.unshift(n.v);
+    for (let i = 1; i < list.length; i++) {
+      const a = list[i - 1],
+        b = list[i],
+        k = 0.16;
+      // Past the edge first, then down or up beside it: the body never cuts a corner of a block.
+      if (b.y < a.y) this.path.push({ x: a.x + 0.5 + (b.x - a.x) * k, y: b.y, z: a.z + 0.5 + (b.z - a.z) * k });
+      if (b.y > a.y) this.path.push({ x: b.x + 0.5 - (b.x - a.x) * k, y: a.y, z: b.z + 0.5 - (b.z - a.z) * k });
+      this.path.push(add(b, 0.5, 0, 0.5));
+    }
+    this.open = [];
+    this.cells.clear();
+    this.seen.clear();
+  }
+}
+const airy = (d: Dimension, v: V) => {
+  const c = cell(d, v);
+  return !!c && c.pass && !c.water && !c.door && c.hold < 0.1;
+};
+// The ceiling cell a body holds on to now, if it is close to one.
+export function grip(d: Dimension, a: V, reach = 1.2): V | undefined {
+  for (const y of [Math.round(a.y), Math.floor(a.y), Math.ceil(a.y), Math.round(a.y) + 1, Math.round(a.y) - 1]) {
+    const v = { x: Math.floor(a.x), y, z: Math.floor(a.z) };
+    if (Math.abs(y - a.y) < reach && airy(d, v) && holds(d, add(v, 0, 1))) return v;
   }
 }
 // Finished in one go. Only for short checks, long roads belong to motion.ts.
