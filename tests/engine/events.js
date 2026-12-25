@@ -193,7 +193,7 @@ async function play(p, o, h, how) {
     const e = r.actor?.isValid ? r.actor : r.extras.find((x) => x.isValid);
     if (e && how !== "ignore" && steps % 5 === 0 && r.now - began > 30) {
       p.lookAtEntity(e);
-      if (how === "approach" && dist(e.location, p.location) > 2) p.moveToLocation({ x: e.location.x - p.location.x, y: 0, z: e.location.z - p.location.z }, { speed: 0.6 });
+      if (how === "approach" && dist(e.location, p.location) > 2) p.moveToLocation({ x: e.location.x, y: p.location.y, z: e.location.z }, { speed: 0.6 });
     } else if (steps % 30 === 15) p.setRotation({ x: 0, y: ((steps * 47) % 360) - 180 });
     steps++;
     await wait(4);

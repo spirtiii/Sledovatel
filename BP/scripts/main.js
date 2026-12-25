@@ -165,6 +165,12 @@ function tick(p, r) {
         occasion(p, r, "wake");
     if (p.isSleeping && !r.slept)
         note(k, "bed", a, today(), 2);
+    // autoEvent is silent while the player sleeps, so what belongs to the bed is tried at the moment of lying down.
+    if (p.isSleeping && !r.slept && !m.quiet && m.auto && r.mode === "idle" && !r.busy && !r.ask && r.hushed <= r.now && k.away <= today() && !rnd(4)) {
+        const h = find(pick(["paralysis", "paralysis", "bed_drag"]));
+        if (h && possible(scene(p, r), h))
+            start(p, r, h);
+    }
     r.slept = p.isSleeping;
     if (r.now % 5 === 0) {
         if (!m.quiet)

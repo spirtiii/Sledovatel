@@ -82,7 +82,7 @@ export function cell(d, v) {
         return leaf;
     if (/(bamboo|composter|cauldron|hopper|lightning_rod|end_rod|chain|pointed_dripstone|bell|lectern|brewing_stand|_head|_skull)$/.test(id))
         return solid;
-    if (/(torch|sign|banner|button|pressure_plate|lever|rail|redstone_wire|tripwire|trip_wire)/.test(id))
+    if (/(torch|light_block|sign|banner|button|pressure_plate|lever|rail|redstone_wire|tripwire|trip_wire)/.test(id))
         return air;
     return measure(d, v, id);
 }

@@ -178,7 +178,7 @@ const grab =
     p.teleport(v(56.5, G, 20.5), { rotation: { x: 0, y: 180 } });
     system.runTimeout(() => {
       if (!p.isValid) return;
-      const e = spawn(p, r, kind === "crush" ? 13 : kind === "neck" ? 3 : kind === "maul" ? 1 : 11, back(p, 1.6), "event", 30);
+      const e = spawn(p, r, kind === "crush" ? 0 : kind === "neck" ? 12 : kind === "maul" ? 1 : 11, back(p, 1.6), "event", 30);
       r.play = { id: "tour", g: (function* () { yield* seize(scene(p, r), e, kind, { lethal: false }); })(), wake: r.now, end: r.now + 90 };
     }, 10);
   };

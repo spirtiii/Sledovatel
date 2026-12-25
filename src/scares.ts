@@ -33,7 +33,7 @@ import {
   walking,
   watched,
 } from "./stagecraft.js";
-import { approachSpot, behindView, gaze, lookout } from "./stalking.js";
+import { approachSpot, behindView, gaze, hiding, lookout } from "./stalking.js";
 
 // Sudden scenes of 0.6: the bed, the ceiling of a cave, the door, the chest. Identifiers are kept in saves.
 // Every one of them has a sign which can be noticed and a way out which can be found. A scene that may kill
@@ -99,6 +99,26 @@ function wall(c: Ctx, from: V, range = 4) {
       if (h >= 4) return { foot, up: add(foot, x * 0.22, h - 1.6, z * 0.22), in: add(foot, x, 0, z) };
     }
 }
+// Straight at the player, and the light goes out at the last step. Nothing touches him.
+function* charge(c: Ctx, e: Entity): Script {
+  const { p, r } = c;
+  style(e, "rush");
+  hit(c, "chase", e.location);
+  for (let i = 0; i < 16 && e.isValid && dist(e.location, p.location) > 1.9; i++) {
+    if (go(e, p.location, 1.75, { near: 1.2 }) !== "go") break;
+    yield 1;
+  }
+  if (!e.isValid) return;
+  if (r.m.soft) return yield* vanish(c, e);
+  pose(e, "scream");
+  tremble(p, false, 0.45, 0.4);
+  yield 1;
+  black(p, 0.05, 0.35, 0.7);
+  yield 1;
+  if (e.isValid) e.remove();
+  yield 3;
+  hit(c, "breath", back(p, 1));
+}
 // Runs away the way nobody runs. Sometimes there is no corner, then a wall will do.
 function* flee(c: Ctx, e: Entity, max = 34): Script {
   if (!e.isValid) return;
@@ -118,7 +138,17 @@ function* flee(c: Ctx, e: Entity, max = 34): Script {
       return;
     }
   }
-  yield* leave(c, e, 1.6, max);
+  const v = rnd(4) ? hiding(c.p, e.location) : undefined;
+  let n = 0;
+  for (; v && n < max && e.isValid && go(e, v, 1.6) === "go"; n++) {
+    if (n > 4 && hidden(c.p, e)) break;
+    yield 1;
+  }
+  if (!e.isValid) return;
+  halt(e);
+  // Nowhere to run: a cornered thing goes for the one who has cornered it.
+  if (hidden(c.p, e)) e.remove();
+  else yield* charge(c, e);
 }
 
 // ─── The bed ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -220,7 +250,8 @@ scare({
         t = add(a, (eye.x - a.x) * near, [1.5, 1.5, 1.33, 0.78][at], (eye.z - a.z) * near),
         n = Math.max(0.1, dist(eye, t)),
         looks = ((t.x - eye.x) * f.x + (t.y - eye.y) * f.y + (t.z - eye.z) * f.z) / n > (at > 1 ? 0.7 : 0.86);
-      fear = Math.max(0, fear + (looks ? 1 : -0.8));
+      // After every move the player has a second to find him again: fear does not fade while the eyes are searching.
+      fear = Math.max(0, fear + (looks ? 1 : since < 8 ? 0 : -0.7));
       calm = looks ? 0 : calm + 1;
       if (i % 7 === 0) sound(p, "pulse", undefined, 0.8 + at * 0.12, 0.4 + at * 0.15);
       if (at > 0 && i % 16 === 5) hit(c, "breath", e.location);
@@ -232,7 +263,7 @@ scare({
       if ((calm > 14 && !at) || i > 112) break;
       // Three points of doubt, so that he does not jump to and fro on the border.
       const next = fear > [7, 15, 24, 99][at] ? at + 1 : at && fear < [0, 4, 12, 21][at] ? at - 1 : at;
-      if (next === at || since < 5) continue;
+      if (next === at || since < (next < at ? 12 : 6)) continue;
       // The eyes close by themselves, and he is somewhere else.
       since = 0;
       at = next;
@@ -613,7 +644,7 @@ scare({
     for (const k of [1.7, -1.7, 2.6, -2.6]) {
       const v = foothold(c.d, add(g.at, g.x * 1.2 + g.z * k, 0, g.z * 1.2 + g.x * k), 0.5, true);
       if (metal || !v || !behindView(p, v)) continue;
-      e = enter(c, pick([2, 11, 1]), v);
+      e = enter(c, pick([11, 0]), v);
       face(e, g.at, true);
       pose(e, "knock", 60);
       break;
@@ -654,7 +685,7 @@ scare({
       if (!v) return;
       blink(p, r.m.soft, 0.1);
       yield 1;
-      e = enter(c, pick([2, 11]), v);
+      e = enter(c, pick([11, 0]), v);
     }
     // One second to slam the door or to be somewhere else.
     style(e, "rush");

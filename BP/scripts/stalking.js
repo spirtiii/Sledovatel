@@ -3,7 +3,7 @@ import { down, grounded } from "./acrobat.js";
 import { patience } from "./brain.js";
 import { add, dist, block, floor } from "./house.js";
 import { material } from "./hunt.js";
-import { eyes, face, form, glance, go, halt, id, own, pose, relocate, sight, slide, spot, style } from "./motion.js";
+import { eyes, face, form, glance, go, halt, id, own, pose, relocate, sight, slide, spot, style, whip } from "./motion.js";
 import { footing, passes, standing } from "./cells.js";
 import { dateOf, dark, pick, rnd, sound, spawn, today } from "./run.js";
 import { facing } from "./senses.js";
@@ -363,8 +363,7 @@ export function startle(p, e, day = 3) {
     if (s.kind === "whip") {
         if (n === 1) {
             halt(e);
-            face(e, b, true);
-            pose(e, "whip");
+            whip(e, b);
         }
         if (n >= 5)
             begin(s, rnd(3) ? "freeze" : "tilt");

@@ -1,4 +1,4 @@
-import { Dimension, Entity, Vector3 as V } from "@minecraft/server";
+import { Dimension, Entity, Vector3 as V, system } from "@minecraft/server";
 import { airborne, climbOver, down, vault } from "./acrobat.js";
 import { add, block, dist, floor } from "./house.js";
 import { cell, sees, standing, footing } from "./cells.js";
@@ -93,6 +93,20 @@ export function ahead(e: Entity) {
   aims.delete(e.id);
   prop(e, "turn", 90);
   prop(e, "look", 60);
+}
+// He stands with his back to somebody: the head comes round at once, the body a third of a second later. Face to face
+// there is nothing to turn, so the neck only jerks.
+export function whip(e: Entity, to: V) {
+  const yaw = yawTo(e.location, to);
+  if (Math.abs(((yaw - e.getRotation().y + 540) % 360) - 180) < 75) {
+    glance(e, to);
+    pose(e, "snap", 0.9);
+    return;
+  }
+  ahead(e);
+  e.setRotation({ x: 0, y: yaw + 180 });
+  pose(e, "whip");
+  system.runTimeout(() => e.isValid && posing(e) === "whip" && face(e, to, true), 7);
 }
 export function form(e: Entity, n: number) {
   prop(e, "form", n);

@@ -49,6 +49,13 @@ def mob(kind):
     def cube(x, y, z, w, h, l, u=0):return {'origin': [x * k, y * k, z * k], 'size': [w * k, h * k, l * k], 'uv': {q: {'uv': [u, 0], 'uv_size': [min(16, w if q not in ('east', 'west') else l), min(16, h if q not in ('up', 'down') else l)]} for q in FACES}}
     bone = lambda n, p, *c:{'name': n, 'pivot': [q * k for q in p], 'cubes': list(c)}
     return {'bones': [bone('body', [0, 18, 0], cube(-5, 11, -8, 10, 9, 17)), bone('head', [0, 19, -8], cube(-4, 15, -14, 8, 8, 6, 34))] + [bone(f'leg{i}', [x, 12, z], cube(x - 2, 0, z - 2, 4, 12, 4)) for i, (x, z) in enumerate(((-3, -6), (3, -6), (-3, 6), (3, 6)))]}, im
+THINGS = {'iron_ingot': 'd8d8d8', 'gold_ingot': 'f2c33c', 'coal': '2b2b2b', 'bread': 'b9822f', 'cooked_beef': '7a4227', 'torch': 'ffd25e', 'arrow': '9a9a9a', 'lapis_lazuli': '2c57b8', 'ender_pearl': '1f7a68', 'golden_apple': 'f0cf3a', 'diamond': '5decf5', 'paper': 'e9e4d2'}
+def thing(kind):
+    """A dropped thing: a small thin card of its colour with a dark edge. Not a picture of the game."""
+    c = rgb(THINGS.get(kind, 'c8b48a'));im = Image.new('RGBA', (16, 16), (*[int(q * .45) for q in c], 255));rng = random.Random(kind)
+    for y in range(2, 14):
+        for x in range(2, 14):v = rng.gauss(0, 12) + (13 - y) * 3;im.putpixel((x, y), (*[max(0, min(255, int(q + v))) for q in c], 255))
+    return {'bones': [{'name': 'body', 'pivot': [0, 0, 0], 'cubes': [{'origin': [-2.4, 0, -.4], 'size': [4.8, 4.8, .8], 'uv': {q: {'uv': [0, 0], 'uv_size': [16, 16]} for q in FACES}}]}]}, im
 def stroll(phase, k, two):
     """Swing of the legs, and of the arms if there are any."""
     a = 34 * k * math.sin(phase);r = lambda x:{'rotation': np.array([x, 0., 0.]), 'position': np.zeros(3), 'scale': np.ones(3)}
@@ -56,7 +63,7 @@ def stroll(phase, k, two):
 @functools.lru_cache(None)
 def model(name):
     """Faces of every bone and the picture split into colour and glow."""
-    geo, tex = player() if name == 'player' else mob(name[4:]) if name.startswith('mob:') else view.load(name)
+    geo, tex = player() if name == 'player' else mob(name[4:]) if name.startswith('mob:') else thing(name[5:]) if name.startswith('item:') else view.load(name)
     t = np.array(tex.convert('RGBA'));H, W = t.shape[:2];a = t[..., 3]
     glow = np.zeros_like(t);glow[..., 3] = 255;lamp = (a > 0) & (a < 250);glow[lamp, :3] = t[lamp, :3];t[a > 0, 3] = 255
     out = []
@@ -394,6 +401,9 @@ class Reel:
             bodies = [];next_ = {b['id']: b for b in B.get('bodies', [])};here = set()
             for b in A.get('bodies', []):
                 c = next_.get(b['id'], b);far = math.dist(b['p'], c['p']) > 4;kk = 0 if far else k;here.add(b['id']);pos = [mix(u, v, kk) for u, v in zip(b['p'], c['p'])];turned = b.get('yaw', 0) + wrap(c.get('yaw', 0) - b.get('yaw', 0)) * kk
+                if b.get('type') == 'item':
+                    # A thing on the ground hangs a little and turns round.
+                    pos = [pos[0], pos[1] + .1 + .06 * math.sin(i / FPS * 2.4), pos[2]];bodies.append(self.body('item:' + (b.get('item') or 'paper'), {}, pos, i / FPS * 60 % 360, sky));continue
                 if 'form' not in b:
                     name = 'mob:' + b.get('type', 'cow');bodies.append(self.body(name, self.walk(b['id'], pos, 'leg0' not in {x['name'] for x in model(name)[0]['bones']}), pos, turned, sky));tags.append((b.get('name'), pos, 1.6));continue
                 props = {'form': b.get('form', 0), 'pose': moves.poses.index(b.get('pose', 'none')), 'gait': moves.gaits.index(b.get('gait', 'idle')), **{f: b.get(f, d) for f, d in (('pace', 0), ('look', 60), ('turn', 90), ('duck', 0), ('hit', 0))}}
@@ -673,14 +683,14 @@ def journal(log, dump, only=None, near=36):
     for l in Path(dump).read_text(errors='replace').splitlines():
         for q in l.partition('DUMP ')[2].split(';'):
             x = q.strip().split(',')
-            if len(x) > 3:at.append([int(v) for v in x[:3]]);names.append(','.join(x[3:]))
+            if len(x) > 3:at.append([int(v) for v in x[:3]]);names.append(','.join(x[3:]).split('|'))
     at = np.array(at);keep = np.zeros(len(at), bool)
     for e in eyes:d = np.abs(at - e);keep |= (d[:, 0] < near) & (d[:, 2] < near) & (d[:, 1] < 14)
-    return {'fps': 20, 'blocks': [[*map(int, p), n] for p, n, k in zip(at, names, keep) if k], 'frames': frames}
+    return {'fps': 20, 'blocks': [[*map(int, p), n[0], {a: json.loads(b) for a, b in (s.split('=', 1) for s in n[1:])}] for p, n, k in zip(at, names, keep) if k], 'frames': frames}
 if __name__ == '__main__':
     a = sys.argv[1:]
     if len(a) == 3 and a[0] == 'play':movie(Reel(json.loads(Path(a[1]).read_text())).shots(), a[2])
-    elif len(a) in (4, 5) and a[0] == 'log':movie(Reel(journal(a[1], a[2], *a[4:]), dark=.7, exposure=2.1).shots(), a[3])
+    elif len(a) in (4, 5) and a[0] == 'log':movie(Reel(journal(a[1], a[2], *a[4:]), dark=.7, exposure=1.6).shots(), a[3])
     elif len(a) == 3 and a[0] == 'sheet':board(a[2], a[1])
     elif a and a[0] in FILMS:
         f, name = FILMS[a[0]];d = Path(a[1] if len(a) > 1 else '.');d.mkdir(parents=True, exist_ok=True);f(d / name)

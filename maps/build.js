@@ -77,7 +77,7 @@ async function build() {
   for (const x of [a.x, b.x]) for (const z of [a.z, b.z]) fill(x, G, z, x, G + 4, z, "oak_log");
   fill(a.x, G + 1, 17, a.x, G + 2, 19, "glass_pane"); fill(b.x, G + 1, 17, b.x, G + 2, 19, "glass_pane"); fill(30, G + 1, a.z, 32, G + 2, a.z, "glass_pane");
   set(31, G, b.z, "spruce_door", { "minecraft:cardinal_direction": "north", upper_block_bit: false }); set(31, G + 1, b.z, "spruce_door", { "minecraft:cardinal_direction": "north", upper_block_bit: true });
-  cmd(`setblock 28 ${G} 15 bed ["direction"=2]`); set(35, G, 15, "chest", { "minecraft:cardinal_direction": "south" }); set(34, G, 15, "crafting_table"); set(33, G, 15, "furnace", { "minecraft:cardinal_direction": "south" });
+  for (const [z, head] of [[16, false], [15, true]]) set(28, G, z, "bed", { direction: 2, head_piece_bit: head, occupied_bit: false }); set(35, G, 15, "chest", { "minecraft:cardinal_direction": "south" }); set(34, G, 15, "crafting_table"); set(33, G, 15, "furnace", { "minecraft:cardinal_direction": "south" });
   set(27, G + 2, 21, "torch"); set(35, G + 3, 18, "lantern", { hanging: true }); fill(30, G, 18, 32, G, 19, "red_carpet"); set(27, G, 15, "bookshelf"); set(27, G + 1, 15, "bookshelf");
   // The cave: its ceiling goes up and down.
   const c = cave;

@@ -45,7 +45,7 @@ export default async function (arg = "1-8") {
     if (n < 3 && r.ask) wrong.push("question on day " + n);
   };
   const walk = async (x, z, ticks) => {
-    p.moveToLocation({ x: x - p.location.x, y: 0, z: z - p.location.z }, { speed: 1 });
+    p.moveToLocation({ x, y: p.location.y, z }, { speed: 1 });
     for (let i = 0; i < ticks; i += 4) { track(); await wait(4); }
   };
   const t0 = Date.now(), s0 = r.now;

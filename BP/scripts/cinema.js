@@ -2,7 +2,8 @@ import { EasingType, EntityDamageCause, GameMode, InputPermissionCategory, syste
 import { darkness, sting, tremble } from "./atmosphere.js";
 import { cell, passes, sees, surface } from "./cells.js";
 import { add, block, dist, floor } from "./house.js";
-import { ahead, face, glance, halt, pose, posing, slide, style } from "./motion.js";
+import { ahead, face, halt, pose, slide, style, whip, yawTo as yawOf } from "./motion.js";
+export { whip, yawOf };
 import { once, victim } from "./poses.js";
 import { hint, rest, save, sessions, sound } from "./run.js";
 import { borrow, locate, under } from "./stagecraft.js";
@@ -180,7 +181,6 @@ export function fate(p, r, lethal) {
 // ─── The picture ──────────────────────────────────────────────────────────────────────────────────────────
 const round = [0, 0.79, -0.79, 1.57, -1.57, 2.36, -2.36, 3.14];
 const spin = (x, z, t) => ({ x: x * Math.cos(t) - z * Math.sin(t), z: x * Math.sin(t) + z * Math.cos(t) });
-export const yawOf = (a, b) => (-Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI;
 // Where he stands during the scene: as close to the direction he came from as the walls allow.
 function stance(c, e, gap) {
     const a = c.p.location, b = e.location, r = Math.hypot(b.x - a.x, b.z - a.z);
@@ -231,20 +231,6 @@ export function frame(c, at, he, low = false) {
                 continue;
             return { wide, near, close: roomy(c, close) && sees(c.d, head, close) ? close : near, mid, head };
         }
-}
-// He stands with his back to somebody: the head comes round at once, the body a third of a second later. Face to face
-// there is nothing to turn, so the neck only jerks.
-export function whip(e, to) {
-    const yaw = yawOf(e.location, to);
-    if (Math.abs(((yaw - e.getRotation().y + 540) % 360) - 180) < 75) {
-        glance(e, to);
-        pose(e, "snap", 0.9);
-        return;
-    }
-    ahead(e);
-    e.setRotation({ x: 0, y: yaw + 180 });
-    pose(e, "whip");
-    system.runTimeout(() => e.isValid && posing(e) === "whip" && face(e, to, true), 7);
 }
 // Second at which everything happens, counted from the beginning of the pose.
 const peak = { crush: 2.2, neck: 1.5, maul: 1.6 };
