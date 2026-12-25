@@ -4,7 +4,7 @@ const shells = {
   "@minecraft/server": `
     export class Player {} export class ItemStack { constructor(t,n=1){this.typeId=t;this.amount=n} }
     export const world = { getAllPlayers: () => [], getDay: () => 0, getTimeOfDay: () => 0, getDimension: () => ({}) };
-    export const system = { run: (f) => f(), runInterval() {}, runTimeout() {}, runJob() {} };
+    export const system = { currentTick: 0, run: (f) => f(), runInterval() {}, runTimeout() {}, runJob() {}, clearRun() {} };
     export const BlockPermutation = { resolve: (t) => ({ type: { id: t } }) };
     export const BlockTypes = { getAll: () => [] };
     export class BlockVolume { constructor(a,b){this.from=a;this.to=b} }
