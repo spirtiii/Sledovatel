@@ -1,7 +1,7 @@
 import { Dimension, Entity, Vector3 as V, system } from "@minecraft/server";
 import { airborne, climbOver, down, vault } from "./acrobat.js";
 import { add, block, dist, floor } from "./house.js";
-import { cell, sees, standing, footing } from "./cells.js";
+import { ajar, cell, sees, standing, footing } from "./cells.js";
 import { Finder, Hop } from "./navigation.js";
 import { Gait, Pose, gaits, once, poses } from "./poses.js";
 export const id = "echo:witness";
@@ -296,14 +296,11 @@ function again(p: Plan) {
 export function openDoor(d: Dimension, v: V, open = true) {
   const b = block(d, v);
   if (!b || !/(_door|fence_gate)$/.test(b.typeId) || /iron/.test(b.typeId)) return false;
-  if (!!b.permutation.getState("open_bit") === open) return false;
-  // Both halves carry the state. The engine keeps them together, but only from the lower one.
+  if (ajar(d, b) === open) return false;
+  // Only the lower half is touched. A newer game moves the upper one along, an older one never looks at it.
   const lower = b.permutation.getState("upper_block_bit") ? block(d, add(floor(v), 0, -1)) : b;
   try {
     lower!.setPermutation(lower!.permutation.withState("open_bit", open));
-    const upper = block(d, add(lower!.location, 0, 1));
-    if (upper && upper.typeId === lower!.typeId && !!upper.permutation.getState("open_bit") !== open)
-      upper.setPermutation(upper.permutation.withState("open_bit", open));
     d.playSound(open ? "random.door_open" : "random.door_close", b.center(), { volume: 0.8 });
     return true;
   } catch {

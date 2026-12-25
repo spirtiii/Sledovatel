@@ -1,5 +1,5 @@
 import { BlockTypes, BlockVolume, Dimension, Entity, Player, Vector3 as V } from "@minecraft/server";
-import { cell, footing, passes, standing } from "./cells.js";
+import { ajar, cell, footing, passes, standing } from "./cells.js";
 import { add, block, Box, dist, floor, inside, mid } from "./house.js";
 import { halt, face, go, gait, glance, own, pose, sight, spot, style } from "./motion.js";
 import { able, type Gait, type Pose } from "./poses.js";
@@ -228,4 +228,7 @@ export const walking = (r: Run) => r.running > 3;
 export const familiar = (c: Ctx, k: "mine" | "work" | "stay" | "door" | "bed" | "chest", range = 26) =>
   spots(c.r.k, k, c.p.location, range).map((s) => center(s.p));
 export const fits = (d: Dimension, v: V) => passes(d, v) && passes(d, add(v, 0, 1));
-export const doorOpen = (d: Dimension, v: V) => !!block(d, v)?.permutation.getState("open_bit");
+export const doorOpen = (d: Dimension, v: V) => {
+  const b = block(d, v);
+  return !!b && ajar(d, b);
+};

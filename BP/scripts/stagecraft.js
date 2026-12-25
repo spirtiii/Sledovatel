@@ -1,5 +1,5 @@
 import { BlockTypes, BlockVolume } from "@minecraft/server";
-import { cell, footing, passes, standing } from "./cells.js";
+import { ajar, cell, footing, passes, standing } from "./cells.js";
 import { add, block, dist, floor, inside, mid } from "./house.js";
 import { halt, face, go, gait, glance, own, pose, sight, spot, style } from "./motion.js";
 import { able } from "./poses.js";
@@ -197,4 +197,7 @@ export function still(r, n) {
 export const walking = (r) => r.running > 3;
 export const familiar = (c, k, range = 26) => spots(c.r.k, k, c.p.location, range).map((s) => center(s.p));
 export const fits = (d, v) => passes(d, v) && passes(d, add(v, 0, 1));
-export const doorOpen = (d, v) => !!block(d, v)?.permutation.getState("open_bit");
+export const doorOpen = (d, v) => {
+    const b = block(d, v);
+    return !!b && ajar(d, b);
+};

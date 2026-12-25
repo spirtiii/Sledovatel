@@ -41,6 +41,11 @@ function measure(d, v, id) {
     measured.set(id, c);
     return c;
 }
+// In 1.21.111 the upper half of a door does not know that it is open. The lower one always does.
+export function ajar(d, b) {
+    const lower = b.permutation.getState("upper_block_bit") ? block(d, add(b.location, 0, -1)) : b;
+    return !!(lower?.typeId === b.typeId ? lower : b).permutation.getState("open_bit");
+}
 export function cell(d, v) {
     const b = block(d, v);
     if (!b)
@@ -53,7 +58,7 @@ export function cell(d, v) {
     if (/(fire$|cactus|magma|campfire|sweet_berry|wither_rose|powder_snow|web$|end_portal|^minecraft:portal)/.test(id))
         return bad;
     if (/(_door|fence_gate)$/.test(id)) {
-        if (b.permutation.getState("open_bit"))
+        if (ajar(d, b))
             return air;
         return /iron_door/.test(id) ? solid : shut;
     }

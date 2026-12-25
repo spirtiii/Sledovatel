@@ -1,4 +1,4 @@
-import { BlockTypes, Dimension, Vector3 as V } from "@minecraft/server";
+import { Block, BlockTypes, Dimension, Vector3 as V } from "@minecraft/server";
 import { add, block, dist, floor } from "./house.js";
 
 // What one block means for somebody 1.8 blocks tall.
@@ -58,6 +58,11 @@ function measure(d: Dimension, v: V, id: string) {
   measured.set(id, c);
   return c;
 }
+// In 1.21.111 the upper half of a door does not know that it is open. The lower one always does.
+export function ajar(d: Dimension, b: Block) {
+  const lower = b.permutation.getState("upper_block_bit") ? block(d, add(b.location, 0, -1)) : b;
+  return !!(lower?.typeId === b.typeId ? lower : b).permutation.getState("open_bit");
+}
 export function cell(d: Dimension, v: V): Cell | undefined {
   const b = block(d, v);
   if (!b) return;
@@ -67,7 +72,7 @@ export function cell(d: Dimension, v: V): Cell | undefined {
   if (/(fire$|cactus|magma|campfire|sweet_berry|wither_rose|powder_snow|web$|end_portal|^minecraft:portal)/.test(id))
     return bad;
   if (/(_door|fence_gate)$/.test(id)) {
-    if (b.permutation.getState("open_bit")) return air;
+    if (ajar(d, b)) return air;
     return /iron_door/.test(id) ? solid : shut;
   }
   if (/trapdoor$/.test(id)) {

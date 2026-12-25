@@ -31,7 +31,11 @@ export async function arena(half = 40, floor = "grass_block") {
   cmd("tickingarea add circle 0 " + Y + " 0 4 test");
   await until(() => {
     try {
-      return over().getBlock({ x: half, y: Y, z: half }) && over().getBlock({ x: -half, y: Y, z: -half });
+      // Every chunk: a fill into a missing one does nothing.
+      const at = [];
+      for (let i = -half; i < half; i += 10) at.push(i);
+      at.push(half);
+      return at.every((x) => at.every((z) => over().getBlock({ x, y: Y, z })));
     } catch {
       return false;
     }
