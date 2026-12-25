@@ -5,7 +5,7 @@
 The server folder is never changed: every suite gets a copy made of hard links in a temporary folder.
 A simulated player needs the Beta APIs experiment, so the first run creates a world and switches it on.
 """
-import argparse, json, os, re, shutil, struct, subprocess, sys, tempfile, time
+import argparse, json, os, re, shutil, struct, subprocess, sys, tempfile, time, zipfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
@@ -122,6 +122,8 @@ def main():
     a.add_argument("--seconds", type=int, default=60)
     a.add_argument("--port", type=int, default=48200)
     a.add_argument("--verbose", action="store_true")
+    a.add_argument("--world", help="a .mcworld to run the suites in, instead of an empty world")
+    a.add_argument("--keep", help="folder for full logs")
     o = a.parse_args()
     server = (root / o.server).resolve()
     if not (server / "bedrock_server").exists():
@@ -136,6 +138,10 @@ def main():
             folder = work / f"{i}"
             copy(server, folder)
             configure(folder, o.port + 2 * i, "test")
+            if o.world:
+                with zipfile.ZipFile(o.world) as z:
+                    names = [n for n in z.namelist() if n.startswith("db/") or n in ("level.dat", "levelname.txt")]
+                    z.extractall(folder / "worlds" / "test", names)
             install(folder, suite, arg, o.beta, dat, "test", o.seconds)
             log = open(work / f"{i}.log", "wb")
             runs.append((s, folder, launch(folder, log), work / f"{i}.log", time.time()))
@@ -164,6 +170,9 @@ def main():
             for l in lines:
                 if o.verbose or not ok or "✗" in l or "TEST: note" in l: print("   " + l[:400])
             for l in errors[:14]: print("   ! " + l[:600])
+            if o.keep:
+                Path(o.keep).mkdir(parents=True, exist_ok=True)
+                (Path(o.keep) / (re.sub(r"\W", "_", s) + ".log")).write_text(text)
             if not ok:
                 failed.append(s)
                 keep = root / "testlog"; keep.mkdir(exist_ok=True)

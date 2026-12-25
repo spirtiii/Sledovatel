@@ -115,13 +115,15 @@ export function progress(m, today) {
 export function ready(m, today) {
     return !m.ending && progress(m, today) === 6 && (!m.long || day(m, today) >= 30);
 }
+const mistakes = (m) => Object.values(m.sins ?? {}).reduce((n, x) => n + (Number(x) || 0), 0);
 // What kind of neighbour the player has been. Shown before the choice and used if there is no choice at all.
 export function verdict(m, k) {
     if (k.trust >= 65 && k.anger < 30)
         return 4;
     if (k.anger >= 55 || m.broken >= 8 || k.insults >= 8)
         return 5;
-    if (k.known >= 62 && k.envy >= 45)
+    // Whoever breaks the rules gives himself away piece by piece.
+    if ((k.known >= 62 && k.envy >= 45) || mistakes(m) >= 7)
         return 2;
     if (k.brave >= 0.62 && k.exposed >= 4)
         return 3;
@@ -135,13 +137,62 @@ export const verdicts = [
     "Он больше не считает шаги. Он ждёт, что ты позовёшь.",
     "Он помнит каждое слово и каждую сломанную доску.",
 ];
+// The endings are the same for everybody, their last words are not: they depend on what was read, on the name he was
+// given and on how often the rules were broken. knocks is what is heard at the very end, see ending.ts.
+export function epilogue(m, index) {
+    const wrong = mistakes(m), read = (id) => (m.pages ?? []).includes(id), out = [];
+    let knocks = 4;
+    if (index === 0) {
+        if (read("aunt"))
+            out.push("Женщина с корзиной здоровается с тобой первой.");
+        else if (read("boots"))
+            out.push("Последним идёт парень в каменной пыли. Он смотрит на твои ботинки.");
+        out.push(wrong ? (wrong > 3 ? "Вечером в дверь стучат. Ты уже встал, чтобы открыть." : "Вечером в дверь стучат. Ты считаешь удары.") : "Вечером в дверь стучат, как люди.");
+        if (!wrong)
+            knocks = 3;
+    }
+    else if (index === 1) {
+        out.push(m.sins?.name
+            ? "Он называет себя твоим именем, и оно ему впору."
+            : m.nick
+                ? "Он уходит под именем «" + m.nick + "». То, что написано на двери, осталось тебе."
+                : "Он уходит без имени. Ты так и не сказал, как тебя зовут.");
+        if (read("fair"))
+            out.push("Ты ищешь, на чём писать. Надо успеть, пока помнишь. Первая строка приходит сама: «Ты проснулся на траве».");
+        out.push("Ты стучишь в свою дверь. Три раза, как положено.");
+        knocks = 3;
+    }
+    else if (index === 2) {
+        if (read("beams") || read("hens"))
+            out.push("Ты помнишь чужих кур по хохолкам и все балки на чужих потолках. Себя помнишь хуже.");
+        if (wrong > 3)
+            out.push("И помнишь, как сидел на краю кровати и ждал, когда ты посмотришь.");
+        out.push(read("fourth") ? "Перед сном ты стучишь по стене три раза. Потом ещё раз. На всякий случай." : "Перед сном ты зачем-то стучишь по стене.");
+    }
+    else if (index === 3) {
+        if (read("place"))
+            out.push("Место одно, поэтому спите по очереди.");
+        out.push(wrong ? "Он всё ещё стучит четыре раза. Ты открываешь." : "Он стучит, и ты считаешь. Три. Он долго учился.");
+        if (!wrong)
+            knocks = 3;
+    }
+    else {
+        if ((m.rules ?? []).length > 4)
+            out.push("На обороте каждого твоего правила стоит крестик. Он их тоже прочёл.");
+        if (wrong > 3)
+            out.push("Кое-что ты ему уже отдал. Забрать это можно только вместе с ним.");
+        if (read("fair"))
+            out.push("Под вычеркнутым именем проступает другое, под ним ещё одно. Последнее написано твоим почерком.");
+    }
+    return { text: out.join(" "), knocks };
+}
 export function journal(m, today, k) {
     const n = day(m, today), index = progress(m, today), c = chapters[index], now = stages[stage(n)];
     const wait = m.long && n < c.day;
     const done = m.marks.filter((x) => x !== "end").length;
     const final = endings[m.ending - 1];
     const page = final
-        ? final.name + "\n" + final.text + (m.ending === 5 && k ? "\n\nПережито охот • " + k.hunts + " / 5" : "")
+        ? final.name + "\n" + final.text + "\n\n§7" + epilogue(m, m.ending - 1).text + "§r" + (m.ending === 5 && k ? "\n\nПережито охот • " + k.hunts + " / 5" : "")
         : wait
             ? "Следующая запись появится на " + c.day + "-й день. Улики можно собирать заранее."
             : "§6" + (index + 1) + " / 7  ·  " + c.name + "§r\n" + c.note + "\n\n§e" + c.task + "§r";
@@ -157,6 +208,10 @@ export function journal(m, today, k) {
         m.discovered.length +
         "/100  ·  События " +
         (k ? Object.keys(k.seen).length : 0) +
+        "\nПравила " +
+        (m.rules ?? []).length +
+        "  ·  Страницы " +
+        (m.pages ?? []).length +
         "\n\n" +
         page +
         (index === 6 && !final && k ? "\n\n§7" + verdicts[verdict(m, k)] + "§r" : ""));

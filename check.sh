@@ -10,6 +10,8 @@ failed=0
 run() { echo "── $*"; "$@" || failed=1; }
 run node_modules/.bin/tsc
 run node tests/logic.mjs
+run node tests/sound.mjs
+run node tests/lore.mjs
 if [ ! -x "$server/bedrock_server" ]; then
   echo "Нет сервера в $server, проверки в игре пропущены."
   exit $failed
@@ -17,7 +19,7 @@ fi
 game() { run python3 tests/engine.py --server "$server" "$@"; }
 game --seconds 90 motion replica dialog restart
 game --seconds 130 hunt:open hunt:cupboard hunt:lure hunt:home
-game --seconds 60 chat ending
+game --seconds 90 chat ending sound start lore
 if [ "${CHAT_BETA:-1}" = "1" ]; then game --seconds 60 --beta chat:beta; fi
 if [ "${1:-}" = "full" ]; then
   parts() { for i in 0 1 2 3 4 5; do echo "events:$i/6:$1"; done; }

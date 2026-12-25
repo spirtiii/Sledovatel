@@ -1,0 +1,348 @@
+import { Player, system, world } from "@minecraft/server";
+import { sting } from "./atmosphere.js";
+import { haunt, mirror, watch } from "./actor.js";
+import { events, find, start } from "./director.js";
+import { raise } from "./estate.js";
+import { hunt } from "./hunt.js";
+import { leaf, pageItem, pages } from "./lore.js";
+import { rules } from "./rules.js";
+import { seize } from "./cinema.js";
+import { add, block, bounds, dist } from "./house.js";
+import { form, gait, id, pose } from "./motion.js";
+import { gaits, poses } from "./poses.js";
+import { rest, save, spawn, state, today } from "./run.js";
+import { back, scene } from "./stagecraft.js";
+import { openLine } from "./talk.js";
+// The show map. All of this sleeps in an ordinary world: it wakes up only where the builder of maps.py
+// has left a mark. Every scene here is the same code that runs in survival, only called by a button.
+export const mark = "echo:tour";
+export const G = 65;
+const v = (x, y, z) => ({ x, y, z });
+// ─── Names shown over the figure on the stage ─────────────────────────────────────────────────────────────
+export const forms = [
+    [0, "Наблюдатель"],
+    [1, "Ползущий"],
+    [2, "Искажённый"],
+    [3, "Незнакомец"],
+    [11, "Пустая маска"],
+    [12, "Привратник"],
+    [13, "Безликий"],
+];
+export const poseNames = {
+    none: "стоит", peek_left: "выглядывает слева", peek_right: "выглядывает справа", tilt: "наклоняет голову", snap: "дёргает головой", listen: "слушает", scan: "осматривает",
+    sniff: "нюхает", reach: "тянет руку", lunge: "бросок", scream: "кричит", count: "считает, закрыв глаза", knock: "стучит", wave: "машет", point: "показывает", beckon: "манит",
+    squat: "сидит на корточках", rise: "встаёт из земли", sink: "уходит в землю", spasm: "судорога", bridge: "мостик", sit: "сидит", lie: "лежит", hang: "висит", mine: "копает",
+    place: "ставит", eat: "ест", shrug: "пожимает плечами", nod: "кивает", refuse: "качает головой", laugh: "смеётся", cry: "плачет", bow: "кланяется", owl: "поворот головы назад",
+    stretch: "руки удлиняются", press: "прижался к стеклу", shush: "просит тишины", look_up: "смотрит вверх", look_down: "заглядывает вниз", stiff: "застыл", melt: "истаивает", jaw: "раскрывает рот",
+    rock: "раскачивается сидя", corner: "лицом в угол", drum: "барабанит пальцами", open: "открывает лицо", stare: "смотрит", unfold: "раскрывается", drag: "волочит ногу", swing: "качает руками",
+    wring: "заламывает руки", clap: "хлопает", broken: "сломан", flicker: "рябит", leap: "прыжок", land: "приземлился", cling: "на потолке", cling_stare: "смотрит с потолка", drop: "падает",
+    peek_down: "свесился сверху", climb_over: "переваливается через край", burst: "влетает в дверь", grab: "хватает", crush: "сдавливает голову", neck: "сворачивает шею", maul: "валит с ног", pull: "тащит за собой",
+    reach_up: "рука из пола", mount: "сидит на груди", lean: "нависает", whip: "резко оборачивается", smile: "улыбка", twitch: "дёргается", sway: "качается", crawl_out: "вылезает", headless: "голова в руках", rage: "ярость",
+};
+const gaitNames = {
+    idle: "дышит", walk: "идёт", run: "бежит", sneak: "крадётся", crawl: "ползёт", climb: "лезет по лестнице", swim: "плывёт", rush: "несётся на тебя", wall: "по стене", ceiling: "по потолку", stalk: "подкрадывается", jump: "прыгает",
+};
+// Clinging needs a ceiling, so these are shown one block under the beam above the stage.
+const upside = new Set(["cling", "cling_stare", "peek_down", "ceiling"]);
+const acts = [
+    ...gaits.filter((g) => g !== "swim").map((g) => ({ gait: g, title: gaitNames[g] })),
+    ...poses.slice(1).map((n) => ({ pose: n, title: poseNames[n] })),
+];
+// ─── The stage: one figure, any form, any animation ───────────────────────────────────────────────────────
+export const stage = v(0.5, G + 2, -37.5);
+const beam = 5;
+const show = { form: 3, act: 0, loop: false, left: 0 };
+const exhibits = forms.map(([n, name], i) => ({ form: n, at: v(-38.5 + i * 4, G + 1, -4.5), yaw: 0, step: i, name }));
+let figure;
+function place(n, at, yaw, name) {
+    const e = world.getDimension("overworld").spawnEntity(id, at);
+    form(e, n);
+    e.setRotation({ x: 0, y: yaw });
+    e.nameTag = name;
+    return e;
+}
+function perform(step = 0) {
+    show.act = (show.act + step + acts.length) % acts.length;
+    const a = acts[show.act], name = forms[show.form][1], at = upside.has(a.gait ?? a.pose ?? "") ? add(stage, 0, beam - 1) : stage;
+    if (figure?.isValid && dist(figure.location, at) > 1) {
+        figure.remove();
+        figure = undefined;
+    }
+    if (!figure?.isValid)
+        figure = place(forms[show.form][0], at, 0, "");
+    figure.nameTag = name + "\n§6" + a.title + "§r  " + (show.act + 1) + "/" + acts.length;
+    gait(figure, a.gait && a.gait !== "idle" ? (a.gait === "rush" || a.gait === "run" ? 1.1 : 0.45) : 0, a.gait ?? "idle");
+    pose(figure, "none");
+    const e = figure;
+    // Through the neutral pose, otherwise the same one-shot animation would not start again.
+    system.runTimeout(() => e.isValid && pose(e, a.pose ?? "none"), 3);
+}
+function shape(step) {
+    show.form = (show.form + step + forms.length) % forms.length;
+    figure?.remove();
+    figure = undefined;
+    perform();
+}
+// Exhibits and the figure are not saved scenes: whatever is lost is put back.
+function tend() {
+    for (const x of exhibits) {
+        if (!x.e?.isValid)
+            x.e = place(x.form, x.at, x.yaw, "§f" + x.name);
+        const list = ["none", "tilt", "stare", "listen", "none", "look_down", "twitch", "sway"];
+        pose(x.e, list[x.step++ % list.length]);
+    }
+    if (!figure?.isValid)
+        perform();
+    else if (show.loop)
+        perform(1);
+}
+// ─── Scenes ───────────────────────────────────────────────────────────────────────────────────────────────
+export const house = { a: v(26, G - 1, 14), b: v(36, G + 4, 22) };
+export const cave = { a: v(-44, 36, 12), b: v(-14, 45, 26) };
+const inHouse = v(31.5, G, 17.5), inCave = v(-17.5, 38, 19.5), inWood = v(56.5, G, -6.5);
+// The house of the map is "his" from the start: scenes at home need to know its borders.
+const own = (_, r) => {
+    r.m.home = bounds(house.a, add(house.b, 0, -1));
+    r.m.found = false;
+};
+// Puts the player where the scene looks best, then starts it like the diary does.
+export function scenery(event, at, yaw, prepare) {
+    return (p, r) => {
+        rest(r);
+        p.teleport(at, { rotation: { x: 0, y: yaw } });
+        prepare?.(p, r);
+        system.runTimeout(() => {
+            const h = find(event);
+            if (!p.isValid || !h)
+                return;
+            if (!start(p, r, h))
+                p.sendMessage("§7◇ Он не нашёл, где появиться. Нажми ещё раз.");
+        }, 12);
+    };
+}
+// The second house grows beside the first one, always on the same cleared place.
+const copy = (p, r) => {
+    if (r.job !== undefined)
+        return;
+    rest(r);
+    own(p, r);
+    const d = p.dimension;
+    d.runCommand(`fill 4 ${G - 1} 14 20 ${G - 1} 24 grass_block`);
+    d.runCommand(`fill 4 ${G} 14 20 ${G + 9} 24 air`);
+    d.runCommand(`fill 4 ${G - 6} 14 20 ${G - 2} 24 dirt`);
+    r.m.copy = undefined;
+    r.k.stage = 0;
+    p.teleport(v(18.5, G, 29.5), { rotation: { x: 5, y: 150 } });
+    raise(p, r, { at: v(6, G - 1, 14), all: true, manual: true });
+};
+const seek = (p, r) => {
+    own(p, r);
+    p.teleport(v(31.5, G, 25.5), { rotation: { x: 0, y: 0 } });
+    p.sendMessage("§7◇ Он считает. Спрячься: в доме, за деревьями, за стеной. Присядь и не двигайся.");
+    system.runTimeout(() => p.isValid && hunt(p, r), 10);
+};
+const grab = (kind) => (p, r) => {
+    rest(r);
+    p.teleport(v(56.5, G, 20.5), { rotation: { x: 0, y: 180 } });
+    system.runTimeout(() => {
+        if (!p.isValid)
+            return;
+        const e = spawn(p, r, kind === "crush" ? 13 : kind === "neck" ? 3 : kind === "maul" ? 1 : 11, back(p, 1.6), "event", 30);
+        r.play = { id: "tour", g: seize(scene(p, r), e, kind, { lethal: false }), wake: r.now, end: r.now + 90 };
+    }, 10);
+};
+// One after another, in the order in which thirty days would bring them.
+function letter(p, r) {
+    const x = pages.find((q) => !r.m.pages.includes(q.id));
+    if (!x)
+        return p.sendMessage("§7◇ Это все листы.");
+    r.m.pages.push(x.id);
+    const left = p.getComponent("minecraft:inventory")?.container.addItem(pageItem(x.id));
+    if (left)
+        p.dimension.spawnItem(left, p.location);
+    sting(p, r.m.soft, "page");
+    p.sendMessage("§6" + leaf(p, r, x.id).title + "§r\n" + leaf(p, r, x.id).body);
+}
+function law(p, r) {
+    const x = rules.find((q) => !r.m.rules.includes(q.id));
+    if (!x)
+        return p.sendMessage("§7◇ Правил больше нет.");
+    r.m.rules.push(x.id);
+    sting(p, r.m.soft, "rule");
+    p.sendMessage("§7◇ Правило\n§f" + x.text);
+}
+const soundRow = (title, name) => [title, (p, r) => sting(p, r.m.soft, name, add(p.location, 0, 0, 3))];
+export const zones = [
+    { id: "hub", title: "Площадь", about: "Кнопка переносит к залу. Кнопка «Площадь» в каждом зале возвращает сюда.", at: v(0.5, G, 7.5), yaw: 180, rows: [] },
+    { id: "forms", title: "Кто он", about: "Семь обличий", at: v(-26.5, G, 3.5), yaw: 180, rows: [] },
+    {
+        id: "stage",
+        title: "Все анимации",
+        about: "Листай кнопками",
+        at: v(0.5, G, -26.5),
+        yaw: 180,
+        panel: v(-5, G + 1, -30),
+        rows: [
+            ["◀ Анимация", () => ((show.loop = false), perform(-1))],
+            ["Анимация ▶", () => ((show.loop = false), perform(1))],
+            ["Ещё раз", () => perform()],
+            ["Другой облик", () => shape(1)],
+            ["Все подряд", (p) => ((show.loop = !show.loop), p.sendMessage(show.loop ? "§7◇ Меняются сами." : "§7◇ Стоп."))],
+        ],
+    },
+];
+zones.push({
+    id: "house",
+    title: "Дом ночью",
+    about: "Стук, кровать, окно",
+    at: v(31.5, G, 28.5),
+    yaw: 180,
+    panel: v(26, G + 1, 25),
+    rows: [
+        ["Три удара", scenery("door_three", inHouse, 0, own)],
+        ["Четыре удара", scenery("door_four", inHouse, 0, own)],
+        ["Паралич", scenery("paralysis", inHouse, 150, own)],
+        ["Лицо в окне", scenery("window_face", inHouse, 90, own)],
+        ["Стук в окно", scenery("window_knock", inHouse, 90, own)],
+        ["Он строит копию", copy],
+        ["Прятки", seek],
+    ],
+}, {
+    id: "cave",
+    title: "Пещера",
+    about: "Смотри на потолок",
+    at: inCave,
+    yaw: 90,
+    panel: v(-20, 39, 14),
+    rows: [["С потолка", scenery("ceiling_drop", inCave, 90)]],
+}, {
+    id: "wood",
+    title: "Лес",
+    about: "Он следит",
+    at: v(56.5, G, 2.5),
+    yaw: 180,
+    panel: v(51, G + 1, -1),
+    rows: [
+        ["За деревом", (p, r) => (rest(r), p.teleport(inWood, { rotation: { x: 0, y: 180 } }), system.runTimeout(() => p.isValid && watch(p, r, 0, true), 10))],
+        ["Ползущий", (p, r) => (rest(r), p.teleport(inWood, { rotation: { x: 0, y: 180 } }), system.runTimeout(() => p.isValid && watch(p, r, 1, true), 10))],
+    ],
+}, {
+    id: "grabs",
+    title: "Он поймал",
+    about: "Поимка здесь не убивает",
+    at: v(56.5, G, 26.5),
+    yaw: 180,
+    panel: v(52, G + 1, 23),
+    rows: [
+        ["Голова", grab("crush")],
+        ["Шея", grab("neck")],
+        ["Сбил с ног", grab("maul")],
+        ["Утащил", grab("drag")],
+    ],
+}, {
+    id: "sounds",
+    title: "Звуки",
+    about: "Надень наушники",
+    at: v(-23.5, G, -26.5),
+    yaw: 180,
+    panel: v(-32, G + 1, -30),
+    rows: [
+        soundRow("Он за спиной", "behind"),
+        soundRow("Дыхание", "breath"),
+        soundRow("Паралич", "paralysis"),
+        soundRow("Камешки сверху", "ceiling"),
+        soundRow("Падение", "drop"),
+        soundRow("Вышиб дверь", "burst"),
+        soundRow("Голова", "crush"),
+        soundRow("Погоня", "chase"),
+        soundRow("Далёкий крик", "far"),
+        soundRow("Колыбельная", "lullaby"),
+    ],
+}, {
+    id: "story",
+    title: "Кто жил здесь",
+    about: "Страницы и правила",
+    at: v(-41.5, G, 10.5),
+    yaw: 180,
+    panel: v(-44, G + 1, 7),
+    rows: [
+        ["Страница", (p, r) => letter(p, r)],
+        ["Правило", (p, r) => law(p, r)],
+        ["Сначала", (_, r) => ((r.m.pages = []), (r.m.rules = []))],
+    ],
+}, {
+    id: "talk",
+    title: "Поговори с ним",
+    about: "Напиши в чат: кто ты?",
+    at: v(23.5, G, -26.5),
+    yaw: 180,
+    panel: v(20, G + 1, -30),
+    rows: [
+        ["Написать ему", (p, r) => openLine(p, r)],
+        ["Он повторяет", (p, r) => (rest(r), mirror(p, r))],
+        ["Случайная сцена", (p, r) => haunt(p, r)],
+        ["Он наблюдает", (p, r) => watch(p, r, undefined, true)],
+    ],
+});
+// ─── Buttons ──────────────────────────────────────────────────────────────────────────────────────────────
+export const key = (a) => a.x + " " + a.y + " " + a.z;
+const go = (z) => (p, r) => {
+    rest(r);
+    p.teleport(z.at, { rotation: { x: 0, y: z.yaw } });
+    p.onScreenDisplay.setTitle("§6" + z.title, { subtitle: "§7" + z.about, fadeInDuration: 5, stayDuration: 40, fadeOutDuration: 10 });
+};
+// Positions are computed here once and used both by the builder and by the game.
+export function board() {
+    const out = [];
+    zones.slice(1).forEach((z, i) => {
+        out.push({ at: v(-9 + i * 2, G + 1, 0), title: z.title, run: go(z) });
+        if (z.panel)
+            z.rows.forEach(([title, run], j) => out.push({ at: add(z.panel, j * 2), title, run }));
+        out.push({ at: z.panel ? add(z.panel, z.rows.length * 2 + 1) : add({ x: Math.floor(z.at.x), y: G + 1, z: Math.floor(z.at.z) }, 12, 0, -3), title: "Площадь", run: go(zones[0]), home: true });
+    });
+    return out;
+}
+export function open() {
+    const spots = new Map(board().map((s) => [key(s.at), s]));
+    world.afterEvents.buttonPush.subscribe(({ block: b, source: p }) => {
+        const s = spots.get(key(b.location));
+        if (!s || !(p instanceof Player))
+            return;
+        try {
+            s.run(p, state(p));
+        }
+        catch (e) {
+            console.warn("Echo tour: " + String(e));
+        }
+    });
+    world.afterEvents.playerSpawn.subscribe(({ player: p, initialSpawn }) => {
+        if (!initialSpawn)
+            return;
+        const r = state(p);
+        // Everything is unlocked, nothing kills, nothing starts by itself.
+        r.m.started = today() - 29;
+        r.m.quiet = true;
+        r.m.hard = 0;
+        r.m.greeted = true;
+        r.m.long = true;
+        save(p, r);
+        p.sendMessage("§6Карта показа.§r Здесь ничего не начинается само: выбери зал и нажимай кнопки. В дневнике открыты все " + events.length + " событий. Поймает — останется два сердца.");
+    });
+    for (const e of world.getDimension("overworld").getEntities({ type: id }))
+        e.remove();
+    system.runInterval(() => {
+        if (!world.getAllPlayers().length)
+            return;
+        try {
+            if (block(world.getDimension("overworld"), stage))
+                tend();
+        }
+        catch (e) {
+            console.warn("Echo tour: " + String(e));
+        }
+    }, 70);
+}
+world.afterEvents.worldLoad.subscribe(() => {
+    if (world.getDynamicProperty(mark))
+        open();
+});

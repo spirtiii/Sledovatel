@@ -9,9 +9,11 @@ import { raise } from "./estate.js";
 import { choose as pickScene, scenes } from "./events.js";
 import { add, bounds, floor, pos } from "./house.js";
 import { hunt } from "./hunt.js";
+import { find as pickUp, found, leaf } from "./lore.js";
 import { clock, portrait, spots, usualReturn } from "./memory.js";
 import { steps } from "./replica.js";
 import { dateOf, hint, name, rest, Run, save, sessions, tell, today } from "./run.js";
+import { rulebook } from "./rules.js";
 import { scene } from "./stagecraft.js";
 import { chapters, day, endings, journal, ready } from "./story.js";
 import { openLine, question } from "./talk.js";
@@ -40,8 +42,10 @@ export async function menu(p: Player, r: Run) {
   const m = r.m,
     k = r.k;
   const rows: Row[] = [
-    ["Как написать в чат", () => openLine(p, r)],
+    ["§lНаписать ему", () => openLine(p, r)],
     ["История", () => story(p, r)],
+    ["Правила • " + m.rules.length, () => page(p, r, "Правила", rulebook(r), [["Закрыть", () => undefined]])],
+    ["Страницы • " + m.pages.length, () => papers(p, r)],
     ["Досье • что он знает", () => dossier(p, r)],
     ["Случайное событие", () => free(p, r) && surprise(p, r)],
     ["Выбрать событие", () => free(p, r) && catalogue(p, r, 0)],
@@ -67,7 +71,8 @@ export async function menu(p: Player, r: Run) {
     ["Настройки", () => settings(p, r)],
     ["Завершить сцену", () => (playing(r) ? rest(r) : farewell(p, r, 4))],
   ];
-  if (r.ask) rows.unshift(["§lОтветить сейчас", () => openLine(p, r)]);
+  if (r.ask) rows[0][0] = "§lОтветить сейчас";
+  if (dateOf(r) < 7) rows.splice(1, 0, ["Сразу к страшному", () => skip(p, r)]);
   try {
     await page(
       p,
@@ -93,6 +98,42 @@ export async function menu(p: Player, r: Run) {
   } finally {
     r.busy = false;
   }
+}
+async function papers(p: Player, r: Run) {
+  const list = found(r);
+  await page(p, r, "Страницы", list.length ? "Сверху последняя." : "Пока ни одной. Проверь карманы.", [
+    ...list.map((x): Row => [x.title, () => sheet(p, r, x.id)]),
+    ["Закрыть", () => undefined],
+  ]);
+}
+const sheet = (p: Player, r: Run, id: string) => {
+  const x = leaf(p, r, id);
+  return page(p, r, x.title, x.body, [["Сложить лист", () => undefined]]);
+};
+// A page held in the hand.
+export async function paper(p: Player, r: Run, id: string) {
+  if (r.busy) return;
+  r.busy = true;
+  try {
+    pickUp(p, r, id);
+    await sheet(p, r, id);
+  } finally {
+    r.busy = false;
+  }
+}
+// The first week is slow on purpose. Whoever wants to see everything at once may say so.
+async function skip(p: Player, r: Run) {
+  await page(p, r, "Пропустить тихие дни?", "Первые два дня он только смотрит издалека, а прятки начинаются с седьмого. Можно начать сразу с седьмого дня. Вернуть назад нельзя.", [
+    ["Оставить как есть", () => undefined],
+    [
+      "Начать с седьмого дня",
+      () => {
+        r.m.started = today() - 6;
+        r.next = r.now + 60;
+        hint(p, "День 7. Он больше не прячется.");
+      },
+    ],
+  ]);
 }
 function surprise(p: Player, r: Run) {
   if (Math.random() < 0.75 && play(p, r)) return;

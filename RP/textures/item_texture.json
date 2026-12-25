@@ -1,0 +1,12 @@
+{
+  "resource_pack_name": "echo",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "echo_diary": {
+      "textures": "textures/items/echo/diary"
+    },
+    "echo_page": {
+      "textures": "textures/items/echo/page"
+    }
+  }
+}
