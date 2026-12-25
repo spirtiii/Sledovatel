@@ -1,6 +1,7 @@
 import { Entity, Vector3 as V } from "@minecraft/server";
 import { sting } from "./atmosphere.js";
 import { footing } from "./cells.js";
+import { whip } from "./cinema.js";
 import { add, dist } from "./house.js";
 import { face, go, halt, openDoor, pose, spot, style } from "./motion.js";
 import type { Pose } from "./poses.js";
@@ -27,7 +28,7 @@ const aside = (c: Ctx, near: V, min = 3, max = 9) => {
 };
 // The head turns to a glance before anything else does.
 function noticed(c: Ctx, e: Entity) {
-  act(c, e, "whip");
+  whip(e, c.p.location);
   sting(c.p, c.r.m.soft, "look", e.location);
 }
 const hold = (all: Entity[], at: V) => {

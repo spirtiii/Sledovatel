@@ -2,12 +2,14 @@ import { Entity, EquipmentSlot, ItemStack, Player, Vector3 as V, world } from "@
 import { ceiling, cling, creep, drop } from "./acrobat.js";
 import { blink, borrow as borrowEyes, darkness, giveBack, haze, sting, tremble } from "./atmosphere.js";
 import { cell, footing } from "./cells.js";
+import { whip } from "./cinema.js";
 import { feel, quote } from "./dialogue.js";
 import { add, block, dist, floor, mid } from "./house.js";
 import { clock, favourite, spots, usualReturn } from "./memory.js";
 import { ahead, face, form, gait, glance, go, halt, openDoor, pose, prop, sight, slide, spot, style } from "./motion.js";
 import type { Pose } from "./poses.js";
 import { wrap } from "./replica.js";
+import { broke } from "./rules.js";
 import { hint, name, night, pick, rnd, sound, tell, today } from "./run.js";
 import {
   act,
@@ -47,7 +49,7 @@ const animals = (c: Ctx, range = 24) =>
     .filter((e) => /^minecraft:(cow|sheep|pig|chicken|horse|goat|rabbit|donkey|llama|mooshroom)$/.test(e.typeId) && !e.hasTag("echo.temporary"));
 // He turns to a glance at once, every time. The body follows later or not at all.
 function noticed(c: Ctx, e: Entity) {
-  act(c, e, "whip");
+  whip(e, c.p.location);
   sting(c.p, c.r.m.soft, "look", e.location);
 }
 const word = (c: Ctx) => quote({ m: c.r.m, k: c.r.k, name: c.p.name, today: today() + 1 } as never)?.t ?? c.r.m.hello;
@@ -341,11 +343,13 @@ event({
       yield 8 + (i > 7 ? 7 : 0);
     }
     // Nothing at zero. The answer comes when it has been forgotten.
+    const stood = { ...c.p.location };
     yield 230 + rnd(200);
     const v = foothold(c.d, back(c.p, 4), 1);
     sound(c.p, "knock", v ?? back(c.p, 3), 0.8);
     yield 4;
     tell(c.p, "Ноль.");
+    if (dist(stood, c.p.location) < 6) broke(c.p, c.r, "count");
   },
 });
 
@@ -1059,7 +1063,10 @@ event({
         pose(e, "wave");
         yield 14;
         yield* leave(c, e, 0.6, 30);
-        if (yield* until(() => dist(h, c.p.location) < 5, 160)) tell(c.p, "Я только посмотрел, как это выглядит изнутри.");
+        if (yield* until(() => dist(h, c.p.location) < 5, 160)) {
+          broke(c.p, c.r, "window");
+          tell(c.p, "Я только посмотрел, как это выглядит изнутри.");
+        }
         return;
       }
       yield* leave(c, e, 0.6, 20);
@@ -1595,6 +1602,7 @@ event({
       return d > 70;
     }, 40);
     if (turned) {
+      broke(c.p, c.r, "back");
       act(c, e, "rage");
       sting(c.p, c.r.m.soft, "behind", e.location);
       tremble(c.p, c.r.m.soft, 0.4, 0.5);

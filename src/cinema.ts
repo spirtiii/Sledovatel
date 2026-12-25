@@ -2,7 +2,7 @@ import { EasingType, Entity, EntityDamageCause, GameMode, InputPermissionCategor
 import { darkness, sting, tremble } from "./atmosphere.js";
 import { cell, passes, surface } from "./cells.js";
 import { add, block, dist, floor } from "./house.js";
-import { face, halt, pose, slide, style } from "./motion.js";
+import { ahead, face, glance, halt, pose, posing, slide, style } from "./motion.js";
 import { once, Victim, victim } from "./poses.js";
 import { hint, rest, Run, save, sessions, sound } from "./run.js";
 import { borrow, Ctx, locate, under } from "./stagecraft.js";
@@ -224,13 +224,28 @@ export function frame(c: Ctx, at: V, he: V, low = false): Film | undefined {
       return { wide, near, close: airy(c, close) && clear(c, head, close, 0.2) ? close : near, mid, head };
     }
 }
+// He stands with his back to somebody: the head comes round at once, the body a third of a second later. Face to face
+// there is nothing to turn, so the neck only jerks.
+export function whip(e: Entity, to: V) {
+  const yaw = yawOf(e.location, to);
+  if (Math.abs(((yaw - e.getRotation().y + 540) % 360) - 180) < 75) {
+    glance(e, to);
+    pose(e, "snap", 0.9);
+    return;
+  }
+  ahead(e);
+  e.setRotation({ x: 0, y: yaw + 180 });
+  pose(e, "whip");
+  system.runTimeout(() => e.isValid && posing(e) === "whip" && face(e, to, true), 7);
+}
 // Second at which everything happens, counted from the beginning of the pose.
 const peak: Record<Exclude<Kill, "drag">, number> = { crush: 2.2, neck: 1.5, maul: 1.6 };
 // How far his feet are from the feet of the player. The animations are drawn for these distances.
-export const reach: Record<Exclude<Kill, "drag">, number> = { crush: 1, neck: 0.7, maul: 1 };
+export const reach: Record<Exclude<Kill, "drag">, number> = { crush: 1, neck: 0.75, maul: 1 };
 
 // He has caught the player. Returns false if this was the end: then the scene is already over.
-export function* seize(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = {}): Generator<number, boolean, void> {
+// The result is `any` and not `boolean`, so that it can also be a whole scene, see tour.ts.
+export function* seize(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = {}): Generator<number, any, void> {
   const { p, r } = c,
     soft = r.m.soft;
   if (kind === "drag") {
@@ -256,7 +271,8 @@ export function* seize(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = 
   face(e, at, true);
   pose(e, kind);
   suffer(p, kind);
-  sting(p, soft, "grab", he);
+  // The whole sound begins here and strikes together with the pose.
+  sting(p, soft, kind, p.getHeadLocation(), Math.round(peak[kind] * 20));
   if (film) {
     glow(c, floor(film.near));
     shot(p, film.wide, film.mid);
@@ -282,7 +298,6 @@ export function* seize(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = 
     if (i === top - 3) shot(p, film.close, film.head, 0.45, EasingType.OutCubic);
   }
   // The jerk and the dark come together with the crunch. Everything important happens behind closed eyes.
-  sting(p, soft, kind, p.getHeadLocation());
   if (!soft) {
     if (film) shot(p, add(film.close, (film.head.x - film.close.x) * 0.25, -0.12, (film.head.z - film.close.z) * 0.25), add(film.head, 0, -0.25));
     tremble(p, soft, 0.9, 0.4);
@@ -372,11 +387,13 @@ function* haul(c: Ctx, e: Entity): Generator<number, boolean, void> {
   halt(e);
   style(e);
   path[0] = { ...from, y: path[0].y };
-  const rope = 1.3,
+  const rope = 1.25,
     goal = Math.min(9.2, length) - rope;
   p.teleport(path[0], { rotation: { x: 0, y: yawOf(path[0], along(path, rope)) } });
   slide(e, along(path, rope), 3);
-  face(e, path[0], true);
+  // Goes forward with the ankle in the hand behind him.
+  ahead(e);
+  e.setRotation({ x: 0, y: yawOf(path[0], along(path, rope)) });
   pose(e, "pull", 60);
   suffer(p, "drag", goal / 2 + 1.5);
   sting(p, soft, "grab", e.location);
@@ -404,7 +421,7 @@ function* haul(c: Ctx, e: Entity): Generator<number, boolean, void> {
   for (let i = 0; s < goal && i < 40; i++) {
     if (e.isValid) {
       slide(e, along(path, s + rope + 0.4), 4);
-      e.setRotation({ x: 0, y: yawOf(e.location, p.location) });
+      e.setRotation({ x: 0, y: yawOf(p.location, e.location) });
     }
     if (i % 4 === 0) sound(p, under(c, p.location), p.location, 0.6, 0.8);
     if (!soft && s > 3.2) shot(p, add(along(path, s - 2.6), 0, 1.35), add(along(path, s + 0.7), 0, 0.5), 0.3, EasingType.Linear);
@@ -415,7 +432,7 @@ function* haul(c: Ctx, e: Entity): Generator<number, boolean, void> {
   halt(e);
   pose(e, "swing", 0.6);
   suffer(p, "fall");
-  sting(p, soft, "maul", p.location);
+  sting(p, soft, "maul", p.location, 0);
   black(p, soft ? 0.7 : 0.12, 0.7, 0.9);
   yield soft ? 4 : 2;
   if (e.isValid) e.remove();

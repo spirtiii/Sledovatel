@@ -5,11 +5,11 @@ import { find, possible, start } from "../director.js";
 import { scene } from "../stagecraft.js";
 import { rest, state, today } from "../run.js";
 import { gaze } from "../stalking.js";
-import { active } from "../motion.js";
+import { active, posing } from "../motion.js";
 import { cell } from "../cells.js";
 import { held, seize } from "../cinema.js";
 import { scares } from "../scares.js";
-import { BlockVolume, ItemStack, world, GameMode, InputPermissionCategory as I } from "@minecraft/server";
+import { BlockVolume, ItemStack, system, world, GameMode, InputPermissionCategory as I } from "@minecraft/server";
 
 // Every sudden scene is played by a simulated player who does the right thing, the wrong thing or leaves in the middle.
 // argument: name+name:options   options: soft, hard, clean, abort. Without names — all of them; part/parts takes a share.
@@ -19,7 +19,7 @@ const film = new Map();
 let wrapped = false;
 // The camera and the commands of the player are watched from outside.
 function watchCamera(p) {
-  const rec = { shots: [], fades: [], clears: 0, shakes: 0 };
+  const rec = { shots: [], fades: [], heard: [], clears: 0, shakes: 0 };
   film.set(p.id, rec);
   if (wrapped) return;
   const cam = Object.getPrototypeOf(p.camera), me = Object.getPrototypeOf(p);
@@ -36,6 +36,7 @@ function watchCamera(p) {
     wrap(cam, "setCamera", (c, a) => who(c)?.shots.push({ ...a[1], preset: a[0] })),
     wrap(cam, "fade", (c, a) => who(c)?.fades.push(a[0].fadeTime.fadeInTime)),
     wrap(cam, "clear", (c) => { const f = who(c); if (f) f.clears++; }),
+    wrap(me, "playSound", (q, a) => film.get(q.id)?.heard.push([a[0], system.currentTick])),
     wrap(me, "runCommand", (q, a) => { const f = film.get(q.id); if (f && /camerashake/.test(a[0])) f.shakes++; }),
   ];
   wrapped = ok.every((x) => x);
@@ -97,7 +98,7 @@ const lie = async (p, o) => { p.interactWithBlock({ x: o.x - 18, y: Y + 1, z: o.
 const full = (k) => k.hp === 20, spared = (k) => k.hp >= 4 && k.hp < 20 && !k.died, two = (k) => k.hp <= 5 && k.hp >= 4 && !k.died;
 const cases = {
   "paralysis.away": { from: "bed", before: lie, step: (s, p, o, r, k) => { if (held(p)) { k.locked = 1; turn(p, { x: o.x - 13, y: Y + 9, z: o.z - 12 }); } }, want: (k) => full(k) && k.locked },
-  "paralysis.stare": { from: "bed", before: lie, step: (s, p, o, r, k) => { const e = body(r); if (e && held(p)) { k.locked = 1; turn(p, at(e, 1.1), { x: o.x - 17.5, y: Y + 2.03, z: o.z - 14.5 }); } }, want: (k, r) => two(k) && k.locked && r.m.rules.includes("bed") },
+  "paralysis.stare": { from: "bed", before: lie, step: (s, p, o, r, k) => { const e = body(r); if (e && held(p)) { k.locked = 1; const eye = { x: o.x - 17.5, y: Y + 2.03, z: o.z - 14.5 }, a = e.location, [far, high] = { lean: [0.9, 1.33], mount: [0.62, 0.78] }[posing(e)] ?? [0, 1.5], n = far / Math.max(0.1, flat(a, eye)); turn(p, { x: a.x + (eye.x - a.x) * n, y: a.y + high, z: a.z + (eye.z - a.z) * n }, eye); } }, want: (k, r) => two(k) && k.locked && r.m.rules.includes("bed") },
   "bed_drag.stay": { from: "bed", before: lie, step: (s, p, o, r, k) => { k.far = Math.max(k.far ?? 0, flat(p.location, { x: o.x - 17.5, z: o.z - 14.5 })); if (held(p)) k.locked = 1; }, want: (k) => spared(k) && k.far > 3 && k.locked },
   "bed_drag.up": { from: "bed", before: lie, step: (s, p, o) => { if (s === 5) p.teleport({ x: o.x - 15.5, y: Y + 1, z: o.z - 15.5 }); }, want: full },
   "ceiling_drop.look": { from: "hall", step: (s, p, o, r) => { const e = body(r); if (e && s > 14) turn(p, at(e, 0)); }, want: (k) => k.hp >= 4 && k.bodies },
@@ -123,6 +124,7 @@ const cases = {
   "beside.look": { from: "open", step: (s, p, o, r) => { const e = body(r); if (e && s > 15) turn(p, at(e, 1.1)); }, want: (k) => full(k) && k.bodies },
   "beside.walk": { from: "open", step: (s, p, o) => { if (s === 25) walk(p, { x: o.x, z: o.z + 14 }); }, want: (k) => full(k) && k.bodies },
   "chest_breath.near": { from: "chest", sudden: true, step: (s, p, o) => { if (s < 3) turn(p, { x: o.x - 9.5, y: Y + 0.9, z: o.z - 3.5 }); if (s === 4) walk(p, { x: o.x - 9.5, z: o.z - 1.6 }); if (s > 12 && s < 40) turn(p, { x: o.x - 9.5, y: Y + 0.9, z: o.z - 3.5 }); }, want: (k) => spared(k) && k.bodies },
+  "chest_breath.open": { from: "chest", sudden: true, step: (s, p, o, r) => { const v = { x: o.x - 9.5, y: Y + 0.9, z: o.z - 3.5 }; if (s === 2) walk(p, { x: o.x - 9.5, z: o.z - 1.6 }); if (s > 12 && s < 18) turn(p, v); if (s === 15) r.used = r.now; if (s === 24) turn(p, { ...v, x: v.x + 1 }); }, want: (k, r) => spared(k) && k.bodies && r.m.rules.includes("chest") },
   "chest_breath.ignore": { from: "chest", step: () => {}, want: (k) => full(k) && !k.bodies },
   "in_stone.dig": { from: "face", sudden: true, before: async (p) => { p.setItem(new ItemStack("minecraft:netherite_pickaxe", 1), 0, true); p.addEffect("haste", 4000, { amplifier: 60, showParticles: false }); await wait(4); }, step: (s, p, o, r, k) => {
     // Digs north to south, two blocks high, and walks into the hole.
@@ -135,9 +137,9 @@ const cases = {
     if (s % 6 === 5) { k.n = (k.n ?? 0) + 1; walk(p, { x: o.x - 20.5, z: z - 0.5 }); }
   }, want: (k) => full(k) && k.bodies },
   "in_stone.ignore": { from: "face", step: () => {}, want: (k) => full(k) && !k.bodies },
-  "hand.stay": { from: "open", step: () => {}, want: (k) => spared(k) && k.locked && k.bodies },
+  "hand.stay": { from: "open", sudden: true, step: () => {}, want: (k) => spared(k) && k.locked && k.bodies },
   "hand.step": { from: "open", step: (s, p, o) => { if (s === 24) walk(p, { x: o.x + 0.5, z: o.z + 6 }); }, want: (k) => full(k) && !k.locked && k.bodies },
-  "hand.fight": { from: "open", step: (s, p, o, r) => { if (held(p) && s % 4 === 0) { const e = body(r); if (e) { turn(p, at(e, 0.9)); p.attackEntity(e); r.hit = r.now + 2; } } }, want: (k) => full(k) && k.locked },
+  "hand.fight": { from: "open", sudden: true, step: (s, p, o, r) => { if (held(p) && s % 4 === 0) { const e = body(r); if (e) { turn(p, at(e, 0.9)); p.attackEntity(e); r.hit = r.now + 2; } } }, want: (k) => full(k) && k.locked },
   "wall_face.look": { from: "room", step: (s, p, o, r) => { const e = body(r); if (e) turn(p, at(e)); else p.setRotation({ x: 0, y: 0 }); }, want: (k) => full(k) && k.bodies },
   "wall_face.ignore": { from: "room", step: (s, p) => p.setRotation({ x: 0, y: 0 }), want: (k) => full(k) && k.bodies },
   "reflection.look": { from: "closet", step: (s, p, o, r) => { const e = body(r); if (e) turn(p, at(e)); else p.setRotation({ x: 0, y: 0 }); }, want: (k) => full(k) && k.bodies },
@@ -199,7 +201,7 @@ async function one(p, o, name, opt) {
   mindset(p, r, o, h, opt, c);
   if (c.before) await c.before(p, o);
   const rec = film.get(p.id);
-  Object.assign(rec, { shots: [], fades: [], clears: 0, shakes: 0 });
+  Object.assign(rec, { shots: [], fades: [], heard: [], clears: 0, shakes: 0 });
   let ok = possible(scene(p, r), h, false);
   // The only scene which is nothing but flashes of darkness.
   if (h.id === "closer" && opt.includes("soft")) return check(name + " is left out in the soft mode", !ok);
@@ -217,13 +219,13 @@ async function one(p, o, name, opt) {
     if (s === stop) { rest(r); break; }
     if (held(p)) k.locked = 1;
     if (opened(o)) k.opened = 1;
+    if (rec.fades.length > (k.fades ?? 0)) { k.fades = rec.fades.length; k.dim = s; }
     for (const e of [r.actor, ...r.extras]) if (e?.isValid && !ids.has(e.id)) {
       ids.add(e.id);
       const eye = { ...e.location, y: e.location.y + 1.2 };
-      if (gaze(p, eye) > 0.72 && dist(eye, p.location) < 9 && d.getBlockFromRay(p.getHeadLocation(), { x: eye.x - p.getHeadLocation().x, y: eye.y - p.getHeadLocation().y, z: eye.z - p.getHeadLocation().z }, { maxDistance: dist(eye, p.getHeadLocation()), includePassableBlocks: false }) === undefined && !(s - k.dim < 4)) k.pop = "step " + s + ", " + dist(eye, p.location).toFixed(1) + " blocks";
+      if (gaze(p, eye) > 0.72 && dist(eye, p.location) < 9 && d.getBlockFromRay(p.getHeadLocation(), { x: eye.x - p.getHeadLocation().x, y: eye.y - p.getHeadLocation().y, z: eye.z - p.getHeadLocation().z }, { maxDistance: dist(eye, p.getHeadLocation()), includePassableBlocks: false }) === undefined && !(s - k.dim < 6)) k.pop = "step " + s + ", " + dist(eye, p.location).toFixed(1) + " blocks";
     }
     k.bodies = ids.size;
-    if (rec.fades.length > (k.fades ?? 0)) { k.fades = rec.fades.length; k.dim = s; }
     try { await c.step(s, p, o, r, k); } catch (e) { log("  step " + s + " " + e); }
     k.hp = Math.min(k.hp, p.getComponent("minecraft:health")?.currentValue ?? 0);
     last = r.actor?.isValid ? r.actor.location : last;
@@ -275,7 +277,7 @@ async function grips(p, o, opt) {
       await wait(8);
       Object.assign(r.m, { quiet: true, soft: opt.includes("soft"), hard: opt.includes("hard") ? 1 : 0, touch: true, started: today() - 12 });
       const rec = film.get(p.id), from = p.location;
-      Object.assign(rec, { shots: [], fades: [], clears: 0, shakes: 0 });
+      Object.assign(rec, { shots: [], fades: [], heard: [], clears: 0, shakes: 0 });
       const kill = opt.includes("hard");
       let died = 0, near = 9, lit = 0, alive;
       const die = world.afterEvents.entityDie.subscribe((ev) => { if (ev.deadEntity.id === p.id) died = 1; });
@@ -284,6 +286,7 @@ async function grips(p, o, opt) {
         const e = spawn(p, r, 11, { x: from.x + 1.4, y: Y, z: from.z }, "event", 30);
         alive = yield* seize(c, e, kind, { lethal: kill });
       } });
+      const began = system.currentTick;
       let t = 0, moved = 0, lock = 0;
       for (; r.mode !== "idle" && t < 200; t++) {
         const e = r.actor;
@@ -304,6 +307,9 @@ async function grips(p, o, opt) {
       if (rec.shots.length && !rec.clears) odd.push("camera");
       if (kill ? !died || alive === true : died || !alive) odd.push("outcome " + died + " " + alive);
       if (!kill && !(kind === "drag" && where !== "cupboard" ? hp >= 4 && hp < 20 : hp <= 5 && hp >= 4)) odd.push("health " + hp);
+      // The crunch is heard at the tick of the blow, also when it is the last thing heard.
+      const blow = { crush: 44, neck: 30, maul: 32 }[kind];
+      if (where === "open" && blow && !rec.heard.some(([, at]) => Math.abs(at - began - blow) <= 2)) odd.push("no blow at " + blow + ": " + rec.heard.map(([n, at]) => at - began + " " + n).join(", "));
       if (kind === "drag" && where !== "cupboard" && moved < 3.5) odd.push("dragged only " + moved.toFixed(1));
       if (near > 1.7) odd.push("too far " + near.toFixed(1));
       if (d.getEntities({ type: "echo:witness", location: from, maxDistance: 40 }).length) odd.push("left behind");

@@ -2,12 +2,13 @@ import { BlockVolume, Entity, ItemStack, Vector3 as V, world } from "@minecraft/
 import { ceiling, cling, creep, drop, leap, scale } from "./acrobat.js";
 import { blink, sting, Sting, tremble } from "./atmosphere.js";
 import { cell, footing, passes, standing } from "./cells.js";
-import { black, glow, hold, hurt, prone, release, seize, suffer, yawOf } from "./cinema.js";
+import { black, glow, hold, hurt, prone, release, seize, suffer, whip, yawOf } from "./cinema.js";
 import { feel } from "./dialogue.js";
 import { add, block, dist, floor, mid } from "./house.js";
 import { ahead, face, gait, glance, go, halt, pose, posing, prop, sight, slide, style } from "./motion.js";
 import type { Pose } from "./poses.js";
-import { broke, knows, teach } from "./rules.js";
+import { nextPage, pageItem } from "./lore.js";
+import { broke, knows, RuleId, teach } from "./rules.js";
 import { hint, pick, rnd, say, sound, tell } from "./run.js";
 import {
   act,
@@ -40,10 +41,13 @@ import { approachSpot, behindView, gaze, lookout } from "./stalking.js";
 export const scares: Happening[] = [];
 export const scare = (h: Happening) => void scares.push(h);
 
-const hit = (c: Ctx, name: Sting, at?: V) => sting(c.p, c.r.m.soft, name, at);
+// blow: in how many ticks the thing itself happens, if that is not at once.
+const hit = (c: Ctx, name: Sting, at?: V, blow?: number) => sting(c.p, c.r.m.soft, name, at, blow);
 const mutter = (c: Ctx, s: string) => c.p.sendMessage("§8§o" + s);
 const flat = (a: V, b: V) => Math.hypot(a.x - b.x, a.z - b.z);
 const swung = (c: Ctx, yaw: number) => Math.abs(((c.p.getRotation().y - yaw + 540) % 360) - 180);
+// Knew and did it anyway, or did it and will know from now on.
+const lesson = (c: Ctx, id: RuleId) => (knows(c.r, id) ? broke(c.p, c.r, id) : teach(c.p, c.r, id));
 const again = (c: Ctx, id: string) => c.r.k.seen[id] !== undefined;
 const away = (c: Ctx, min = 12, max = 20) => lookout(c.p, false) ?? approachSpot(c.p, min, max);
 const wet = (c: Ctx) => c.p.isInWater;
@@ -69,6 +73,14 @@ function* vanish(c: Ctx, e: Entity): Script {
   if (!e.isValid) return;
   halt(e);
   e.remove();
+}
+// Comes out of something solid. The body takes its pose out of sight, and only then is where it has to be.
+function rise(c: Ctx, form: number, v: V, name: Pose, seconds?: number) {
+  const e = enter(c, form, add(v, 0, -1.9, 0));
+  face(e, { ...c.p.location, y: v.y }, true);
+  pose(e, name, seconds);
+  slide(e, v, 6);
+  return e;
 }
 const sides = [
   [1, 0],
@@ -164,8 +176,8 @@ scare({
     const far = place[0],
       foot = foothold(c.d, add(bed.head, bed.x * 2.1, 0, bed.z * 2.1), 0.3, true);
     place.push(foot && dist(foot, bed.head) < 2.9 ? foot : add(far, (bed.head.x - far.x) * 0.45, 0, (bed.head.z - far.z) * 0.45));
-    place.push([1, -1].map((k) => add(bed.head, side.x * k * 0.95 + bed.x * 0.4, 0, side.z * k * 0.95 + bed.z * 0.4)).find((v) => standing(c.d, v) !== undefined) ?? place[1]);
-    place.push(add(bed.head, bed.x * 0.95, 0.56, bed.z * 0.95));
+    place.push([1, -1].map((k) => add(bed.head, side.x * k * 1.25 + bed.x * 0.5, 0, side.z * k * 1.25 + bed.z * 0.5)).find((v) => standing(c.d, v) !== undefined) ?? place[1]);
+    place.push(add(bed.head, bed.x * 1.1, 0.56, bed.z * 1.1));
     // In bed the game itself darkens the screen. He wakes up in the middle of the same night.
     if (p.isSleeping) {
       yield 7;
@@ -175,7 +187,8 @@ scare({
     yield 5;
     const yaw = yawOf(bed.head, add(bed.head, bed.x, 0, bed.z));
     hold(p, r);
-    p.teleport(add(bed.head, bed.x * 1.4, 0.57, bed.z * 1.4), { rotation: { x: 8, y: yaw } });
+    // The lying body is drawn from its head: the feet are where he looks.
+    p.teleport(add(bed.head, 0, 0.57, 0), { rotation: { x: 8, y: yaw } });
     suffer(p, "sleep", 40);
     const open = prone(p, r, eye);
     glow(c, floor(add(far, 0, 1)), 30);
@@ -196,7 +209,11 @@ scare({
       yield 1;
       since++;
       const f = p.getViewDirection(),
-        t = add(e.location, 0, at === 3 ? 1 : 1.5),
+        a = e.location,
+        away = Math.max(0.1, flat(a, eye)),
+        // Bent over the bed or sitting on the chest, his face is far in front of his feet.
+        near = [0, 0, 0.9, 0.62][at] / away,
+        t = add(a, (eye.x - a.x) * near, [1.5, 1.5, 1.33, 0.78][at], (eye.z - a.z) * near),
         n = Math.max(0.1, dist(eye, t)),
         looks = ((t.x - eye.x) * f.x + (t.y - eye.y) * f.y + (t.z - eye.z) * f.z) / n > 0.86;
       fear = Math.max(0, fear + (looks ? 1 : -0.8));
@@ -385,9 +402,9 @@ scare({
     halt(e);
     const goal = onto ? p.location : (foothold(c.d, add(e.location, 0, -3), 0.4, true) ?? ground);
     const t = drop(e, goal);
+    hit(c, "drop", goal, t);
     yield Math.max(1, Math.ceil(t / 4));
     if (!e.isValid) return;
-    hit(c, "drop", goal);
     pose(e, "land");
     dust(c, add(goal, 0, 0.6), 6, 1);
     if (flat(p.location, e.location) < 1.9) {
@@ -492,6 +509,8 @@ function present() {
   return out;
 }
 function letter(c: Ctx) {
+  const x = nextPage(c.r, c);
+  if (x) return pageItem(x.id);
   const s = new ItemStack("minecraft:paper", 1);
   s.nameTag = "§r§eЗаписка";
   s.setLore(
@@ -561,7 +580,7 @@ scare({
     act(c, e, "wave", 5);
     if (yield* until(() => watched(p, e, 0.95), 30)) {
       yield 4;
-      act(c, e, "whip");
+      whip(e, p.location);
       hit(c, "look", e.location);
       yield 6;
     }
@@ -635,7 +654,7 @@ scare({
     }
     // One second to slam the door or to be somewhere else.
     style(e, "rush");
-    hit(c, "burst", g.at);
+    hit(c, "burst", g.at, 6);
     tremble(p, r.m.soft, 0.5, 0.5);
     slide(e, add(g.at, g.x * 0.35, 0, g.z * 0.35), 5);
     face(e, p.location, true);
@@ -651,7 +670,8 @@ scare({
         halt(e);
         e.teleport(foothold(c.d, g.sill, 0.6, true) ?? g.sill);
         for (let i = 0; i < 3; i++) {
-          hit(c, "burst", g.at);
+          if (i) sound(p, "knock", add(g.at, 0, 1), 0.6, 1.4);
+          else hit(c, "burst", g.at);
           tremble(p, r.m.soft, 0.3, 0.3);
           yield 3;
         }
@@ -729,7 +749,7 @@ scare({
       if (watched(p, e, 0.6)) {
         halt(e);
         if (!looked++) {
-          act(c, e, "whip");
+          whip(e, p.location);
           hit(c, "look", e.location);
         } else if (looked === 5) act(c, e, "shush", 20);
         if (looked > 16) {
@@ -945,7 +965,8 @@ scare({
     const at = add(center(box), 0, 0.9),
       began = r.now;
     let stare = 0,
-      ready = false;
+      ready = false,
+      opened = false;
     // Breathes, and falls silent whenever somebody comes closer.
     for (let i = 0; i < 230; i++) {
       const range = dist(p.location, center(box));
@@ -957,7 +978,7 @@ scare({
         const q = p.getRotation(),
           b = p.location;
         yield* until(() => Math.abs(p.getRotation().x - q.x) + Math.abs(p.getRotation().y - q.y) > 3 || dist(b, p.location) > 0.15, 150);
-        ready = true;
+        ready = opened = true;
       }
       if (ready || stare > 13) break;
       yield 1;
@@ -967,14 +988,14 @@ scare({
     if (!ready) sound(p, "lid", at, 0.55);
     yield 3;
     blink(p, soft, 0.05);
-    const e = enter(c, 1, at);
-    face(e, p.location, true);
-    pose(e, "crawl_out");
-    hit(c, "drop", at);
+    // A ball inside the box, then one hand, another hand, the head. Two steps back are enough.
+    const e = rise(c, 1, add(center(box), 0, 0.06), "crawl_out");
+    hit(c, "burst", at);
     sound(p, "lid", at, 0.8);
     tremble(p, soft, 0.4, 0.5);
-    // Two steps back are enough.
-    yield 8;
+    yield 5;
+    slide(e, at, 8);
+    yield 3;
     if (!e.isValid) return;
     const b = p.location;
     if (dist(b, e.location) < 2.7) {
@@ -987,11 +1008,12 @@ scare({
       yield 4;
     } else {
       const s = foothold(c.d, add(center(box), Math.sign(b.x - at.x) * 1.1, 0, Math.sign(b.z - at.z) * 1.1), 1, true);
-      if (s) yield Math.ceil(leap(e, s, 0.6) / 4);
+      if (s) yield Math.ceil((leap(e, s, 0.6) || drop(e, s)) / 4);
       pose(e, "snap");
       yield 4;
     }
     yield* flee(c, e);
+    if (opened) lesson(c, "chest");
   },
 });
 scare({
@@ -1087,10 +1109,11 @@ scare({
       yield 1;
     }
     const caught = flat(p.location, at) < 0.95 && Math.abs(p.location.y - at.y) < 1;
-    const e = enter(c, 11, at);
-    face(e, p.location, true);
-    pose(e, "reach_up", 30);
-    dust(c, add(at, 0, 0.4), 8, 0.9);
+    // The hand takes the ankle from half a step away, where the player can see it.
+    const grip = caught ? foothold(c.d, front(p, 0.8), 0.3, true) : undefined,
+      hole = grip && Math.abs(grip.y - at.y) < 0.6 ? grip : at,
+      e = rise(c, 11, hole, "reach_up", 30);
+    dust(c, add(hole, 0, 0.4), 8, 0.9);
     if (!caught) {
       sound(p, "scrape", at, 1.1);
       // Feels the floor where the feet were a moment ago.
@@ -1188,7 +1211,7 @@ scare({
         if (i === 30 || i === 60) for (let k = 0; k < 3; k++) sound(p, "pane", w.at, 0.6 + k * 0.05, 0.8);
         if (watched(p, e, 0.93)) {
           if (++looked === 1) {
-            pose(e, "whip");
+            whip(e, p.location);
             hit(c, "look", e.location);
           } else if (looked === 5) pose(e, "smile", 20);
           glance(e, p.location);
@@ -1359,7 +1382,7 @@ scare({
     }
     const to = foothold(c.d, add(v, (v.x - p.location.x) * 0.5, -4, (v.z - p.location.z) * 0.5), 3);
     if (to && dist(to, p.location) > 4) {
-      yield Math.ceil(leap(e, to, 1.5) / 4);
+      yield Math.ceil((leap(e, to, 1.5) || drop(e, to)) / 4);
       pose(e, "land");
       yield 2;
       yield* flee(c, e, 24);
@@ -1396,7 +1419,7 @@ scare({
         pose(e, right ? "peek_right" : "peek_left", 40);
         if (rnd(2)) sound(p, under(c, v), v, 0.8, 0.5);
         if (yield* until(() => watched(p, e, 0.95), 55)) {
-          act(c, e, "whip");
+          whip(e, p.location);
           hit(c, "look", e.location);
           yield 3;
         }
@@ -1462,11 +1485,11 @@ scare({
       spotted = watched(p, e, 0.975) && range < 14 ? spotted + 1 : 0;
       if (spotted > 4) {
         // Found first. That was not the plan.
-        act(c, e, "whip");
+        whip(e, p.location);
         hit(c, "look", nest);
         yield 5;
         const to = foothold(c.d, add(foot, (foot.x - a.x) * 0.6, 0, (foot.z - a.z) * 0.6), 3);
-        if (to) yield Math.ceil(leap(e, to, 1) / 4);
+        if (to) yield Math.ceil((leap(e, to, 1) || drop(e, to)) / 4);
         braver(c, 0.08);
         yield* flee(c, e);
         return;
@@ -1476,10 +1499,12 @@ scare({
         sound(p, "rattle", nest, 1.1);
         // Half a second between the sound and the jump.
         yield 2;
-        const to = p.location;
-        yield Math.ceil(leap(e, to, 0.8) / 4);
+        // Between leaves there may be no room for a jump, then he simply falls out of them.
+        const to = p.location,
+          t = leap(e, to, 0.8) || drop(e, to);
+        hit(c, "drop", to, t);
+        yield Math.max(1, Math.ceil(t / 4));
         if (!e.isValid) return;
-        hit(c, "drop", to);
         pose(e, "land");
         if (dist(p.location, e.location) < 1.7) {
           hurt(p, 4, e);
@@ -1752,7 +1777,7 @@ scare({
     }
     // Everything holds its breath, then every head comes round at once.
     yield 4;
-    for (const e of row) if (e.isValid) act(c, e, "whip");
+    for (const e of row) if (e.isValid) whip(e, p.location);
     hit(c, "look", row.find((e) => e.isValid)?.location);
     yield 4;
     for (const e of row) if (e.isValid) act(c, e, "smile", 20);
@@ -1848,8 +1873,10 @@ scare({
     let e: Entity | undefined;
     // Passes below, comes round, passes again a little higher. The shore is the only answer.
     for (let i = 0; i < 3; i++) {
+      // Out of the dark behind the player, if there is water enough.
       const a = p.location,
-        t = Math.random() * 6.28,
+        way = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => k * 0.785 + Math.random()).filter((t) => lane(a, t)),
+        t = way.find((k) => behindView(p, lane(a, k)!)) ?? way[0] ?? 0,
         from = lane(a, t),
         to = lane(a, t + Math.PI),
         low = -Math.min(3, deepWater(c, a)) + i * 0.5;

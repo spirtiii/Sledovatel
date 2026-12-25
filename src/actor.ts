@@ -1,7 +1,7 @@
 import { Entity, Player, Vector3 as V } from "@minecraft/server";
 import { sting, tremble } from "./atmosphere.js";
 import { passes, standing } from "./cells.js";
-import { fate, held, Kill, seize } from "./cinema.js";
+import { fate, held, Kill, seize, whip } from "./cinema.js";
 import type { Action } from "./dialogue.js";
 import { find, start, tickEvent } from "./director.js";
 import { anchor, nearby, perform, sidePoint } from "./encounter.js";
@@ -29,6 +29,7 @@ import {
   tell,
   today,
 } from "./run.js";
+import { broke } from "./rules.js";
 import { Ctx, scene, Script } from "./stagecraft.js";
 import { aimed, approachSpot, beast, behindView, flank, gather, ground, hiding, kinds, locals, lookout, peek, replace, rescue, tamed } from "./stalking.js";
 import { chapters, day, Mark, ready } from "./story.js";
@@ -102,8 +103,7 @@ function stalk(p: Player, r: Run, e: Entity) {
       react(r.k, "stared", today(), "у дерева");
     }
     halt(e);
-    face(e, p.location, true);
-    pose(e, "whip");
+    whip(e, p.location);
     sting(p, r.m.soft, "look", e.location);
     return;
   }
@@ -609,6 +609,7 @@ export function struck(p: Player, r: Run, e: Entity) {
   if (!own(e)) {
     // The animal does not bleed. It gets up.
     const v = e.location;
+    broke(p, r, "beast");
     if (canHunt(r)) {
       const next = replace(p, e, 1);
       if (r.actor?.id === e.id || !r.actor?.isValid) r.actor = next;

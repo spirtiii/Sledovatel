@@ -5,6 +5,7 @@ import { add, dist, floor, stand, mid } from "./house.js";
 import { face, sight, go, halt, spot, prop, pose, posing, relocate, style } from "./motion.js";
 import type { Gait, Pose } from "./poses.js";
 import { behindView } from "./stalking.js";
+import { whip } from "./cinema.js";
 
 // The hundred short scenes of 0.4. Their order is saved in worlds, the acting is new.
 export type Moment = { place: Place; until: number };
@@ -93,7 +94,7 @@ export function perform(p: Player, e: Entity | undefined, act: Act, now: number)
   act.seen = act.seen || looked;
   if (n === 1 && manner[k]) style(e, manner[k]);
   // He turns to every glance. The head comes round before the body does.
-  if (first && !["echo", "flee", "still", "freeze"].includes(k)) pose(e, "whip");
+  if (first && !["echo", "flee", "still", "freeze"].includes(k)) whip(e, p.location);
   let dest: V | undefined,
     speed = 0.48;
   if (k === "freeze" && !looked) {
@@ -123,7 +124,8 @@ export function perform(p: Player, e: Entity | undefined, act: Act, now: number)
     dest = act.where;
     speed = 0.72;
   }
-  if (k === "echo") {
+  if (posing(e) === "whip") halt(e);
+  else if (k === "echo") {
     const r = p.getRotation();
     e.setRotation({ x: 0, y: r.y });
     prop(e, "duck", +p.isSneaking);
