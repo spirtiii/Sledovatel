@@ -2,6 +2,7 @@ import { BlockTypes, BlockVolume } from "@minecraft/server";
 import { cell, footing, passes, standing } from "./cells.js";
 import { add, block, dist, floor, inside, mid } from "./house.js";
 import { halt, face, go, gait, glance, own, pose, sight, spot, style } from "./motion.js";
+import { able } from "./poses.js";
 import { dark, dateOf, extra, sound, spawn } from "./run.js";
 import { material } from "./hunt.js";
 import { aimed, behindView, gaze, hiding } from "./stalking.js";
@@ -88,6 +89,12 @@ export function* leave(c, e, speed = 0.7, max = 60) {
     }
     if (e.isValid)
         e.remove();
+}
+// Face to the glass: a grown one crouches down to a low window. Returns the place for his feet, opposite the glass
+// on the side of from, so that nothing of him sticks through it. The clip "peep" is made for a glass one block away.
+export function peer(c, e, glass, from) {
+    const form = Number(e.getProperty("echo:form")), dx = from.x - glass.x, dz = from.z - glass.z, along = Math.abs(dx) > Math.abs(dz), low = able(form, "peep") && glass.y - from.y > 1.2 && glass.y - from.y < 1.9, far = (low ? 1.06 : [0, 1, 12].includes(form) ? 1.6 : 0.95) + (block(c.d, glass)?.typeId.includes("pane") ? 0.07 : 0.51), t = { x: glass.x + (along ? Math.sign(dx) * far : 0), y: Math.floor(from.y + 0.01), z: glass.z + (along ? 0 : Math.sign(dz) * far) }, h = standing(c.d, t);
+    return { at: h === undefined ? undefined : { ...t, y: t.y + h }, pose: low ? "peep" : "press" };
 }
 export function act(c, e, name, seconds) {
     if (!e?.isValid)

@@ -35,14 +35,14 @@ at=lambda rotation=None,position=None,scale=None:{k:v for k,v in (('rotation',ro
 twitch=f"math.pow(math.max(0.0, {sin(L+' * 47.0 + variable.seed * 3.6')} * {sin(L+' * 31.0 + variable.seed')}), 9.0) * variable.beast"
 clip('head',neck=['variable.look * 0.3','variable.turn * 0.35',0],head=['variable.look * 0.7','variable.turn * 0.65',0])
 clip('extra',
-    root=at(position=[0,'-2.6 * variable.duck',0]),
+    root=at(position=[0,'-1.4 * variable.duck',0]),
     waist=['26.0 * variable.duck',0,0],
     neck=['-18.0 * variable.duck',0,f"{twitch} * 34.0"],
     head=[f"{twitch} * 14.0",f"{twitch} * -26.0",f"1.6 * {sin(L+' * 43.0')}"],
     arm_r=['-78.0 * variable.hit','18.0 * variable.hit',0],fore_r=['-22.0 * variable.hit',0,0],
     fore_l=[f"{twitch} * -30.0",0,0],
-    leg_r=['-24.0 * variable.duck',0,0],leg_l=['-24.0 * variable.duck',0,0],
-    shin_r=['40.0 * variable.duck',0,0],shin_l=['40.0 * variable.duck',0,0])
+    leg_r=['-40.0 * variable.duck',0,0],leg_l=['-40.0 * variable.duck',0,0],
+    shin_r=['76.0 * variable.duck',0,0],shin_l=['76.0 * variable.duck',0,0])
 
 # ── gaits ────────────────────────────────────────────────────────────────
 br=sin(L+' * 72.0');slow=sin(L+' * 38.0');lag=sin(L+' * 38.0 - 50.0')
@@ -66,8 +66,10 @@ def stride(name,A,knee,arm,elbow,lean,bob,sway=3.,extra=None,uneven=1.):
         arm_r=[f'{-arm} * {s} * {go}',0,f'4.0 * {go}'],arm_l=[f'{arm} * {s} * {go}',0,f'-4.0 * {go}'],
         fore_r=[f'(-{elbow} - {elbow*.5:.1f} * math.max(0.0, {s})) * {go}',0,0],fore_l=[f'(-{elbow} - {elbow*.5:.1f} * math.max(0.0, -{s})) * {go}',0,0])
     b.update(extra or {});clip(name,**b)
+ph_=ph;ph=f'({ph} * variable.step)'
 stride('walk_human',29,42,25,12,2.5,.45)
 stride('walk_beast',24,46,9,16,9,1.1,6.,{'arm_r':[f'(-6.0 - 13.0 * {sin(ph+" - 40.0")}) * {go}',0,f'(7.0 + 3.0 * {cos(ph)}) * {go}'],'arm_l':[f'(-3.0 + 11.0 * {sin(ph+" - 60.0")}) * {go}',0,f'(-8.0 + 3.0 * {cos(ph)}) * {go}'],'head':[0,0,f'9.0 * {sin(ph+" * 0.5")} * {go}']},.72)
+ph=ph_
 s,c=sin(ph),cos(ph)
 clip('sneak',root=at(position=[0,f'-0.13 * {hip}',0]),waist=[f'24.0 + 1.5 * {br}',f'5.0 * {s} * {go}',0],neck=[-20,0,0],
     leg_r=[f'-26.0 + 20.0 * {s} * {go}',0,0],leg_l=[f'-26.0 - 20.0 * {s} * {go}',0,0],shin_r=[f'46.0 + 22.0 * math.max(0.0, -{c}) * {go}',0,0],shin_l=[f'46.0 + 22.0 * math.max(0.0, {c}) * {go}',0,0],
@@ -141,6 +143,12 @@ pose('drag',waist=[14,-10,-13],neck=[0,8,17],leg_r=[f'20.0 - 7.0 * {go}',0,9],sh
 pose('swing',1.6,arm_r=[f"-20.0 + 46.0 * {sin(T+' * 225.0')}",0,8],arm_l=[f"-20.0 + 46.0 * {sin(T+' * 225.0')}",0,-8],waist=[f"10.0 * {sin(T+' * 225.0')}",0,0],neck=[f"-14.0 * {sin(T+' * 225.0')}",0,0])
 pose('wring',arm_r=[-46,30,0],arm_l=[-46,-30,0],fore_r=[f"-66.0 + 7.0 * {sin(L+' * 260.0')}",0,-16],fore_l=[f"-66.0 - 7.0 * {sin(L+' * 260.0')}",0,16],neck=[13,f"16.0 * {sin(L+' * 47.0')}",0],waist=[13,0,0])
 pose('clap',2,arm_r=K((0,[-72,-8,0]),(.16,[-72,24,0]),(.5,[-72,-8,0]),(2,[-72,-8,0])),arm_l=K((0,[-72,8,0]),(.16,[-72,-24,0]),(.5,[-72,8,0]),(2,[-72,8,0])),fore_r=[-24,0,-8],fore_l=[-24,0,8],head=[4,0,12])
+# A small hand up in a big one.
+pose('hand_up',arm_l=[f'-168.0 + 3.0 * {slow}',0,f"-7.0 + 5.0 * {sin(L+' * 80.0')}"],fore_l=[-6,0,0],hand_l=[-20,0,0],waist=[0,f"4.0 * {sin(L+' * 80.0')}",f"5.0 * {sin(L+' * 80.0')}"],neck=[0,0,f"-6.0 * {sin(L+' * 80.0 - 40.0')}"],head=[-6,0,14],arm_r=[f"8.0 * {sin(L+' * 80.0 - 60.0')}",0,6])
+# Both hands on the handle. He pulls, listens, pulls again.
+pull=f"math.min(1.0, 3.0 * math.max(0.0, {sin(L+' * 150.0')}))"
+pose('rattle',waist=[f"14.0 + 5.0 * {sin(L+' * 2300.0')} * {pull}",f"3.0 * {sin(L+' * 1900.0')} * {pull}",0],neck=[-8,0,f"16.0 - 16.0 * {pull}"],head=[f"6.0 * {sin(L+' * 2300.0 - 60.0')} * {pull}",0,f"8.0 * {sin(L+' * 1500.0')} * {pull}"],
+    arm_r=[f"-58.0 + 9.0 * {sin(L+' * 2300.0')} * {pull}",18,4],arm_l=[f"-62.0 + 9.0 * {sin(L+' * 2300.0')} * {pull}",-18,-4],fore_r=[f"-34.0 - 12.0 * {sin(L+' * 2300.0')} * {pull}",0,0],fore_l=[f"-30.0 - 12.0 * {sin(L+' * 2300.0')} * {pull}",0,0],hand_r=[30,0,0],hand_l=[30,0,0],leg_r=[-14,0,3],leg_l=[12,0,-3],shin_r=[14,0,0],shin_l=[4,0,0])
 # Every joint is bent the wrong way.
 pose('broken',root=at(position=[0,f'-0.1 * {hip}',0]),waist=[-24,18,-15],neck=[18,0,56],head=[0,f'22.0 + {shake(170,4)}',34],arm_r=[34,0,46],fore_r=[88,0,0],arm_l=[-52,0,-24],fore_l=[f'76.0 + {shake(410,5)}',0,0],leg_r=[-30,0,6],shin_r=[-34,0,0],leg_l=[30,0,-9],shin_l=[30,0,0],jaw=[26,0,0])
 jump=lambda f,a:f"{a} * ({sin(f'math.floor({L} * {f}.0) * 137.0')})"
@@ -168,19 +176,19 @@ def ground(lowest,forms):
     for f in forms:
         if f in (2,3,13):continue
         dig[f]=round(max((-lowest(f,k,t)-.2)/math.sin(math.radians(t*300))**2 for t in span(k) if abs(math.sin(math.radians(t*300)))>.55),1)
-    pos[1]=f'{pos[1]} + {sin(ph)} * {sin(ph)} * {go} * ('+by_form({f:max(0,v) for f,v in dig.items()})+')'
+    both=sin(f'({ph} * variable.step)');pos[1]=f'{pos[1]} + {both} * {both} * {go} * ('+by_form({f:max(0,v) for f,v in dig.items()})+')'
     keys=clips['unfold']['bones']['root']['position'];lifts={t:{f:round(max(0,-min(lowest(f,'unfold',max(0,min(3,float(t)+d))) for d in (-.5,-.25,0,.25,.5))),1) for f in forms} for t in keys}
     for t,k in keys.items():k['post'][1]=f"{float(k['post'][1])} + "+by_form(lifts[t])
 # ── who plays what ───────────────────────────────────────────────────────
-bodies=('human','watcher','crawler','hollow','porter')
+bodies=('human','watcher','crawler','hollow','porter','small')
 # These take the whole body: the gait under them fades away, so nothing shifts a hand from its place.
-solo=set('leap land cling cling_stare drop peek_down climb_over burst grab crush neck maul pull reach_up mount lean whip twitch sway crawl_out headless rage'.split())
+solo=set('leap land cling cling_stare drop peek_down climb_over burst grab crush neck maul pull reach_up mount lean whip twitch sway crawl_out headless rage hoist drown under tucked sit_up hunch collapse peep'.split())
 # Quick to start. The rest dissolve softly.
 sharp=solo|{'snap','lunge','scream','flicker','spasm'}
 aloft={'wall','ceiling'}
 # While these play the head obeys the clip and not the player.
-blind={k:1. for k in solo-{'pull','sway','twitch'}}|{'sway':.4,'twitch':.3}
-blind_gait={'wall':1.,'ceiling':1.,'rush':.35,'stalk':0.,'jump':.6}
+blind={k:1. for k in solo-{'pull','sway','twitch','hunch','peep'}}|{'sway':.4,'twitch':.3,'hunch':.6,'peep':.7}
+blind_gait={'wall':1.,'ceiling':1.,'rush':.35,'stalk':0.,'jump':.6,'skip':.3}
 def within(prop,names,all_):
     """Molang: the property is one of these names."""
     ids=sorted(all_.index(n) for n in names);runs=[]
@@ -195,7 +203,9 @@ def dim(prop,table,all_):
         if v:by.setdefault(v,[]).append(k)
     return ' + '.join(f'{v} * ({within(prop,ks,all_)})' for v,ks in by.items())
 form="query.property('echo:form')"
-which=[f'variable.watcher = {form} == 0;',f'variable.crawler = {form} == 1;',f'variable.hollow = {form} == 11;',f'variable.porter = {form} == 12;']
+which=[f'variable.watcher = {form} == 0;',f'variable.crawler = {form} == 1;',f'variable.hollow = {form} == 11;',f'variable.porter = {form} == 12;',f'variable.small = {form} == 14;',
+    # Short legs step twice as often.
+    'variable.step = 1.0 + variable.small;']
 moods=[f"variable.free = math.clamp(variable.free + query.delta_time * (5.0 - 15.0 * ({within('pose',solo,poses)})), 0.0, 1.0);",
     f"variable.gaze = math.lerp(variable.gaze, math.max(0.0, 1.0 - ({dim('pose',blind,poses)}) - ({dim('gait',blind_gait,gaits)})), math.min(1.0, query.delta_time * 9.0));"]
 # The pose cling and the gait ceiling may be on together: then the gait wins. aloft is how much of the pose is hidden.
@@ -237,4 +247,4 @@ def write(save):
         'controller.animation.echo.pose':blend(slow,'pose',poses,{'tilt':.6,'bridge':.7,'squat':.4,'hang':.6,'owl':.16,'stretch':.5,'smile':.5}),
         # The time is that of leaving a state, so sharp poses have a controller of their own with a short way in.
         'controller.animation.echo.quick':blend(fast,'pose',poses,{'none':BACK,'snap':.5,'lunge':.12,'scream':.1,'flicker':.05,'spasm':.12,
-            'leap':.1,'drop':.05,'land':.4,'cling':OVER,'cling_stare':OVER,'peek_down':.25,'climb_over':.25,'burst':.2,'grab':.1,'crush':.45,'neck':.45,'maul':.4,'pull':.3,'reach_up':.35,'mount':.3,'lean':.3,'whip':.12,'twitch':.3,'sway':.45,'crawl_out':.3,'headless':.35,'rage':.3})}})
+            'leap':.1,'drop':.05,'land':.4,'cling':OVER,'cling_stare':OVER,'peek_down':.25,'climb_over':.25,'burst':.2,'grab':.1,'crush':.45,'neck':.45,'maul':.4,'pull':.3,'reach_up':.35,'mount':.3,'lean':.3,'whip':.12,'hoist':.05,'drown':.12,'under':.05,'tucked':.1,'sit_up':.5,'hunch':.6,'collapse':.5,'twitch':.3,'sway':.45,'crawl_out':.3,'headless':.35,'rage':.3})}})

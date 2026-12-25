@@ -16,6 +16,8 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from rig import BODIES, Body, Doll, E, Rig, S, bake, hit, solve, tri, wob
 CEIL=16.
+# The hands of the small one do not reach the head of a grown up: he does other things.
+BIG=[k for k in BODIES if k!='small']
 acts=[]
 def act(name,length=None,loop=False,only=None,update=None,hz=20):
     return lambda f:acts.append((name,length,loop,only,update,hz,f)) or f
@@ -40,7 +42,7 @@ hang=lambda b,k,s,z=0.,out=2.,y=.97:b.at('arm_'+k,b.r.pivot['arm_'+k])+V(s*out,-
 def spider(b,t,gap,pitch=90.,roll=0.,sway=0.,yaw=0.):
     """Face down, back to the ceiling: the trunk hangs on four bent limbs."""
     T=b.r.top-b.r.hip;b.pelvis((sway,CEIL-gap,T*.5),(pitch,0,0));b.a['root']['rotation'][2]+=yaw;return T
-GAP=dict(human=6.5,hollow=8.,crawler=10.5,watcher=11.5,porter=13.)
+GAP=dict(human=6.5,hollow=8.,crawler=10.5,watcher=11.5,porter=13.,small=4.6)
 def grip(b,T,ha,hl,fa,fl,lift=(0,0,0,0),out=(.55,.62)):
     """Palms and soles on the ceiling. ha.. are the shifts along the body."""
     a,L=b.r.arm,b.r.hip;w=b.r.wide+a*out[0];q=b.r.stance+L*out[1]
@@ -59,7 +61,7 @@ def cling_stare(b,t):
     T=spider(b,t,GAP[b.r.key]+pick(b.r,human=1.6,hollow=3.,else_=1.)*low+.5*math.sin(w),90+2*math.sin(w)+11*low,sway=.5*math.sin(w+1),yaw=5)
     b.set('waist',[2*math.sin(w-.6),0,0]);b.mouth(.12+.5*E(t,2.9,3.7))
     grip(b,T,-a*(.42-.2*low),a*.05,L*.42,-L*.12,out=(.55-.2*low,.62))
-PACE=dict(human=2.,hollow=1.7,crawler=1.35,watcher=1.25,porter=1.1)
+PACE=dict(human=2.,hollow=1.7,crawler=1.35,watcher=1.25,porter=1.1,small=3.6)
 def scuttle(b,t,A,H,order=(0,.5,.56,.06),stand=.62):
     return [step(t+o,A*(.5 if i<2 else .5),H,stand) for i,o in enumerate(order)]
 @act('ceiling',1.,True,update='pace')
@@ -81,7 +83,7 @@ def crawl_over(b,t,back):
     grip(b,T,-a*.18+p[0][0],-a*.18+p[1][0],L*.18+p[2][0],L*.18+p[3][0],[x[1] for x in p])
 @act('drop',hz=30)
 def drop(b,t):
-    a,L=b.r.arm,b.r.hip;T=b.r.top-L;k=E(t,0,.34);low=pick(b.r,human=23,hollow=27,crawler=30,watcher=40,porter=45)
+    a,L=b.r.arm,b.r.hip;T=b.r.top-L;k=E(t,0,.34);low=pick(b.r,human=23,hollow=27,crawler=30,watcher=40,porter=45,small=13)
     b.pelvis((0,CEIL-GAP[b.r.key]+(low-CEIL+GAP[b.r.key])*E(t,.05,.42),T*.5*(1-k)),(90+38*k+3*math.sin(t*40),0,0))
     b.set('waist',[-16*k,0,0]);b.set('neck',[7-45*k,0,6]);b.set('head',[5-48*k,0,12+16*k]);b.mouth(.12+.8*E(t,.06,.22))
     sh=b.at('body',(0,b.r.top,0))
@@ -109,14 +111,14 @@ def peek_down(b,t):
 WALL=-8.
 @act('wall',1.,True,update='pace')
 def wall(b,t):
-    a,L=b.r.arm,b.r.hip;m=PACE[b.r.key];A=38.4/m*.62;w=6.2832*t;p=scuttle(b,t,A,min(a,L)*.3);off=pick(b.r,human=6.,hollow=7.5,crawler=9.5,watcher=11,porter=12)
+    a,L=b.r.arm,b.r.hip;m=PACE[b.r.key];A=38.4/m*.62;w=6.2832*t;p=scuttle(b,t,A,min(a,L)*.3);off=pick(b.r,human=6.,hollow=7.5,crawler=9.5,watcher=11,porter=12,small=4.2)
     b.pelvis((1.1*math.sin(w),L+.6*math.cos(2*w),WALL+off),(3,0,7*math.sin(w)));b.set('waist',[3,0,-11*math.sin(w-.4)])
     for (k,s),(z,l) in zip(SIDE,p[:2]):b.hand(k,(s*(b.r.wide+a*.42),b.r.top+a*.34-z,WALL+b.r.palm+l),(s*1,-.25,1.1),(s*.35,.9,-.15),on='wall')
     for (k,s),(z,l) in zip(SIDE,p[2:]):b.foot(k,(s*(b.r.stance+L*.55),L*.42-z,WALL+.4+l),(s*1,.5,1.),on='wall')
     b.set('neck',[-14,0,6*math.sin(w-1)]);b.set('head',[-6,0,13*math.sin(w-1.7)]);b.mouth(.22+.08*math.sin(2*w))
 @act('climb',1.,True,update='pace')
 def climb(b,t):
-    a,L=b.r.arm,b.r.hip;m=PACE[b.r.key];A=38.4/m*.56;w=6.2832*t;p=scuttle(b,t,A,min(a,L)*.34,(0,.5,.5,.0),.6);off=pick(b.r,human=5.6,hollow=7,crawler=8.5,watcher=9.5,porter=10.5)
+    a,L=b.r.arm,b.r.hip;m=PACE[b.r.key];A=38.4/m*.56;w=6.2832*t;p=scuttle(b,t,A,min(a,L)*.34,(0,.5,.5,.0),.6);off=pick(b.r,human=5.6,hollow=7,crawler=8.5,watcher=9.5,porter=10.5,small=4.)
     b.pelvis((.9*math.sin(w),L*.97+.8*math.sin(2*w),WALL+off),(2,5*math.sin(w),4*math.sin(w)));b.set('waist',[9,-6*math.sin(w),-6*math.sin(w-.4)])
     for (k,s),(z,l) in zip(SIDE,p[:2]):b.hand(k,(s*(b.r.wide+a*.12),b.r.top+a*.5-z,WALL+b.r.palm+l),(s*.9,-.6,.8),(s*.1,1,-.2),on='wall')
     for (k,s),(z,l) in zip(SIDE,p[2:]):b.foot(k,(s*(b.r.stance+L*.14),L*.36-z,WALL+.6+l),(s*.7,.6,-.3),on='wall')
@@ -149,13 +151,13 @@ def run(b,t,lean,arms,cad,hop,crouch=.93,drive=1.,roll=6.):
         else:
             v=(u-st)/(1-st);z=S(v,(0,A),(.22,A+L*.34),(.6,-L*.18*drive),(.86,-A-L*.2),(1,-A));y=S(v,(0,0.),(.2,L*.36),(.45,L*.5),(.75,L*.27*drive),(1,0.))
         b.foot(k,(s*r.stance*.85,y,z),(s*.12,.15,-1))
-RUSH=dict(human=1.05,hollow=1.2,watcher=.82,porter=.72,crawler=.85)
+RUSH=dict(human=1.05,hollow=1.2,watcher=.82,porter=.72,crawler=.85,small=2.)
 @act('rush',2.,True,update='cadence')
 def rush(b,t):
     """Straight at the player. The body runs, the face does not move: it looks. Two cycles, so the jerks of the head do not repeat with the step."""
     r=b.r;a,L=r.arm,r.hip;w=6.2832*t;jerk=lambda at,s:s*(hit(t,at,.22,.04)+(hit(t,at+2,.22,.04)))
     if r.key=='crawler':return gallop(b,t)
-    lean=pick(r,human=24,hollow=26,watcher=43,porter=38);run(b,t,lean,0,RUSH[r.key],L*.075,.9,1.1 if not r.human else 1.)
+    lean=pick(r,human=24,hollow=26,watcher=43,porter=38,small=22);run(b,t,lean,0,RUSH[r.key],L*.075,.9,1.1 if not r.human else 1.)
     sh=[b.at('arm_'+k,r.pivot['arm_'+k]) for k,_ in SIDE]
     for i,(k,s) in enumerate(SIDE):
         # Each hand grabs the air and is pulled back for another try, a little behind the leg.
@@ -181,21 +183,21 @@ def run_human(b,t):
     for i,(k,s) in enumerate(SIDE):
         q=math.sin(w-.35+math.pi*i);b.hand(k,sh[i]+V(s*(1.2-.9*max(0,q)),-a*(.72-.3*max(0,q)-.12*max(0,-q)),-a*(.12+.52*q)),(s*.4,-.3,1))
     b.set('neck',[-6,0,0]);b.stare((.03*math.sin(w-.8),-.02,-1),2.4*math.sin(w-.9),far=True)
-@act('run',1.,True,only=['watcher','crawler','hollow','porter'],update='cadence')
+@act('run',1.,True,only=['watcher','crawler','hollow','porter','small'],update='cadence')
 def run_beast(b,t):
     """Too long for a run: the trunk hangs forward, the hands fly behind."""
-    r=b.r;a=r.arm;w=6.2832*t;lean=pick(r,hollow=22,else_=33);run(b,t,lean,0,RUSH[r.key],r.hip*.07,.9,1.05,8.)
+    r=b.r;a=r.arm;w=6.2832*t;lean=pick(r,hollow=22,small=14,else_=33);run(b,t,lean,0,RUSH[r.key],r.hip*.07,.9,1.05,8.)
     sh=[b.at('arm_'+k,r.pivot['arm_'+k]) for k,_ in SIDE]
     for i,(k,s) in enumerate(SIDE):
         q=math.sin(w-.9+math.pi*i);b.hand(k,sh[i]+V(s*a*(.26+.06*q),-a*(.72-.1*q),a*(.34-.44*q)),(s*1,.1,.6),(s*.2,-.8,.35+.4*q))
     b.set('neck',[-lean*.4,0,-5*math.sin(w)]);b.stare((.05*math.sin(w-1),-.05,-1),9*math.sin(w-1.1),far=True);b.mouth(.34+.12*math.sin(2*w-1))
-STALK=dict(human=1.55,hollow=1.6,crawler=1.3,watcher=1.05,porter=.95)
+STALK=dict(human=1.55,hollow=1.6,crawler=1.3,watcher=1.05,porter=.95,small=3.1)
 @act('stalk',1.,True,update='stalk')
 def stalk(b,t):
     """One leg goes up very high and hangs there. Only then does the weight move on. The head stays level like that of a bird."""
     r=b.r;a,L=r.arm,r.hip;A=38.4/STALK[r.key]*.66/2;w=6.2832*t;st=.66
     side=S(t%1,(0,-.4),(.18,-1.),(.44,-.8),(.62,.4),(.68,1.),(.94,.8),(1,-.4));y=L*(.8-.05*math.cos(2*w+.9))
-    lean=pick(r,human=24,hollow=26,crawler=40,watcher=38,porter=34);peck=S((t*2)%1,(0,0.),(.55,-4.5),(.78,5.),(1,0.))
+    lean=pick(r,human=24,hollow=26,crawler=40,watcher=38,porter=34,small=22);peck=S((t*2)%1,(0,0.),(.55,-4.5),(.78,5.),(1,0.))
     b.pelvis((side*r.stance*.72,y,2.),(lean*.3,side*-6,side*-3.));b.set('waist',[lean*.75-r.rest['body'][0]+peck,side*8,side*5])
     for i,(k,s) in enumerate(SIDE):
         u=(t+.5*i)%1
@@ -238,7 +240,7 @@ def fours(b,hips,sh,z=0.,twist=0.,roll=0.,spread=.32,back=.4,hands=None,lift=((0
     for i,(k,s) in enumerate(SIDE):
         g=V(s*(r.wide+a*spread),r.palm,s0[2]-a*(.16+.14*i)) if hands is None else V(*hands[i]);b.hand(k,g+V(*lift[i]),(s*1,.8,.8),(s*.35,-.12,-1))
         b.foot(k,(s*(r.stance+L*.4),0,z+L*(-.18+back*i)),(s*knees,.5,-1))
-LOW=dict(human=(.5,8.4),hollow=(.52,11.),crawler=(.55,15.),watcher=(.5,16.),porter=(.46,20.))
+LOW=dict(human=(.5,8.4),hollow=(.52,11.),crawler=(.55,15.),watcher=(.5,16.),porter=(.46,20.),small=(.55,5.6))
 @act('land',hz=24)
 def land(b,t):
     """All the weight comes down at once. The face goes up last of all."""
@@ -249,7 +251,7 @@ def land(b,t):
 
 # ── hands on the player ──────────────────────────────────────────────────
 # Height of the shoulders over a head that is 26 pixels above the floor, and how far they are.
-OVER=dict(human=(21.6,-7.3,.95),hollow=(20.4,-4.2,.95),crawler=(25,-1.5,.92),watcher=(29,1.5,.9),porter=(31.5,4.5,.9))
+OVER=dict(human=(21.6,-7.3,.95),hollow=(20.4,-4.2,.95),crawler=(25,-1.5,.92),watcher=(29,1.5,.9),porter=(31.5,4.5,.9),small=(11.2,-5.,.95))
 HEAD=V(0,26.25,-16)
 def loom(b,y,z,hips,x=0.,twist=0.,roll=0.,step_=(-3,3)):
     b.shoulders(y,z,b.r.hip*hips,x,twist,roll);p=b.at('root',(0,b.r.hip,0))[2];feet(b,z=(p+step_[0]*b.r.hip/12,p+step_[1]*b.r.hip/12),wide=1.15)
@@ -263,7 +265,7 @@ def over(b,to,roll=0.):
     d=V(0,-1,-.14)
     for _ in range(3):b.stare(d,roll,(0,1,-1),True);d=V(*to)-b.at('head',b.r.skull);d[2]=min(d[2],-.12*abs(d[1]))
     b.stare(d,roll,(0,1,-1),True)
-@act('grab',hz=24)
+@act('grab',hz=24,only=BIG)
 def grab(b,t):
     """The end of a run: the hands get there first, the body arrives after them."""
     r=b.r;y,z,h=OVER[r.key];k=E(t,.0,.3);loom(b,mix(y-1.5,y,k)+1.2*hit(t,.31,.3),mix(z+3,z,k)-1.5*hit(t,.26,.2,.12),h-.05*hit(t,.31,.4),twist=S(t,(0,-12.),(.24,7.),(.5,0.)),roll=S(t,(0,5.),(.3,-3.),(.55,0.)),step_=S(t,(0,[-7,6]),(.3,[-3,3])))
@@ -272,7 +274,7 @@ def grab(b,t):
         w=(4.6+(1.7 if r.human else 1.4));p=HEAD+V(s*w,0,.8 if r.human else 3.4);open_=V(s*(5.5*q+2*o),2.5*q-(1.5*o if i else -2*o),2.5*o);b.hand(k_,p+open_-V(s*1.0,0,0)*hit(t,.28,.25),(s*1,.25,.5),(s*(-.32+.9*q),.2*q,-1))
     b.set('neck',[-14,0,0]);face(b,HEAD,S(t,(0,-14.),(.27,10.),(.7,4.)).item());b.mouth(S(t,(0,.75),(.22,.95),(.7,.25)).item(),.7)
 JERKS=(.5,1.05,1.55)
-@act('crush',hz=24)
+@act('crush',hz=24,only=BIG)
 def crush(b,t):
     """Three jerks, each stronger. Before the last one he stops and looks. Then it is over, and he is surprised how small it became."""
     r=b.r;y,z,h=OVER[r.key];j=sum(hit(t,a,.34,.05)*(.55+.25*i) for i,a in enumerate(JERKS));last=hit(t,2.2,.5,.05);pre=E(t,1.75,2.1)*(1-E(t,2.12,2.2));rest=E(t,2.45,2.95)
@@ -283,7 +285,7 @@ def crush(b,t):
     b.set('neck',[-14+7*pre-9*last,0,0]);face(b,HEAD+V(0,0,0),(4+9*E(t,.6,.75)-20*E(t,1.7,2.05)+16*last+34*rest+6*tr))
     b.mouth(.25+.2*j+.3*pre+.6*last-.2*rest,.5+.4*last)
 BACK=V(0,26.25,-12)
-@act('neck',hz=24)
+@act('neck',hz=24,only=BIG)
 def neck(b,t):
     """From behind. First almost gently."""
     r=b.r;y,z,h=OVER[r.key];z+=pick(r,human=2.2,else_=4.);y+=pick(r,human=.4,else_=1.5);a=S(t,(0,0.),(.5,0.),(1.1,-17.),(1.44,-24.),(1.5,96.),(1.6,88.),(2.4,80.)).item();rel=E(t,1.66,2.2);tr=math.sin(t*70)*E(t,1.15,1.4)*(1-E(t,1.44,1.5))
@@ -310,7 +312,7 @@ def maul(b,t):
         g=mix(mix(ready,high,up),chest,down);g=mix(mix(reach,g,E(t,.36,.46)),V(s*6.5,r.palm,-27),calm);b.hand(k,g,(s*1,.3,.7),mix(V(s*-.1,.2-1.2*down,-1),V(s*.4,-.1,-1),calm))
     b.a.pop('neck',None);b.set('neck',[mix(-14,8,on),0,0]);over(b,mix(HEAD,V(0,4,-28),on),S(t,(0,0.),(.3,10.),(1.8,-6.),(2.2,26.),(2.6,30.)).item()+9*ax);b.mouth(min(1,.45+.5*j)*(1-.5*calm),.7)
 HOLD=V(-3,11,5)
-@act('pull',1.,True,update='stalk')
+@act('pull',1.,True,update='stalk',only=BIG)
 def pull(b,t):
     """Goes away and does not look back. The hand behind him holds an ankle."""
     r=b.r;a,L=r.arm,r.hip;A=38.4/STALK[r.key]*.62/2;w=6.2832*t;lean=pick(r,human=21,hollow=20,crawler=32,watcher=40,porter=42);tug=math.sin(2*w-.6)
@@ -331,6 +333,98 @@ def reach_up(b,t):
         if i==0:q=math.sin(w-.5);g0=mix(g0,V(-3+a*.42*math.sin(w*.5+.6),r.palm+2.5+a*.12*(1-lunge),-a*(.55+.38*lunge)-2),g)
         b.hand(k,g0,(s*1,.9,.6),(s*.2,mix(1,-.2,E(t,.5+o,.66+o)),-1))
     b.set('neck',[S(t,(0,20.),(.9,24.),(1.35,-20.)),0,0]);b.stare((0,S(t,(0,-1.),(.95,-.9),(1.4,.62)),-1),(16*math.sin(w*.5)*g+20*hit(t,3.4,.4)-24*hit(t,6.1,.4)),far=True);b.mouth(S(t,(0,0.),(1.1,.1),(1.5,.8)).item()*(.7+.3*lunge))
+
+# ── three more ways ──────────────────────────────────────────────────────
+# Out of the ceiling, head first. The script lifts both to the ceiling, then the pose takes the whole body into it.
+def swallow(t):return 34*E(t,2.5,2.92)
+YANK=(.3,1.05,1.7,2.5)
+@act('hoist',hz=24,only=BIG)
+def hoist(b,t):
+    """The victim stands right under him, face to face, only his face is upside down. Later it is not."""
+    r=b.r;a,L=r.arm,r.hip;T=r.top-L;up=swallow(t);c=V(0,26.25+up,0);j=sum(hit(t,x,.3,.05) for x in YANK);tr=math.sin(t*79)*(.25+.6*j)*E(t,.3,.4)
+    d=r.skull[1]-r.top;ys=c[1]+min(d+pick(r,human=3.4,else_=4.),a*.75+3)+1.2*j-3.*(1-E(t,0,.26));zs=pick(r,human=7.4,hollow=9.5,else_=8.4)
+    b.pelvis((.4*tr,ys+T,zs),(0,0,180+4*math.sin(t*2.6)));b.set('waist',[-r.rest['body'][0]+3*j,0,2*tr])
+    o=1-E(t,.04,.25)
+    for i,(k,s) in enumerate(SIDE):
+        w=4.6+(1.7 if r.human else 1.4);p=c+V(-s*(w+5*o),(3.4 if r.human else 4.6)+(1.5+i)*o,(1. if r.human else 2.6));b.hand(k,p,(-s*1,.35,.3),(s*(.3-.8*o),-1,-.35),on=None)
+        q=.5*math.sin(t*3.1+2*i);b.foot(k,(-s*(r.stance+1.5+q),ys+T+L*(.95-.06*i),zs+2+2*q*(1 if i else -1)),(-s*.4,0,-1),on=None)
+    b.set('neck',[10,0,0]);way=S(t,(0,0.),(1.2,0.),(1.32,48.),(1.62,52.),(1.76,120.),(2.1,126.),(2.24,178.),(3.4,180.)).item()
+    b.stare(c+V(0,1.5,-2),180-way+5*tr,up=(0,1,0));b.mouth(S(t,(0,.1),(.3,.55),(.7,.15),(2.1,.2),(2.45,1.),(3.4,.8)).item(),.7,smile=E(t,.7,1.4))
+BEHIND=V(0,26.25,-6)
+@act('drown',hz=24,only=BIG)
+def drown(b,t):
+    """On the back of somebody who is looking for the surface. No hurry at all: he does not need air."""
+    r=b.r;a,L=r.arm,r.hip;T=r.top-L;on=E(t,.05,.42);w=t*2.4;j=hit(t,.45,.4,.06)+.7*hit(t,1.5,.5,.06)+.8*hit(t,2.4,.5,.06);p=34+4*math.sin(w)-9*(1-on)
+    ys=25.4+pick(r,human=1.6,else_=1.)-1.3*j+5*(1-on);zs=pick(r,human=4.2,else_=5.5)+7*(1-on)
+    b.pelvis((.6*math.sin(w*.7),ys-T*math.cos(math.radians(p)),zs+T*tri(p)),(p,3*math.sin(w*.6),3*math.sin(w*.8)));b.set('waist',[-r.rest['body'][0],0,2*math.sin(w)])
+    if r.human:clamp(b,BEHIND+V(0,1.6-.8*j+3*(1-on),1.2),1+.8*(1-on),tilt=.6)
+    else:
+        # One palm over the face, the other arm round the chest.
+        b.hand('r',mix(V(-r.wide-6,30,-6),V(-.4,25.4-.5*j,-12.2),on),(-1,.1,-.4),(1,.1,.12),on=None);b.hand('l',mix(V(r.wide+6,24,-6),V(2.6,17.6-.4*j,-10.),on),(1,-.4,-.3),(-1,.15,.1),on=None)
+    hp=b.at('root',(0,L,0))
+    for i,(k,s) in enumerate(SIDE):q=math.sin(w*1.4+math.pi*i);b.foot(k,hp+V(s*(r.stance+1),-L*(.72+.1*q),L*(.52+.24*q)),(s*.4,-.3,-1),on=None)
+    b.set('neck',[-p*.4,0,0]);b.stare(BEHIND+V(3.4 if not r.human else 1.5,1,-4),S(t,(0,0.),(1.2,10.),(2.1,24.),(2.24,-28.),(3.6,-34.)).item());b.mouth(S(t,(0,.2),(.45,.7),(1.,.1),(2.2,.12),(2.75,.9),(3.6,.7)).item(),.8,smile=E(t,1.,2.))
+# How far a body lying on its face has been pulled, and where its ankles are then: over the floor, later down behind the edge of the bed.
+EDGE=V(0,2.2,11.)
+def swallowed(t):
+    s=S(t,(0,0.),(1.28,0.),(1.42,9.),(2.02,10.),(2.18,24.),(2.62,26.),(2.86,27.),(3.,48.),(3.6,50.)).item();d=max(0,s-11);th=42*E(s,11,34);return s,V(0,2.2-d*tri(th),min(s,11)+d*math.cos(math.radians(th))),th
+@act('under',hz=24,only=['human','watcher','crawler'])
+def under(b,t):
+    """Lies under a bed. The ankles of the victim are 20 pixels ahead and it is looking the other way."""
+    r=b.r;a,L=r.arm,r.hip;T=r.top-L;s,q,th=swallowed(t);o=E(t,.02,.3);at=V(0,1.8,-20)+q*[0,1,1]-V(0,2.2,0);j=hit(t,.36,.3,.05)+hit(t,.7,.3)+hit(t,1.42,.35)+hit(t,2.16,.35)+hit(t,3.,.3)
+    zs=mix(max(16,at[2]+a*1.6),at[2]+a*(.86 if r.human else .96),o)-1.5*j;ys=max(-14,4.6-1.6*(1-o)+min(0,q[1]-2.2)*.8);b.pelvis((0,ys-1.,zs+T),(86,0,5*math.sin(t*3)));b.set('waist',[-r.rest['body'][0],0,3*math.sin(t*2.1)])
+    sh=b.at('body',(0,r.top,0))
+    for i,(k,s_) in enumerate(SIDE):
+        g=at+V(s_*(2.2+3*(1-E(t,.26,.36))),1.4,-1.+(0 if r.human else 2.4));p=mix(V(s_*(r.wide+1),r.palm,sh[2]-a*.8),g,o);b.hand(k,p+V(0,3.5*math.sin(math.pi*o)*(1 if i else .6),0),(s_*1,.9,.2),(s_*-.3,-.12,-1),on=None)
+        b.set('leg_'+k,[6*math.sin(t*2+i),0,-5*s_])
+    b.set('neck',[-40,0,0]);b.stare((0,.16,-1),S(t,(0,0.),(.5,14.),(1.42,20.),(1.6,-24.),(2.6,-30.),(3,10.)).item(),far=True);b.mouth(S(t,(0,.1),(.36,.9),(.9,.3),(2.1,.35),(2.9,1.),(3.6,.8)).item(),.8)
+
+# ── where he should not be ───────────────────────────────────────────────
+# The others are longer than a bed.
+BED=['human','hollow','small']
+def supine(b,h,tilt=0.):
+    """On the back in a bed two blocks long, the pillow is behind (+Z). The entity is on the top of the bed in the middle of it."""
+    r=b.r;all_=r.skull[1]+r.half;z=15.5-(all_-r.hip);b.pelvis((0,h,z),(-90+tilt,0,0));b.set('waist',[-r.rest['body'][0],0,0]);return z
+@act('tucked',8.,True,hz=10,only=BED)
+def tucked(b,t):
+    """Under the blanket: only what is higher than the blanket can be seen. The chest goes up and down much too slowly."""
+    r=b.r;w=6.2832*t/8;z=supine(b,-1.5);b.set('waist',[.8*math.sin(w),0,0]);sh=b.at('body',(0,r.top,0))
+    for i,(k,s) in enumerate(SIDE):b.hand(k,(s*(1.6 if r.human else 2.4),1.6+.35*math.sin(w)+.3*i,sh[2]-r.arm*.62),(s*1,.25,.3),(-s*.9,-.05,-.5),on=None)
+    b.set('neck',[-6-r.rest['neck'][0],0,0]);b.set('head',[14+.8*math.sin(w-.5)-r.rest['head'][0],0,5-r.rest['head'][2]])
+@act('sit_up',hz=24,only=BED)
+def sit_up(b,t):
+    """First the hands stop. Then the trunk comes up by itself, without any help of the hands, and the head stays behind."""
+    r=b.r;a=r.arm;up=S(t,(0,0.),(.35,0.),(.55,9.),(.8,10.),(1.5,46.),(1.62,45.),(2.2,84.),(2.3,88.),(2.45,86.),(3.6,87.)).item();z=supine(b,-1.5);b.a['waist']['rotation'][0]+=up;sh=b.at('body',(0,r.top,0))
+    for i,(k,s) in enumerate(SIDE):
+        lie=V(s*(1.6 if r.human else 2.4),1.6+.3*i,sh[2]-a*.62);lap=sh+V(s*1.6,-a*.8,-a*.42);lap[1]=max(lap[1],.6+r.palm)
+        g=mix(lie,lap,E(t,.5,1.9));d=np.linalg.norm(g-sh);b.hand(k,g if d<a*1.2 else sh+(g-sh)*(a*1.2/d),(s*1,.1,.5),(-s*.2,-.4,-1),on=None)
+    # The neck does not hold, then it does. The last turn to the player is counted in the game, see aim_ups().
+    b.set('neck',[S(t,(0,-6.),(.4,-6.),(1.5,-40.),(2.2,-34.),(2.32,30.),(3.6,16.)).item()-r.rest['neck'][0],0,S(t,(0,0.),(1.5,12.),(2.3,20.),(2.7,0.)).item()]);b.set('head',[S(t,(0,14.),(1.5,-26.),(2.2,-24.),(2.34,34.),(2.6,26.),(3.6,4.)).item()-r.rest['head'][0],0,5-r.rest['head'][2]]);b.mouth(S(t,(0,0.),(2.6,0.),(3.3,.35),(3.6,.4)).item(),.8)
+@act('hunch',9.)
+def hunch(b,t):
+    """The second seat of a boat. Sits straight. Then not so straight. In the end his chin is on somebody's shoulder."""
+    r=b.r;a,L=r.arm,r.hip;T=r.top-L;k=S(t,(0,0.),(1.5,.04),(4.,.5),(5.2,.55),(7.,1.),(9,1.)).item();w=t*1.5;h=2.4
+    b.pelvis((0,h,3),(0,0,0));b.set('waist',[4-r.rest['body'][0]+38*k+1.2*math.sin(w),0,2*math.sin(w*.6)]);sh=b.at('body',(0,r.top,0))
+    for i,(kk,s) in enumerate(SIDE):
+        b.foot(kk,(s*(r.stance+1.2),.4,3-min(L*.72,9.)),(s*.35,1,-.4),on=None)
+        knee=V(s*(r.stance+2),min(L*.5+3,sh[1]-3),-min(L*.4,5.));d=np.linalg.norm(knee-sh);knee=knee if d<a*1.15 else sh+(knee-sh)*(a*1.15/d);b.hand(kk,knee,(s*1,.2,.6),(-s*.2,-.8,-.7),on=None)
+    b.set('neck',[-18*k-r.rest['neck'][0],0,0]);b.set('head',[-16*k-r.rest['head'][0],0,S(t,(0,0.),(4.,0.),(7.,16.),(7.1,30.),(9,32.)).item()-r.rest['head'][2]]);b.mouth(.35*E(t,6.8,8.6),.8,smile=E(t,5,8))
+@act('collapse',hz=24)
+def collapse(b,t):
+    """As if somebody has cut the strings. Lands on the face and does not put the hands out."""
+    r=b.r;a,L=r.arm,r.hip;T=r.top-L;flat=pick(r,human=2.2,small=2.,else_=3.4);k1=E(t,.08,.4);k2=S(t,(0,0.),(.34,0.),(.72,1.),(.82,.93),(.94,1.),(1.6,1.)).item();bob=1.2*math.sin(math.pi*E(t,.72,.94))
+    hips=mix(L*.98,L*.52+.5,k1);hips=mix(hips,flat,E(t,.42,.78))+bob;b.pelvis((0,hips,mix(0,2.5,k1)-3*k2),(86*k2+10*k1*(1-k2),0,5*k1*(1-k2)));b.set('waist',[(16*k1*(1-k2))-r.rest['body'][0]*k2,0,S(t,(0,0.),(.4,9.),(.8,-3.),(1.6,-3.)).item()])
+    hp=b.at('root',(0,L,0))
+    for i,(k,s) in enumerate(SIDE):
+        stand=V(s*r.stance,0,-1.+2*i);kneel=V(s*(r.stance+1),1.2,hp[2]+L*.52);lie=V(s*(r.stance+1.6+i),1.4,hp[2]+L*(.97-.1*i));b.foot(k,mix(mix(stand,kneel,E(t,.1,.4)),lie,E(t,.42,.8)),(s*.4,mix(.4,-.2,k2),-1))
+        sh=b.at('arm_'+k,r.pivot['arm_'+k]);dn=sh+V(s*2,-a*.95,-1+3*k1);out=V(sh[0]+s*a*(.62-.3*i),r.palm+.3,sh[2]+a*(-.5+1.1*i));g=mix(dn,out,E(t,.45,.86));d=np.linalg.norm(g-sh);b.hand(k,g if d<a else sh+(g-sh)*(a/d*.99),None if k2<.3 else (s*.3,1,.2),(s*.3,mix(-1,-.1,k2),-.3))
+    b.set('neck',[S(t,(0,0.),(.16,34.),(.5,30.),(.78,-22.),(.9,-4.),(1.6,-6.)).item()-r.rest['neck'][0]*k2,0,0]);b.set('head',[S(t,(0,0.),(.16,30.),(.5,26.),(.78,-10.),(1.6,2.)).item()-r.rest['head'][0]*k2,58*E(t,.72,.95),0])
+@act('skip',1.,True,update='cadence')
+def skip(b,t):
+    """The way children run when they want to be followed."""
+    r=b.r;a,L=r.arm,r.hip;w=6.2832*t;run(b,t,-3,0,RUSH[r.key],L*.13,.95,.7,9.)
+    for i,(k,s) in enumerate(SIDE):q=math.sin(w-.5+math.pi*i);sh=b.at('arm_'+k,r.pivot['arm_'+k]);b.hand(k,sh+V(s*a*(.34+.12*abs(q)),-a*(.78-.22*abs(q)),-a*.62*q),(s*.6,-.1,1),(s*.4,-1,-.3))
+    b.set('neck',[2,0,10*math.sin(w-.6)]);b.set('head',[-6+5*math.cos(2*w),0,15*math.sin(w-1.1)]);b.mouth(.3+.12*math.sin(2*w),smile=1.)
 
 # ── the bed ──────────────────────────────────────────────────────────────
 def aim(r,build,skull,x0,cache={}):
@@ -355,7 +449,7 @@ def mount(b,t):
         sh=b.at('arm_'+k,r.pivot['arm_'+k]);knee=sh+V(s*3.5,-a*.62,-a*.5);b.hand(k,mix(knee,(s*(6.6+a*.06),r.palm+1.2*tap,-12.5-1.2*i),E(t,1.1+.5*i,1.9+.5*i)),(s*1,.9,.5),(s*-.25,-.1+.2*tap,-1))
     roll=S(t,(0,0.),(1.6,8.),(2.8,22.),(3.6,22.),(3.75,-26.),(6,-34.),(7.2,-34.),(7.3,-8.),(9,-6.)).item();over(b,(.5*math.sin(w*.7),6,-11.25),roll);b.mouth(.06+.5*E(t,5.2,7.6),.7,smile=E(t,2,5))
 def bow_trunk(b,y,z):b.shoulders(y,z,b.r.hip*.93);b.set('neck',[12,0,0]);b.stare((0,-1,-.1),far=True)
-@act('lean',8.,hz=12)
+@act('lean',8.,hz=12,only=BIG)
 def lean(b,t):
     """Stands by the bed and bows until the faces almost touch."""
     r=b.r;a,L=r.arm,r.hip;k=S(t,(0,0.),(.5,.08),(2.6,.86),(3.3,.84),(4.6,1.),(8,1.));w=t*1.7;up=r.half+pick(r,human=2.,hollow=1.,else_=2.5)
@@ -389,6 +483,16 @@ def crawl_out(b,t):
         b.foot(k,mix(mix(V(s*(r.stance+2),0,zz-1),V(s*(r.stance+L*.32),0,zz-L*.2+L*.42*i),E(t,.75+.3*i,1.05+.3*i)),V(s*r.stance,0,0),E(t,1.6+.22*i,1.85+.24*i)),(s*(1-.8*rise),.5,-1))
     b.set('neck',[S(t,(0,40.),(.6,30.),(.95,-26.),(1.5,-22.),(1.7,26.),(1.98,-12.),(2.4,0.)),0,S(t,(0,0.),(1.7,0.),(1.76,24.),(2.1,24.),(2.16,0.))])
     b.stare((0,S(t,(0,-1.6),(.6,-1.1),(1.,-.05),(1.5,-.05),(1.72,-.7),(1.95,-.05)),-1),S(t,(0,0.),(1.,-28.),(1.5,-34.),(1.95,20.),(2.12,24.),(2.2,0.)).item(),far=True);b.mouth(S(t,(0,0.),(.8,.05),(1.1,.5),(2.,.3),(2.4,0.)).item())
+
+SILL=(24.,-16.4)
+def crouch_trunk(b,y,z):b.shoulders(y,z,mix(b.r.hip,b.r.hip*.6,1. if not b.r.human else .8));b.set('neck',[14,0,0]);b.stare((0,0,-1),far=True)
+@act('peep',6.,True,hz=12,only=BIG)
+def peep(b,t):
+    """At a low window one block in front of him: the face is level with the glass, the palms lie on it, one slides down."""
+    r=b.r;a,L=r.arm,r.hip;w=6.2832*t/6;y,z=aim(r,crouch_trunk,(SILL[0],SILL[1]+r.half+pick(r,human=.4,hollow=3.,else_=2.6)),(min(r.top*.6,20),-4));crouch_trunk(b,y+.25*math.sin(w),z+.2*math.sin(w+1));hz=b.at('root',(0,L,0))[2]
+    b.set('head',[0,0,0]);b.stare((.1*math.sin(w),-.02,-1),13*math.sin(w-.6)+5*math.sin(2*w),far=True);b.mouth(.16+.12*math.sin(w*2-1),smile=.6)
+    feet(b,z=(hz-L*.22,hz+L*.16),wide=1.4,knee=.8);slide=S(t,(0,0.),(1.2,0.),(4.2,1.),(4.8,.9),(5.6,0.),(6,0.)).item()
+    for i,(k,s) in enumerate(SIDE):g=V(s*(r.wide+a*.12+2),SILL[0]+4-(9*slide if i else 0)+(0 if i else .8*math.sin(w)),SILL[1]+r.palm+.4);b.hand(k,g,(s*1,-.5,.7),(-s*.15,1,-.12),on=None)
 
 # ── wrong in themselves ──────────────────────────────────────────────────
 @act('whip',hz=30)
@@ -501,10 +605,34 @@ def v_fall(b,t):
     k=S(t,(0,0.),(.3,.1),(.62,.45),(.86,1.),(.95,.96),(1.05,1.),(1.6,1.));b.set('root',[-26*S(t,(0,0.),(.4,.4),(.9,0.)),0,88*k],[-9*k,3.9*k,0]);b.set('waist',[14*E(t,.1,.5),0,-8*math.sin(math.pi*k)]);b.set('head',[20*E(t,0,.35),0,S(t,(0,0.),(.5,-18.),(.86,-14.),(.95,12.),(1.2,6.))])
     b.set('rightarm',[S(t,(0,0.),(.4,-24.),(.95,-46.),(1.6,-40.)),0,S(t,(0,0.),(.5,24.),(1,8.))]);b.set('leftarm',[S(t,(0,0.),(.5,14.),(1,-58.),(1.6,-62.)),0,S(t,(0,0.),(.5,-30.),(.92,-8.),(1.2,14.))]);b.set('rightleg',[-20*k,0,3*k]);b.set('leftleg',[S(t,(0,0.),(.35,-24.),(1,-38.)),0,-4*(1-k)])
 
+@doll('hoist','hoist',hz=24)
+def v_hoist(b,t):
+    """By the head, up. The legs do not understand it at first."""
+    on=E(t,.2,.34);air=E(t,.95,1.15);dead=E(t,2.93,3.02);j=sum(hit(t,x,.3,.05) for x in YANK);q=math.sin(t*15)*(on*.35+air)*(1-dead);tr=math.sin(t*71)*on*(1-dead)
+    b.set('root',[5*q*air-3*j,3*tr,2*tr],[.3*tr,1.4*on+swallow(t),-.6*q*air]);b.set('waist',[-5*air+2*q,0,2*tr]);b.set('head',[-9*on+2*tr,0,3*tr],[0,.5*on+.5*j,0],[1-.04*j,1+.06*j,1])
+    for i,(k,s) in enumerate((('rightarm',-1),('leftarm',1))):p=math.sin(t*(12+2*i)+i*2)*(1-dead);b.set(k,[-(166+9*p)*on*(1-.86*dead),0,s*(13+5*p)*on*(1-dead)-s*7*dead])
+    for i,(k,s) in enumerate((('rightleg',-1),('leftleg',1))):b.set(k,[((44 if air>.5 else 12)*air+7*on)*math.sin(t*15+math.pi*i)*(1-dead)+3*dead,0,-s*(4+7*air*abs(q))*(1-dead)])
+@doll('drown','drown',hz=24)
+def v_drown(b,t):
+    """The surface is right there. Every kick is smaller than the one before."""
+    on=E(t,.1,.45);life=S(t,(0,0.),(.4,1.),(1.3,1.),(2.2,.55),(2.85,.12),(3.05,0.),(3.6,0.)).item();gone=E(t,2.8,3.4);j=hit(t,.45,.4,.06)+.7*hit(t,1.5,.5,.06)+.8*hit(t,2.4,.5,.06);q=math.sin(t*11)*life
+    b.set('root',[-9*on+3*q,4*math.sin(t*2.3)*on,3*math.sin(t*1.7)*on],[0,-1.3*j,0]);b.set('waist',[-8*on+4*q+13*gone,0,3*q]);b.set('head',[-34*on*(1-gone)+24*gone+4*q,9*math.sin(t*6)*life,5*q+10*gone])
+    for i,(k,s) in enumerate((('rightarm',-1),('leftarm',1))):
+        p=math.sin(t*(8.5+i)+i*2.1);b.set(k,mix([-(158+22*p*life),0,s*(10+14*p*life)],[-(66+6*math.sin(t*1.6+i)),0,-s*(38+4*math.sin(t*1.3+i))],gone)*on)
+    for i,(k,s) in enumerate((('rightleg',-1),('leftleg',1))):b.set(k,[(34*math.sin(t*11+math.pi*i)*life+9*gone*(1 if i else -.4))*on,0,-s*(4+6*gone)])
+@doll('under','under',hz=24)
+def v_under(b,t):
+    """Falls on the face. Then everything the fingers find goes with them."""
+    s,q,th=swallowed(t);k=S(t,(0,0.),(.36,0.),(.7,1.),(.78,.95),(.88,1.),(3.6,1.)).item();live=E(t,.85,1.)*(1-E(t,2.98,3.04));o=E(s,12,30);scr=math.sin(t*9.5)
+    b.set('root',[k*(90-th),0,3*math.sin(t*5)*live],[0,(q[1])*k,q[2]*k]);b.set('waist',[-12*live*(1-o)+(th*.55)*o-14*hit(t,.36,.3),4*scr*live,0]);b.set('head',[-34*live-8*(1-live)*k,14*scr*live,6*scr*live])
+    for i,(n,x) in enumerate((('rightarm',-1),('leftarm',1))):
+        p=math.sin(t*9.5+math.pi*i);fall=S(t,(0,0.),(.36,0.),(.55,-70.),(.78,-128.),(1.,-164.),(3.6,-172.)).item();b.set(n,[fall+13*p*live*(1-o*.6),0,x*(4+9*p)*live])
+    for i,(n,x) in enumerate((('rightleg',-1),('leftleg',1))):b.set(n,[(9*math.sin(t*12+math.pi*i)*live*(1-o)),0,-x*1.5])
+
 # ── baking ───────────────────────────────────────────────────────────────
 speed=lambda k:f'variable.phase * {k/360:.6f}'
 # What is on the screen just before. The angles of both have to be written in the same way.
-AFTER={'cling_stare':('cling',0),'ceiling':('cling',0),'drop':('cling',0),'crush':('grab',.7),'maul':('grab',.7),'neck':('grab',.7),'grab':('rush',.25)}
+AFTER={'cling_stare':('cling',0),'ceiling':('cling',0),'drop':('cling',0),'crush':('grab',.7),'maul':('grab',.7),'neck':('grab',.7),'grab':('rush',.25),'sit_up':('tucked',0)}
 def one(job):
     """One movement on one body."""
     i,key,once=job
@@ -529,6 +657,11 @@ def aim_ups(out):
         c['neck']={'rotation':K((0,[7,0,6]),(.5,[6,0,6]),(1.4,[f'0.45 * {look} - 34.0',0,'-0.4 * variable.turn']),(2.3,[f'0.9 * {look} - 80.0',0,'-0.85 * variable.turn']),(2.6,[f'{look} - 88.0',0,'-variable.turn']),(4.6,[f'{look} - 88.0',0,'-variable.turn']))}
         # Three clicks in the neck.
         c['head']={'rotation':K((0,[5,0,12]),(1.4,[0,0,20]),(2.5,[-6,0,26]),(2.57,[-8,0,58]),(3.1,[-8,0,62]),(3.17,[-10,0,104]),(4.6,[-10,0,110]))}
+        if key in BED:
+            c=out['sit_up_'+key]['bones'];rest=Rig(key).rest['head'];turns={t:v for t,v in c['head']['rotation'].items() if float(t)<2.6}
+            # Three clicks to the side where the player is.
+            for t,k in ((2.62,0),(2.68,.4),(2.94,.4),(3.,.75),(3.24,.75),(3.3,1.02),(3.6,1.)):turns[f'{t:.2f}']=[18-14*k-rest[0],f'{k} * variable.turn',(12*k if k<1 else 14)-rest[2]]
+            c['head']['rotation']=turns
         c=out['wall_'+key]['bones'];side=lambda n:f'math.clamp(2.2 * variable.turn, -{n}.0, {n}.0)'
         for bone,n in (('neck',70),('head',88)):
             ch=c.setdefault(bone,{}).get('rotation',[0,0,0]);ch=ch if isinstance(ch,dict) else {'0.0':ch};c[bone]['rotation']={t:[v[0],side(n),v[2]] for t,v in ch.items()}

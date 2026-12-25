@@ -6,11 +6,11 @@ import { whip } from "./cinema.js";
 import { feel, quote } from "./dialogue.js";
 import { add, block, dist, floor, mid } from "./house.js";
 import { clock, spots, usualReturn } from "./memory.js";
-import { ahead, face, form, gait, glance, go, halt, openDoor, pose, prop, sight, slide, spot, style } from "./motion.js";
+import { ahead, face, form, gait, glance, go, halt, openDoor, pose, prop, relocate, sight, slide, spot, style } from "./motion.js";
 import { wrap } from "./replica.js";
 import { broke } from "./rules.js";
 import { hint, name, night, pick, rnd, sound, tell, today } from "./run.js";
-import { act, aimed, also, back, borrow, center, cover, doorOpen, enter, familiar, fits, foothold, front, leave, locate, steps, still, under, until, walking, walkTo, watched, } from "./stagecraft.js";
+import { act, aimed, also, back, borrow, center, cover, doorOpen, enter, familiar, fits, foothold, front, leave, locate, steps, peer, still, under, until, walking, walkTo, watched, } from "./stagecraft.js";
 import { approachSpot, beast, behindView, gaze, lookout, tamed } from "./stalking.js";
 const list = [];
 const event = (h) => list.push(h);
@@ -1108,7 +1108,10 @@ event({
             if (!v || footing(c.d, v) !== "land" || dist(v, center(g)) > 2.8 || !behindView(c.p, v))
                 continue;
             const e = enter(c, pick([13, 0, 11]), v);
-            act(c, e, "press", 60);
+            const s = peer(c, e, add(center(g), 0, 0.5), v);
+            if (s.at)
+                relocate(e, s.at);
+            act(c, e, s.pose, 60);
             if (!(yield* until(() => watched(c.p, e, 0.93), 120))) {
                 sound(c.p, "pane", center(g), 0.6, 1);
                 if (!(yield* until(() => watched(c.p, e, 0.93), 40))) {
@@ -1118,7 +1121,9 @@ event({
             }
             noticed(c, e);
             yield 4;
-            pose(e, "smile", 2);
+            // Whoever crouches keeps his face where it is seen.
+            if (s.pose === "press")
+                pose(e, "smile", 2);
             yield 7;
             // Sinks below the sill. Nobody runs away.
             pose(e, "sink");

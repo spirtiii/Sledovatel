@@ -1,6 +1,6 @@
 import { sting, tremble } from "./atmosphere.js";
 import { passes, standing } from "./cells.js";
-import { fate, held, seize, whip } from "./cinema.js";
+import { fate, held, manner, seize, whip } from "./cinema.js";
 import { find, start, tickEvent } from "./director.js";
 import { anchor, nearby, perform, sidePoint } from "./encounter.js";
 import { choose, line, scenes } from "./events.js";
@@ -224,9 +224,10 @@ function punish(p, r) {
 }
 // The hunt is over: first the picture, then the verdict.
 function capture(p, r) {
-    const e = r.actor, kind = r.hunt?.kind === "rage" ? "maul" : pick(["crush", "crush", "neck"]);
+    const e = r.actor;
     if (!e?.isValid || !own(e))
         return faceFlash(p, r, true);
+    const kind = r.hunt?.kind === "rage" ? "maul" : manner(scene(p, r), e);
     r.hunt = undefined;
     r.act = undefined;
     r.mode = "event";

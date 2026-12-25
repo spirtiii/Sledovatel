@@ -15,6 +15,8 @@ import { clock, portrait, spots, usualReturn } from "./memory.js";
 import { steps } from "./replica.js";
 import { dateOf, hint, name, rest, save, sessions, tell, today } from "./run.js";
 import { rulebook } from "./rules.js";
+import { nights } from "./nights.js";
+import { lair, scares } from "./scares.js";
 import { scene } from "./stagecraft.js";
 import { chapters, day, endings, journal, ready } from "./story.js";
 import { openLine, question } from "./talk.js";
@@ -79,7 +81,7 @@ export async function menu(p, r) {
     if (dateOf(r) < 7)
         rows.splice(1, 0, ["Сразу к страшному", () => skip(p, r)]);
     try {
-        await page(p, r, "Следователь • 0.6", "День " +
+        await page(p, r, "Следователь • 0.7", "День " +
             dateOf(r) +
             "  ·  Он знает тебя на " +
             portrait(k, m) +
@@ -145,26 +147,34 @@ function surprise(p, r) {
     return tight(p, haunt(p, r, pickScene(r.m, ["any", "home", "night", "mine", "wake", "road", "build", "run", "copy", "talk"])));
 }
 // Every event can be started by hand. Those which have no conditions here are dimmed, but may still be tried.
-async function catalogue(p, r, from) {
-    const size = 18, c = scene(p, r), rows = events.slice(from, from + size).map((h) => {
+async function catalogue(p, r, from, list = events, title = "События") {
+    const size = 18, c = scene(p, r), moment = r.moment, 
+    // Nobody opens a menu in his sleep: beside a bed everything that belongs to it may be chosen.
+    abed = lair(c) ? { place: "wake", until: r.now + 60 } : moment;
+    r.moment = abed;
+    const rows = list.slice(from, from + size).map((h) => {
         const ok = possible(c, h, false);
         return [
             (ok ? "" : "§8") + h.title + (r.k.seen[h.id] !== undefined ? " §2•" : ""),
             () => {
                 if (c.day < h.day)
                     return hint(p, "Это событие откроется на " + h.day + "-й день.");
+                r.moment = abed;
                 if (!possible(scene(p, r), h, false))
-                    hint(p, "Для этого события здесь не хватает условий. Попробуй у дома, в шахте, в деревне или ночью.");
+                    hint(p, "Для этого события здесь не хватает условий. Попробуй у дома, у кровати, в шахте, в деревне, в лодке или ночью.");
                 else if (!start(p, r, h))
                     hint(p, "Ему негде появиться незаметно. Отвернись или отойди к деревьям, стене или повороту.");
             },
         ];
     });
-    if (from + size < events.length)
-        rows.push(["Дальше →", () => catalogue(p, r, from + size)]);
-    if (from)
-        rows.push(["← Назад", () => catalogue(p, r, from - size)]);
-    await page(p, r, "События " + (from + 1) + "–" + Math.min(events.length, from + size) + " из " + events.length, "Тусклые сейчас не подходят по месту или времени. Точка отмечает те, что уже были.", rows);
+    r.moment = moment;
+    if (!from && list === events)
+        rows.unshift(["§6Долгие ночи§r §7новое", () => catalogue(p, r, 0, nights, "Долгие ночи")], ["§6Внезапные сцены", () => catalogue(p, r, 0, scares, "Внезапные сцены")]);
+    if (from + size < list.length)
+        rows.push(["Дальше →", () => catalogue(p, r, from + size, list, title)]);
+    if (from || list !== events)
+        rows.push(["← Назад", () => (from ? catalogue(p, r, from - size, list, title) : catalogue(p, r, 0))]);
+    await page(p, r, title + " " + (from + 1) + "–" + Math.min(list.length, from + size) + " из " + list.length, "Тусклые сейчас не подходят по месту или времени. Точка отмечает те, что уже были.", rows);
 }
 async function call(p, r) {
     await page(p, r, "Кто придёт?", "Обычные встречи без ожидания.", [

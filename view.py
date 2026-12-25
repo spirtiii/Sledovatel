@@ -123,7 +123,7 @@ def draw(faces,size,angle=-26,tilt=-8,scale=8.,ground=None,center=0.,light=1.):
 def load(name):
     geo=json.loads(Path(f'RP/models/entity/{name}.geo.json').read_text())['minecraft:geometry'][0]
     return geo,Image.open(f'RP/textures/entity/echo/{name}.png')
-SLOT={'watcher':0,'crawler':1,'fracture':2,'double':3,'hollow':11,'porter':12,'faceless':13}
+SLOT={'watcher':0,'crawler':1,'fracture':2,'double':3,'hollow':11,'porter':12,'faceless':13,'small':14}
 NAME={v:k for k,v in SLOT.items()}
 @functools.lru_cache(None)
 def entity():

@@ -2,14 +2,15 @@ import { EasingType, Entity, EntityDamageCause, GameMode, InputPermissionCategor
 import { darkness, sting, tremble } from "./atmosphere.js";
 import { cell, passes, sees, surface } from "./cells.js";
 import { add, block, dist, floor } from "./house.js";
-import { ahead, face, halt, pose, slide, style, whip, yawTo as yawOf } from "./motion.js";
+import { ahead, face, form, halt, pose, slide, style, whip, yawTo as yawOf } from "./motion.js";
 export { whip, yawOf };
 import { once, Victim, victim } from "./poses.js";
 import { hint, rest, Run, save, sessions, sound } from "./run.js";
 import { borrow, Ctx, locate, under } from "./stagecraft.js";
 
 // Moments when the camera and the body do not belong to the player. Whatever is taken here is returned by rest(r).
-export type Kill = "crush" | "neck" | "maul" | "drag";
+type Blow = "crush" | "neck" | "maul";
+export type Kill = Blow | "drag" | "hoist" | "drown" | "under";
 const locks = [InputPermissionCategory.Movement, InputPermissionCategory.Jump, InputPermissionCategory.Sneak];
 // Who is being held right now: the watchdog of the lock.
 const guards = new Map<string, { id: number; shield: boolean }>();
@@ -125,10 +126,14 @@ export function glow(c: Ctx, near: V, seconds = 6) {
   if (c.r.m.touch)
     for (const v of [add(near, 0, 1), near, add(near, 0, 2), add(near, 1, 1), add(near, 0, 1, 1)])
       if (block(c.d, v)?.isAir && borrow(c, v, "minecraft:light_block_7")) return;
-  if (c.p.getEffect("night_vision")) return;
+  gift(c, "night_vision", seconds);
+}
+// An effect the player has only as long as the scene lasts. His own ones are not touched.
+export function gift(c: Ctx, name: string, seconds: number) {
   try {
-    c.p.addEffect("night_vision", Math.round(seconds * 20), { showParticles: false });
-    c.r.undo.push(() => c.p.removeEffect("night_vision"));
+    if (c.p.getEffect(name)) return;
+    c.p.addEffect(name, Math.round(seconds * 20), { showParticles: false });
+    c.r.undo.push(() => c.p.isValid && c.p.removeEffect(name));
   } catch {}
 }
 
@@ -231,9 +236,9 @@ export function frame(c: Ctx, at: V, he: V, low = false): Film | undefined {
     }
 }
 // Second at which everything happens, counted from the beginning of the pose.
-const peak: Record<Exclude<Kill, "drag">, number> = { crush: 2.2, neck: 1.5, maul: 1.6 };
+const peak: Record<Blow, number> = { crush: 2.2, neck: 1.5, maul: 1.6 };
 // How far his feet are from the feet of the player. The animations are drawn for these distances.
-export const reach: Record<Exclude<Kill, "drag">, number> = { crush: 1, neck: 0.75, maul: 1 };
+export const reach: Record<Blow, number> = { crush: 1, neck: 0.75, maul: 1 };
 
 // He has caught the player. Returns false if this was the end: then the scene is already over.
 // The result is `any` and not `boolean`, so that it can also be a whole scene, see tour.ts.
@@ -244,6 +249,13 @@ export function* seize(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = 
     const done = yield* haul(c, e);
     if (done) return o.lethal ? fate(p, r, true) : true;
     kind = "maul";
+  }
+  // A child does not lift anybody. He climbs on top.
+  if (small(e)) kind = "maul";
+  if (kind === "hoist" || kind === "drown" || kind === "under") {
+    const alive = yield* { hoist, drown, under: swallow }[kind](c, e, o.lethal ?? true);
+    if (alive !== undefined) return alive;
+    kind = "crush";
   }
   // Whatever he was in the middle of, a jump included.
   halt(e, true);
@@ -308,6 +320,244 @@ export function* seize(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = 
   yield 3;
   return true;
 }
+
+// ─── Up, down and under ───────────────────────────────────────────────────────────────────────────────────
+
+const small = (e: Entity) => e.typeId === "echo:witness" && e.getProperty("echo:form") === 14;
+const heading = (yaw: number) => ({ x: -Math.sin((yaw * Math.PI) / 180), z: Math.cos((yaw * Math.PI) / 180) });
+// A place for the camera around a point: turns are counted from the given yaw, the first one that is free is taken.
+function post(c: Ctx, mid: V, yaw: number, turns: number[], up = 0.2, wet = false) {
+  const free = (v: V) => {
+    if (!wet) return roomy(c, v);
+    return [0.2, -0.2].every((q) => {
+      const s = cell(c.d, add(v, q, 0, q));
+      return !!s?.pass && s.hold < 0.3;
+    });
+  };
+  for (const far of [3.4, 2.8, 2.2, 1.7])
+    for (const t of turns) {
+      const f = heading(yaw + t),
+        v = add(mid, f.x * far, up, f.z * far);
+      if (free(v) && (wet || sees(c.d, mid, v))) return v;
+    }
+}
+const column = (v: V) => ({ x: Math.floor(v.x) + 0.5, y: v.y, z: Math.floor(v.z) + 0.5 });
+// How high the ceiling is above the feet. Undefined means the sky, a shaft or something that burns.
+export function lid(c: Ctx, v: V) {
+  for (let y = 0.5; y < 6; y++) {
+    const s = cell(c.d, add(v, 0, y));
+    if (!s || s.water || s.bad) return;
+    if (!s.pass) return Math.floor(v.y + y) - v.y;
+  }
+}
+// How many blocks of water are under the feet. The head has to be in it as well, or at least at the surface.
+export function depth(c: Ctx, v: V) {
+  const wet = (y: number) => !!cell(c.d, add(v, 0, y))?.water;
+  if (!wet(0.2)) return 0;
+  let n = 0;
+  while (n < 5 && wet(-n - 0.8)) n++;
+  return n;
+}
+export type Pallet = { at: V; out: { x: number; z: number }; foot: boolean };
+// A bed with enough free floor beside it for somebody to fall down there.
+export function pallet(c: Ctx, near: V, wide = 3): Pallet | undefined {
+  let best: Pallet | undefined,
+    score = 99;
+  for (const b of locate(c.d, "bed", near, wide, 2))
+    for (const [x, z] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const clear = [1, 2].every((k) => {
+        const v = add(b, x * k, 0, z * k),
+          h = surface((q) => cell(c.d, q), v);
+        return h !== undefined && h < 0.6 && !cell(c.d, v)?.water && passes(c.d, add(v, 0.5, 1.2, 0.5));
+      });
+      if (!clear) continue;
+      const foot = !!block(c.d, add(b, -x, 0, -z))?.typeId.includes("bed"),
+        at = add(b, 0.5, 0, 0.5),
+        n = dist(add(at, x, 0, z), near) + (foot ? 0 : 1.2);
+      if (n < score) {
+        score = n;
+        best = { at, out: { x, z }, foot };
+      }
+    }
+  return best;
+}
+// The light goes out for a moment. When it is back, he is somewhere else, and so is the camera.
+function* cut(c: Ctx, e: Entity): Generator<number, void, void> {
+  const { p, r } = c;
+  hold(p, r, true);
+  halt(e, true);
+  style(e);
+  if (r.m.soft) black(p, 0.4, 0.5, 0.6);
+  else black(p, 0.04, 0.3, 0.3);
+  yield r.m.soft ? 3 : 1;
+  p.isSleeping && p.teleport(p.location);
+}
+// Every tick somebody has to be at the right height, otherwise he falls or swims away.
+function lift(c: Ctx, e: Entity | undefined, at: V, yaw: number, y: (t: number) => number) {
+  const { p } = c,
+    from = system.currentTick;
+  const id = system.runInterval(() => {
+    if (!held(p) || !p.isValid) return system.clearRun(id);
+    const v = add(at, 0, y((system.currentTick - from) / 20), 0);
+    try {
+      p.teleport(v, { rotation: { x: 0, y: yaw } });
+      if (e?.isValid) e.teleport(v);
+    } catch {}
+  }, 1);
+  const stop = () => system.clearRun(id);
+  c.r.undo.push(stop);
+  return stop;
+}
+// The dark at the end of all three. True: he is alive and stands where he should.
+function* after(c: Ctx, e: Entity, stop: () => void, lethal: boolean, back: V): Generator<number, boolean, void> {
+  const { p, r } = c;
+  if (r.m.soft) black(p, 0.6, 0.9, 1);
+  else {
+    tremble(p, false, 0.8, 0.4);
+    black(p, 0.08, 1.2, 1);
+  }
+  yield r.m.soft ? 4 : 2;
+  stop();
+  if (!fate(p, r, lethal)) return false;
+  if (e.isValid) {
+    halt(e);
+    e.remove();
+  }
+  suffer(p, "fall");
+  // Whoever cannot move yet would sink again.
+  for (let i = 0; i < 5; i++) {
+    if (!i || cell(c.d, back)?.water) p.teleport(back);
+    yield 1;
+  }
+  release(p);
+  yield 3;
+  return true;
+}
+const jerks = (t: number, ...at: [number, number][]) =>
+  at.reduce((n, [s, k]) => {
+    const q = Math.min(1, Math.max(0, (t - s) / 0.2));
+    return n + k * q * (2 - q);
+  }, 0);
+// He was in the ceiling. Takes the head with both hands and goes back there, not alone.
+function* hoist(c: Ctx, e: Entity, lethal: boolean): Generator<number, boolean | undefined, void> {
+  const { p, r } = c,
+    soft = r.m.soft,
+    at = column(p.location),
+    top = lid(c, at);
+  if (!top || top < 1.9 || top > 4.7 || depth(c, at)) return;
+  yield* cut(c, e);
+  const yaw = p.getRotation().y,
+    rise = Math.max(0, top - 1.95),
+    eye = post(c, add(at, 0, 1.2), yaw, [145, -145, 115, -115, 90, -90, 60, -60, 30, -30], Math.min(0.2, top - 1.9));
+  p.teleport(at, { rotation: { x: 0, y: yaw } });
+  e.teleport(at);
+  ahead(e);
+  e.setRotation({ x: 0, y: yaw + 180 });
+  pose(e, "hoist");
+  suffer(p, "hoist");
+  sting(p, soft, "hoist", add(at, 0, top));
+  glow(c, floor(add(at, 0, 1)));
+  const stop = lift(c, e, at, yaw, (t) => rise * jerks(t, [0.3, 0.12], [1.05, 0.38], [1.7, 0.35], [2.4, 0.15]));
+  if (eye) shot(p, eye, add(at, 0, 1.75));
+  else p.camera.clear();
+  for (let i = 1; i <= 14; i++) {
+    yield 1;
+    if (!eye || soft) continue;
+    if (i === 2) shot(p, add(eye, (at.x - eye.x) * 0.22, 0, (at.z - eye.z) * 0.22), add(at, 0, 1.7 + rise * 0.6), 1.6);
+    if (i === 11) shot(p, eye, add(at, 0, top - 0.6), 0.5, EasingType.OutCubic);
+  }
+  return yield* after(c, e, stop, lethal, at);
+}
+// On the back of somebody who swims. The light above gets smaller.
+function* drown(c: Ctx, e: Entity, lethal: boolean): Generator<number, boolean | undefined, void> {
+  const { p, r } = c,
+    soft = r.m.soft,
+    at = column(p.location),
+    deep = Math.min(4, depth(c, at));
+  if (deep < 1) return;
+  yield* cut(c, e);
+  const yaw = p.getRotation().y;
+  let top = Math.floor(at.y);
+  while (top - at.y < 12 && cell(c.d, { ...at, y: top + 1.2 })?.water) top++;
+  // The whole body has to be under water from the first moment.
+  const start = { ...at, y: Math.max(at.y - deep, Math.min(at.y, top - 1.3)) },
+    sink = Math.max(0.3, start.y - (at.y - deep)),
+    mid = add(start, 0, 1),
+    eye = post(c, mid, yaw, [70, -70, 100, -100, 40, -40, 140, -140], 0.1, true);
+  gift(c, "water_breathing", 8);
+  gift(c, "night_vision", 6);
+  p.teleport(start, { rotation: { x: 0, y: yaw } });
+  e.teleport(start);
+  ahead(e);
+  e.setRotation({ x: 0, y: yaw });
+  pose(e, "drown");
+  suffer(p, "drown");
+  sting(p, soft, "drown", start);
+  const down = (t: number) => -sink * Math.min(1, Math.max(0, (t - 0.45) / 2.7)) ** 1.2,
+    stop = lift(c, e, start, yaw, down);
+  if (eye) shot(p, eye, add(start, 0, 1.4));
+  else p.camera.clear();
+  for (let i = 1; i <= 15; i++) {
+    yield 1;
+    if (eye && i === 2) shot(p, add(eye, 0, -sink * 0.35), add(start, 0, 1.2 - sink), 2.8, EasingType.Linear);
+    if (i % 4 === 0)
+      try {
+        c.d.spawnParticle("minecraft:basic_bubble_particle_manual", add(start, 0, 1.8 + down(i / 5)));
+      } catch {}
+  }
+  return yield* after(c, e, stop, lethal, { ...at, y: top - 0.5 });
+}
+// Two hands from under the bed. The one who stands with his back to it sees them last.
+function* swallow(c: Ctx, e: Entity, lethal: boolean): Generator<number, boolean | undefined, void> {
+  const { p, r } = c,
+    soft = r.m.soft,
+    bed = pallet(c, p.location);
+  if (!bed) return;
+  yield* cut(c, e);
+  const { at, out, foot } = bed,
+    near = floor(add(at, out.x, 0, out.z)),
+    stand = { x: at.x + out.x * 1.25, y: near.y + (surface((q) => cell(c.d, q), near) ?? 0), z: at.z + out.z * 1.25 },
+    yaw = yawOf(at, stand),
+    now = e.getProperty("echo:form") as number;
+  // From the side there is room only for a short one, a big head does not fit at all.
+  if (!foot ? now !== 2 && now !== 3 && now !== 13 : now > 3) form(e, foot ? 1 : 2);
+  p.teleport(stand, { rotation: { x: 0, y: yaw } });
+  e.teleport({ ...at, y: stand.y });
+  ahead(e);
+  e.setRotation({ x: 0, y: yaw });
+  pose(e, "under");
+  suffer(p, "under");
+  sting(p, soft, "under", at);
+  glow(c, floor(add(stand, 0, 1)));
+  const mid = add(at, out.x * 1.4, stand.y - at.y + 0.6, out.z * 1.4),
+    eye = post(c, mid, yaw, [38, -38, 60, -60, 85, -85, 15, -15, 110, -110], 0.45),
+    stop = lift(c, undefined, stand, yaw, () => 0);
+  if (eye) shot(p, eye, mid);
+  else p.camera.clear();
+  for (let i = 1; i <= 15; i++) {
+    yield 1;
+    if (!eye || soft) continue;
+    if (i === 3) shot(p, add(eye, (mid.x - eye.x) * 0.25, -0.2, (mid.z - eye.z) * 0.25), add(at, out.x, stand.y - at.y + 0.35, out.z), 1.8);
+  }
+  return yield* after(c, e, stop, lethal, stand);
+}
+// What this place is good for. Whoever is caught in the same house twice is not caught twice in the same way.
+export function manner(c: Ctx, e: Entity): Kill {
+  if (small(e)) return "maul";
+  const v = c.p.location,
+    ways: Kill[] = ["crush", "crush", "neck", "neck"];
+  if (depth(c, v) >= 1) return "drown";
+  const top = lid(c, column(v));
+  if (top && top >= 1.9 && top <= 4.7) ways.push("hoist", "hoist");
+  if (pallet(c, v, 2)) ways.push("under", "under", "under");
+  return ways[Math.floor(Math.random() * ways.length)];
+}
+
 // Free floor leading away from here: no doors, no water, no ledge higher than a step or deeper than one block.
 export function floorway(c: Ctx, from: V, heading: V, max = 10) {
   const a = floor(from),

@@ -3,7 +3,7 @@
     python3 film.py play record.json out.mp4     a session written down on the server, seen by the player
     python3 film.py log play.log blocks.log out.mp4 [name]
                                                  the same straight from the server journals: lines FILM {json} and DUMP x,y,z,block;...
-    python3 film.py faces|moves|grips|door|poses [dir] the animations of 0.6
+    python3 film.py faces|moves|grips|door|poses|nights|caught [dir] the animations of 0.6 and 0.7
     python3 film.py sheet out.png crush,neck     storyboard of some poses
 
 Needs Node with Playwright, Chromium and ffmpeg. three.js is taken from npm into a temporary folder. Nothing of this goes into the pack.
@@ -410,7 +410,7 @@ class Reel:
                 act = self.cast.get(b['id'])
                 if not act or act.P['form'] != props['form']:act = self.cast[b['id']] = view.Actor(seed=3. + len(self.cast) * 1.7, **props).settle()
                 else:act.step(1 / FPS, **props)
-                name = view.NAME.get(b.get('form', 0), 'double');bodies.append(self.body(name, act.pose(), pos, turned, sky));tags.append((b.get('name'), pos, {'watcher': 3.7, 'porter': 3.9, 'crawler': 2.9, 'hollow': 2.8}.get(name, 2.15)))
+                name = view.NAME.get(b.get('form', 0), 'double');bodies.append(self.body(name, act.pose(), pos, turned, sky));tags.append((b.get('name'), pos, {'watcher': 3.7, 'porter': 3.9, 'crawler': 2.9, 'hollow': 2.8, 'small': 1.7}.get(name, 2.15)))
             for g in set(self.cast) - here:del self.cast[g]
             many = lambda x:[] if not x else x if isinstance(x, list) else [x]
             for v, w in itertools.zip_longest(many(A.get('victim')), many(B.get('victim'))):
@@ -450,9 +450,9 @@ class Reel:
         return {'model': name, 'm': place(model(name)[0], pose, p, yaw, scale), 'amb': [w * 1.1 + sky[0] * k + .012, w * .78 + sky[1] * k + .013, w * .46 + sky[2] * k + .018]}
 
 # ── storyboards ──────────────────────────────────────────────────────────
-STAGE = {'cling': 'ceiling', 'cling_stare': 'ceiling', 'ceiling': 'ceiling', 'drop': 'ceiling', 'peek_down': 'ceiling', 'wall': 'wall', 'climb': 'wall', 'climb_over': 'ledge', 'burst': 'plain', 'mount': 'bed', 'lean': 'lean'}
+STAGE = {'cling': 'ceiling', 'cling_stare': 'ceiling', 'ceiling': 'ceiling', 'drop': 'ceiling', 'peek_down': 'ceiling', 'wall': 'wall', 'climb': 'wall', 'climb_over': 'ledge', 'burst': 'plain', 'mount': 'bed', 'lean': 'lean', 'hoist': 'low', 'under': 'under', 'tucked': 'bunk', 'sit_up': 'bunk'}
 # Where the player is for each grip: distance ahead in blocks, does he look the same way, height of the floor under him.
-PAIR = {'crush': ('crush', 1, 0, 0), 'grab': ('', 1, 0, 0), 'neck': ('neck', .75, 1, 0), 'maul': ('maul', 1, 0, 0), 'pull': ('drag', -1.25, 1, 0), 'mount': ('sleep', 0, 0, 0), 'lean': ('sleep', 1, 2, .5625)}
+PAIR = {'crush': ('crush', 1, 0, 0), 'grab': ('', 1, 0, 0), 'neck': ('neck', .75, 1, 0), 'maul': ('maul', 1, 0, 0), 'pull': ('drag', -1.25, 1, 0), 'mount': ('sleep', 0, 0, 0), 'lean': ('sleep', 1, 2, .5625), 'hoist': ('hoist', 0, 0, 0), 'drown': ('drown', 0, 1, 0), 'under': ('under', 1.25, 1, 0)}
 @functools.lru_cache(None)
 def stage(kind):
     b = [[x, -1, z, 'stone'] for x in range(-4, 5) for z in range(-4, 5)]
@@ -460,12 +460,15 @@ def stage(kind):
     if kind == 'wall':b = [[x, y, 1, 'cobblestone'] for x in range(-2, 3) for y in range(-2, 5)] + [[x, -2, z, 'stone'] for x in range(-4, 5) for z in range(-4, 1)]
     if kind == 'ledge':b += [[x, y, 1 + q, 'cobblestone'] for x in range(-2, 3) for y in range(0, 1) for q in range(3)]
     if kind == 'bed':b = [[x, -1, z, 'stone'] for x in range(-4, 5) for z in range(-4, 5)] + [[0, -1, 0, 'white_wool'], [0, -1, -1, 'white_wool'], [0, -1, 1, 'white_wool']]
+    if kind == 'low':b += [[x, 4, z, 'spruce_planks'] for x in range(-1, 2) for z in range(-1, 2)]
+    if kind in ('under', 'bunk'):b += [[0, 0, 0, 'red_bed', {'head_piece_bit': False, 'direction': 2}], [0, 0, -1, 'red_bed', {'head_piece_bit': True, 'direction': 2}]]
     if kind == 'lean':b += [[0, 0, 1, 'red_bed', {'head_piece_bit': True, 'direction': 1}], [1, 0, 1, 'red_bed', {'head_piece_bit': False, 'direction': 1}]]
     return World(b).mesh()
 def still(name, pose='none', gait='idle', t=0., az=25., el=8., zoom=1., victim_=True, at=None, **kw):
     """One picture for a storyboard: the entity stands at the origin and looks along +Z. az is the side from which we look at its face."""
     act = pose if pose != 'none' else gait;st = STAGE.get(act, 'plain');off = (-.5, 0, -.5);p = [0., 2.6 * max(0, 1 - (t / .42) ** 1.6) - 2 if act == 'drop' else 0., 0.]
     if act == 'climb_over':p = [0., min(1, t / .8), min(1, t / .8)]
+    if act in ('tucked', 'sit_up'):p = [0., .5625, -.5]
     if act == 'pull':kw.setdefault('pace', 24);t = t / 1.2
     if act in ('wall', 'climb'):kw.setdefault('turn', 172)
     bodies = [{'model': name, 'm': place(model(name)[0], view.static(name, t, pose, gait, **kw), p, 0), 'amb': [.34, .36, .42]}]
@@ -473,7 +476,7 @@ def still(name, pose='none', gait='idle', t=0., az=25., el=8., zoom=1., victim_=
         v, d, same, h = PAIR[act];yaw = [180, 0, 90][same] if act != 'mount' else 180;q = [0, h, d]
         if act == 'lean':q = [.7, h, d];yaw = 90 + 180
         bodies.append({'model': 'player', 'm': place(model('player')[0], victim(v, t), q, yaw, .9375), 'amb': [.34, .36, .42]})
-    a, e = math.radians(az), math.radians(el);tall = {'watcher': 1.35, 'porter': 1.55, 'crawler': 1.1}.get(name, .95);c = at or {'ceiling': (0, .1, .1), 'wall': (0, tall, .2), 'mount': (0, .7, .3)}.get(act if act == 'mount' else st, (0, tall * .85, .45 if act in PAIR else 0));R = (2.5 + 1.5 * tall) / zoom
+    a, e = math.radians(az), math.radians(el);tall = {'watcher': 1.35, 'porter': 1.55, 'crawler': 1.1, 'small': .6}.get(name, .95);c = at or {'ceiling': (0, .1, .1), 'wall': (0, tall, .2), 'mount': (0, .7, .3)}.get(act if act == 'mount' else st, (0, tall * .85, .45 if act in PAIR else 0));R = (2.5 + 1.5 * tall) / zoom
     if st == 'wall':a += math.pi
     cam = [c[0] + R * math.sin(a) * math.cos(e), c[1] + R * math.sin(e), c[2] + R * math.cos(a) * math.cos(e)]
     m = stage(st)
@@ -661,7 +664,72 @@ def film_faces(out):
         s.run(1.5, ((.75, h - .05, -1.15), (C, h - .08, -3)), do={'a': dict(pose='none')}, flash=.45, **say);s.run(.7, ((.7, h - .05, -1.25), (C, h - .08, -3)), flash=.4, **say)
         s.cam((C, 1.62, 3.2), (C, h * .8, -3), 68);s.run(.42, ((C, 1.62, 3.3), (C, h * .85, -1)), {'a': (C, 0, .2 if tall else 1.4)}, do={'a': dict(gait='rush', pace=66)}, **say);s.run(.8, ((C, 1.6, 3.35), (C, h * .92 if tall else 1.6, 1)), {'a': (C, 0, .9 if tall else 1.75)}, do={'a': dict(gait='idle', pace=0, pose='scream', look=48 if tall else 60)}, flash=.6, **say);s.run(.3, fade=(1, 1))
     together(parts, out)
-FILMS = {'faces': (film_faces, 'Новые лица.mp4'), 'moves': (film_moves, 'Движение.mp4'), 'grips': (film_grips, 'Захваты.mp4'), 'door': (film_door, 'Кровать и дверь.mp4'), 'poses': (film_poses, 'Новые позы.mp4')}
+def jerks(t, *at):
+    """The same steps upwards as in cinema.ts."""
+    n = 0.
+    for s, k in at:q = min(1, max(0, (t - s) / .2));n += k * q * (2 - q)
+    return n
+def cottage(high=3):
+    """A bedroom: the bed stands with its foot to the camera, a door and a window are in the far wall."""
+    b = box((-4, 4), -1, (-4, 5), 'spruce_planks') + box((-4, 4), high, (-4, 5), 'dark_oak_planks') + box(-5, (0, high), (-4, 5), 'oak_planks') + box(5, (0, high), (-4, 5), 'oak_planks') + box((-4, 4), (0, high), 6, 'oak_planks')
+    b += [q for q in box((-4, 4), (0, high), -5, 'oak_planks') if not (q[0] == 3 and q[1] < 2) and not (q[0] in (-3, -2) and q[1] == 1)] + box((-3, -2), 1, -5, 'glass_pane') + box((-5, 5), -1, (-9, -5), 'grass_block')
+    return b + [[4, 2, 0, 'torch', {'torch_facing_direction': 'east'}], [-4, 2, 3, 'torch', {'torch_facing_direction': 'west'}]]
+def film_caught(out):
+    """New ways to be caught: into the ceiling, under the water, under the bed."""
+    parts = [];up = lambda t:2.05 * jerks(t, (.3, .12), (1.05, .38), (1.7, .35), (2.4, .15))
+    s = Script(cottage(4), .68, flash=.5);parts.append(s);say = dict(title='Поимки 0.7', text='В потолок')
+    s.victim('v', None, (C, 0, C), 0);s.cam((3.3, 1.5, 3.7), (C, 1.4, C), 58);s.run(.9, ((3.2, 1.5, 3.6), (C, 1.6, C)), **say);s.put('a', 'watcher', (C, 0, C), 180, pose='hoist');s.victim('v', 'hoist', (C, 0, C), 0)
+    for i in range(66):
+        y = up(i / 20);s.b['a']['p'][1] = y;s.v['v']['p'][1] = y;k = min(1, i / 40);s.cam((3.2 - .5 * k, 1.5, 3.6 - .5 * k), (C, 1.7 + y * .62, C), 58);s.run(.05, **say)
+    s.run(.7, fade=(1, 1))
+    pool = box((-6, 6), -7, (-6, 6), 'gravel') + box(-7, (-7, 0), (-6, 6), 'stone') + box(7, (-7, 0), (-6, 6), 'stone') + box((-6, 6), (-7, 0), -7, 'stone') + box((-6, 6), (-7, 0), 7, 'stone') + [[-3, -6, 2, 'sea_lantern'], [4, -6, -3, 'sea_lantern']] + box(-4, (-6, -4), -3, 'kelp') + box(3, (-6, -3), 4, 'kelp')
+    w = Script(pool, .55, flash=.8, fog=.12, vignette=.45);parts.append(w);say = dict(title='Поимки 0.7', text='На дно');w.cam((2.9, -1.2, 1.7), (C, -1.1, C), 62)
+    w.put('a', 'crawler', (C, -2.2, C), 0, pose='drown');w.victim('v', 'drown', (C, -2.2, C), 0)
+    for i in range(70):
+        y = -2.2 - 3 * min(1, max(0, (i / 20 - .45) / 2.7)) ** 1.2;w.b['a']['p'][1] = y;w.v['v']['p'][1] = y;w.cam((2.9, -1.1 - .3 * i / 70, 1.7), (C, y + 1.15, C), 62);w.run(.05, **say)
+    w.run(.6, fade=(1, 1))
+    b = Script(cottage() + [[0, 0, -2, 'red_bed', {'head_piece_bit': False, 'direction': 2}], [0, 0, -3, 'red_bed', {'head_piece_bit': True, 'direction': 2}]], .72, flash=.5);parts.append(b);say = dict(title='Поимки 0.7', text='Под кровать')
+    b.victim('v', None, (C, 0, -.25), 0);b.cam((2.9, 1.3, 2.), (C, .9, -.6), 56);b.run(1., **say);b.put('a', 'crawler', (C, 0, -1.5), 0, pose='under');b.victim('v', 'under', (C, 0, -.25), 0)
+    b.run(1.2, ((2.7, 1.2, 1.7), (C, .7, -.6)), **say);b.run(2.4, ((2.2, .75, 1.), (C, .35, -1.1)), **say);b.run(.6, fade=(1, 1));together(parts, out)
+def film_nights(out):
+    """The long scenes of 0.7."""
+    parts = []
+    # The dream: two rooms, a wall where the door was, somebody in the next room and a door which was never there.
+    leaf = lambda z, open_:[[-9, i, z, 'spruce_door', {'minecraft:cardinal_direction': 'west', 'upper_block_bit': i == 1, 'open_bit': open_}] for i in (0, 1)]
+    home = box((-8, 4), -1, (-4, 5), 'spruce_planks') + box((-8, 4), 3, (-4, 5), 'dark_oak_planks') + box(5, (0, 2), (-4, 5), 'oak_planks') + box((-8, 4), (0, 2), 6, 'oak_planks') + [q for q in box((-8, 4), (0, 2), -5, 'oak_planks') if not (q[0] in (1, 2) and q[1] == 1)] + box((1, 2), 1, -5, 'glass_pane')
+    home += [q for q in box(-2, (0, 2), (-4, 5), 'oak_planks') if not (q[2] in (1, 2) and q[1] < 2)] + [q for q in box(-9, (0, 2), (-4, 5), 'oak_planks') if not (q[2] == -2 and q[1] < 2)] + box((-12, -10), -1, -2, 'quartz_block') + box((-12, -10), 2, -2, 'quartz_block') + box((-12, -10), (0, 1), -3, 'quartz_block') + box((-12, -10), (0, 1), -1, 'quartz_block') + box(-13, (0, 1), -2, 'sea_lantern')
+    home += [[3, 0, 4, 'red_bed', {'head_piece_bit': True, 'direction': 0}], [3, 0, 3, 'red_bed', {'head_piece_bit': False, 'direction': 0}], [4, 2, -1, 'torch', {'torch_facing_direction': 'east'}], [-8, 2, 4, 'torch', {'torch_facing_direction': 'west'}]]
+    d = Script(home + leaf(-2, False), .8, flash=.5);parts.append(d);say = dict(title='Сон, который не кончился');d.cam((3.2, 1.1, 3.2), (1.8, 1.4, -4.5), 62);d.run(.7, fade=(1, 0), **say)
+    d.run(2.6, ((2.6, 1.6, 1.6), (1.9, 1.4, -4.6)), text='Проснулся. За окном ничего нет', **say);d.run(1.7, ((1.6, 1.6, 1.7), (-1.8, 1.3, 1.6)), text='По дому кто-то ходит', **say);d.put('a', 'double', (-4.4, 0, -1.6), 0, gait='stalk', pace=12)
+    d.run(3.6, ((1.1, 1.55, 1.5), (-3.6, 1.3, 1.4)), {'a': (-4.4, 0, 2.9)}, text='По дому кто-то ходит', **say);d.leave('a');d.cam((-3.4, 1.6, 2.2), (-8.4, 1.2, -1.2), 60);d.run(1.8, ((-4.6, 1.6, .6), (-8.8, 1.1, -1.5)), text='Дверь, которой у тебя нет', **say)
+    d.set(*[[-9, i, -2, 'air'] for i in (0, 1)]);d.run(1.9, ((-7.2, 1.6, -1.2), (-12, 1.1, -1.5)), text='Дверь, которой у тебя нет', sound=['♪ скрип двери'], **say);d.run(.5, ((-8.2, 1.6, -1.5), (-12.4, 1.1, -1.5)), fade=(0, 1), **say)
+    bed = [[0, 0, -2, 'red_bed', {'head_piece_bit': False, 'direction': 2}], [0, 0, -3, 'red_bed', {'head_piece_bit': True, 'direction': 2}]]
+    # In somebody else's bed. The body lies along +z, the pillow is at -z.
+    s = Script(cottage() + bed, .72, flash=.55);parts.append(s);say = dict(title='Он в твоей кровати');s.put('a', 'hollow', (C, .5625, -2.), 0, pose='tucked');s.cam((2.6, 1.6, 4.6), (C, .8, -1.6), 58)
+    s.run(3.2, ((1.6, 1.6, 1.8), (C, .75, -1.9)), text='Под одеялом кто-то лежит', **say);s.b['a'].update(pose='sit_up', turn=128);s.run(3.6, ((1.5, 1.6, 1.3), (C, 1.15, -1.8)), text='Садится. Голова поворачивается рывками', **say);s.run(1.2, ((1.3, 1.55, .4), (C, 1.3, -1.9)), **say);s.run(.4, fade=(1, 1))
+    # The small one.
+    lawn = box((-9, 9), -1, (-16, 6), 'grass_block') + sum([box(x, (0, 5), z, 'oak_log') + box((x - 2, x + 2), (5, 7), (z - 2, z + 2), 'oak_leaves') for x, z in ((-5, -6), (6, -9), (-4, -13), (3, -15), (7, -1))], [])
+    m = Script(lawn, .78, flash=.75);parts.append(m);say = dict(title='Маленький');m.put('a', 'small', (C, 0, -3.), 0, pose='beckon');m.cam((1.3, 1.6, 3.6), (C, .8, -3), 52)
+    m.run(2.6, ((.9, 1.5, 1.2), (C, .85, -3)), text='Зовёт поиграть', **say);m.run(1.3, ((.8, 1.45, .2), (C, .95, -3)), do={'a': dict(pose='laugh')}, text='Зовёт поиграть', **say);m.b['a']['yaw'] = 180
+    m.run(2.4, ((.8, 1.6, -4.6), (C, .9, -11)), {'a': (C, 0, -11.)}, do={'a': dict(pose='none', gait='skip', pace=32)}, text='Убегает вприпрыжку', **say);m.b['a']['yaw'] = 0;m.put('b', 'watcher', (1.55, 0, -11.), 0, pose='none');m.b['a'].update(pose='hand_up', gait='idle', pace=0)
+    m.run(3., ((1., 1.6, -5.8), (1.05, 1.7, -11)), text='Он был не один', **say);m.run(1.6, ((1., 1.6, -6.4), (1.05, 2.1, -11)), do={'b': dict(pose='smile')}, text='Он был не один', **say);m.run(.4, fade=(1, 1))
+    # The body over its own things.
+    y = Script(lawn, .72, flash=.8);parts.append(y);say = dict(title='Твоё тело');y.put('a', 'double', (C, 0, -3.), 180, pose='look_down');y.cam((1.8, 1.6, 3.4), (C, 1.1, -3), 52);y.run(2., ((1.2, 1.6, .6), (C, 1.3, -3)), text='Над твоими вещами стоишь ты', **say)
+    y.run(3.2, ((.9, 1.6, -.3), (C, 1.5, -3)), do={'a': dict(pose='owl')}, text='Поворачивается только голова', **say);y.run(1.6, ((1.4, 1.5, .2), (C, .6, -3)), do={'a': dict(pose='collapse')}, text='И складывается', **say);y.run(.7, **say);y.run(.3, fade=(1, 1))
+    # The passenger: a lake, a boat of two boards, two backs.
+    lake = box((-14, 14), -1, (-14, 14), 'water') + box((0, 0), 0, (-1, 1), 'spruce_slab');p = Script(lake, .74, flash=.7);parts.append(p);say = dict(title='Пассажир');p.victim('v', None, (C, .05, 1.1), 0);p.put('a', 'faceless', (C, .3, .1), 0, pose='hunch');p.cam((3.8, 1.9, 4.2), (C, .9, .6), 50)
+    p.run(3.6, ((2.5, 1.6, 3.4), (C, 1., .5)), text='Лодка просела. Сзади кто-то сидит', **say);p.v.pop('v');p.cam((C, 1.55, 1.5), (C, 1.2, .1), 74);p.run(.9, text='Не оборачивайся', **say);p.run(1., do={'a': dict(pose='scream')}, text='Не оборачивайся', **say);p.run(.4, fade=(1, 1))
+    # The hatch: a hole in the floor, the same room below, and somebody has gone to bed there.
+    low = box((-3, 3), -7, (-3, 3), 'spruce_planks') + box(-4, (-6, -2), (-3, 3), 'oak_planks') + box(4, (-6, -2), (-3, 3), 'oak_planks') + box((-3, 3), (-6, -2), -4, 'oak_planks') + box((-3, 3), (-6, -2), 4, 'oak_planks') + [q for q in box((-3, 3), -2, (-3, 3), 'dirt') if (q[0], q[2]) != (0, 1)]
+    low += [[-2, -6, -2, 'red_bed', {'head_piece_bit': True, 'direction': 1}], [-1, -6, -2, 'red_bed', {'head_piece_bit': False, 'direction': 1}], [2, -6, -3, 'chest', {'minecraft:cardinal_direction': 'south'}], [1, -6, -3, 'crafting_table'], [3, -4, 1, 'torch', {'torch_facing_direction': 'east'}]] + [[0, y, 1, 'ladder', {'facing_direction': 2}] for y in range(-6, -1)] + box((-1, 1), (-6, -2), 2, 'oak_planks')
+    top = [q for q in cottage() if (q[0], q[1], q[2]) != (0, -1, 1)];u = Script(top + low, .78, flash=.6);parts.append(u);say = dict(title='Люк, которого не было');u.cam((2.6, 1.7, 3.8), (C, -.6, 1.5), 60)
+    u.run(2.4, ((1.5, 1.7, 2.9), (C, -1.6, 1.4)), text='Вчера его здесь не было', **say);u.run(.3, fade=(0, 1), **say);u.cam((2.6, -4.2, 2.4), (.4, -5.4, -2.), 66);u.run(2.6, ((2., -4.3, 1.4), (.2, -5.5, -2.2)), text='Твои вещи. Все. Даже стоят так же', **say);u.run(.3, fade=(1, 1), sound=['♪ хлопнула крышка'], **say)
+    u.put('a', 'fracture', (-1., -5.4375, -1.5), 270, pose='tucked');u.run(1.9, ((1.7, -4.3, 1.), (-.6, -5.4, -1.8)), text='Кровать больше не пустая', **say);u.b['a'].update(pose='sit_up', turn=50);u.run(3.3, ((1.6, -4.3, .7), (-.8, -4.9, -1.6)), text='Кровать больше не пустая', **say);u.run(.4, fade=(1, 1))
+    # The siege.
+    shut = [[3, i, -5, 'spruce_door', {'minecraft:cardinal_direction': 'north', 'upper_block_bit': i == 1, 'open_bit': False}] for i in (0, 1)];h = Script(cottage() + shut, .8, flash=.35);parts.append(h);say = dict(title='Ночь осады');h.put('a', 'watcher', (3.5, 0, -6.3), 0, pose='rattle')
+    h.cam((.2, 1.7, -8.6), (3.2, 1.4, -5.4), 58);h.run(2.8, ((.8, 1.6, -7.9), (3.3, 1.5, -5.4)), text='Дёргает дверь', sound=['♪ дверная ручка'], **say);h.b['a'].update(pose='peep');h.b['a']['p'] = [-2., 0, -5.63];h.cam((.4, 1.6, 1.8), (-2., 1.4, -4.6), 56);h.run(2.8, ((-.6, 1.6, -.6), (-2., 1.5, -4.8)), text='Смотрит в окно', **say)
+    h.run(2.4, ((-1.3, 1.6, -2.2), (-2., 1.5, -4.8)), text='Он видит вас', **say);h.run(.5, fade=(0, 1), **say);together(parts, out)
+FILMS = {'nights': (film_nights, 'Долгие ночи.mp4'), 'caught': (film_caught, 'Новые поимки.mp4'), 'faces': (film_faces, 'Новые лица.mp4'), 'moves': (film_moves, 'Движение.mp4'), 'grips': (film_grips, 'Захваты.mp4'), 'door': (film_door, 'Кровать и дверь.mp4'), 'poses': (film_poses, 'Новые позы.mp4')}
 def board(names, out):
     """Storyboard: every pose at eight moments on a human and on a beast."""
     cells = []

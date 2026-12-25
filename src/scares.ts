@@ -42,24 +42,24 @@ export const scares: Happening[] = [];
 export const scare = (h: Happening) => void scares.push(h);
 
 // blow: in how many ticks the thing itself happens, if that is not at once.
-const hit = (c: Ctx, name: Sting, at?: V, blow?: number) => sting(c.p, c.r.m.soft, name, at, blow);
-const mutter = (c: Ctx, s: string) => c.p.sendMessage("§8§o" + s);
-const flat = (a: V, b: V) => Math.hypot(a.x - b.x, a.z - b.z);
+export const hit = (c: Ctx, name: Sting, at?: V, blow?: number) => sting(c.p, c.r.m.soft, name, at, blow);
+export const mutter = (c: Ctx, s: string) => c.p.sendMessage("§8§o" + s);
+export const flat = (a: V, b: V) => Math.hypot(a.x - b.x, a.z - b.z);
 const swung = (c: Ctx, yaw: number) => Math.abs(((c.p.getRotation().y - yaw + 540) % 360) - 180);
 // Knew and did it anyway, or did it and will know from now on.
-const lesson = (c: Ctx, id: RuleId) => (knows(c.r, id) ? broke(c.p, c.r, id) : teach(c.p, c.r, id));
-const again = (c: Ctx, id: string) => c.r.k.seen[id] !== undefined;
-const away = (c: Ctx, min = 12, max = 20) => lookout(c.p, false) ?? approachSpot(c.p, min, max);
-const wet = (c: Ctx) => c.p.isInWater;
-const braver = (c: Ctx, n: number) => void (c.r.k.brave += (1 - c.r.k.brave) * n);
-function dust(c: Ctx, v: V, n = 3, wide = 0.5) {
+export const lesson = (c: Ctx, id: RuleId) => (knows(c.r, id) ? broke(c.p, c.r, id) : teach(c.p, c.r, id));
+export const again = (c: Ctx, id: string) => c.r.k.seen[id] !== undefined;
+export const away = (c: Ctx, min = 12, max = 20) => lookout(c.p, false) ?? approachSpot(c.p, min, max);
+export const wet = (c: Ctx) => c.p.isInWater;
+export const braver = (c: Ctx, n: number) => void (c.r.k.brave += (1 - c.r.k.brave) * n);
+export function dust(c: Ctx, v: V, n = 3, wide = 0.5) {
   for (let i = 0; i < n; i++)
     try {
       c.p.spawnParticle("minecraft:falling_dust_gravel_particle", add(v, (Math.random() - 0.5) * wide, 0, (Math.random() - 0.5) * wide));
     } catch {}
 }
 // One closing of the eyes. With the soft setting he dissolves instead.
-function* vanish(c: Ctx, e: Entity): Script {
+export function* vanish(c: Ctx, e: Entity): Script {
   if (!e.isValid) return;
   if (!hidden(c.p, e)) {
     if (c.r.m.soft) {
@@ -100,7 +100,7 @@ function wall(c: Ctx, from: V, range = 4) {
     }
 }
 // Straight at the player, and the light goes out at the last step. Nothing touches him.
-function* charge(c: Ctx, e: Entity): Script {
+export function* charge(c: Ctx, e: Entity): Script {
   const { p, r } = c;
   style(e, "rush");
   hit(c, "chase", e.location);
@@ -121,7 +121,7 @@ function* charge(c: Ctx, e: Entity): Script {
   hit(c, "breath", back(p, 1));
 }
 // Runs away the way nobody runs. Sometimes there is no corner, then a wall will do.
-function* flee(c: Ctx, e: Entity, max = 34): Script {
+export function* flee(c: Ctx, e: Entity, max = 34): Script {
   if (!e.isValid) return;
   style(e, "rush");
   const w = rnd(2) ? wall(c, e.location) : undefined;
@@ -155,7 +155,7 @@ function* flee(c: Ctx, e: Entity, max = 34): Script {
 // ─── The bed ──────────────────────────────────────────────────────────────────────────────────────────────
 
 // Where the pillow is and which way the feet point.
-function lair(c: Ctx) {
+export function lair(c: Ctx) {
   const v = locate(c.d, "bed", c.p.location, 3, 2)[0],
     b = v && block(c.d, v);
   if (!b) return;
@@ -169,7 +169,7 @@ function lair(c: Ctx) {
   if (![0, -1].every((k) => passes(c.d, add(head, x * k, 1, z * k)))) return;
   return { head: center(head), x: -x, z: -z };
 }
-const woke = (c: Ctx) => c.r.moment?.place === "wake" && c.r.moment.until > c.r.now;
+export const woke = (c: Ctx) => c.r.moment?.place === "wake" && c.r.moment.until > c.r.now;
 scare({
   id: "paralysis",
   title: "Сонный паралич",
@@ -501,7 +501,7 @@ function near(c: Ctx, type: string, range: number) {
   }
 }
 // An even beat, almost a second between the blows, so anybody can count.
-function* beat(c: Ctx, at: V, n: number, stop: () => boolean): Generator<number, number, void> {
+export function* beat(c: Ctx, at: V, n: number, stop: () => boolean): Generator<number, number, void> {
   const metal = iron(c, at);
   for (let i = 1; i <= n; i++) {
     sound(c.p, metal ? "hit" : "tap", add(at, 0, 1), metal ? 0.55 : 0.62, 1.3);
@@ -513,7 +513,7 @@ function* beat(c: Ctx, at: V, n: number, stop: () => boolean): Generator<number,
   return n;
 }
 const inside = (c: Ctx) => c.inHome || cover(c.p, 7) > 0;
-const thing = (id: string, n: number) => {
+export const thing = (id: string, n: number) => {
   try {
     return new ItemStack(id, n);
   } catch {
@@ -534,7 +534,7 @@ const goods: [string, number, number, number][] = [
   ["minecraft:golden_apple", 1, 1, 2],
   ["minecraft:diamond", 1, 2, 2],
 ];
-function present() {
+export function present() {
   const out: ItemStack[] = [],
     list = goods.slice();
   for (let i = 0; i < 2 + rnd(2); i++) {
@@ -546,7 +546,7 @@ function present() {
   }
   return out;
 }
-function letter(c: Ctx) {
+export function letter(c: Ctx) {
   const x = nextPage(c.r, c);
   if (x) return pageItem(x.id);
   const s = new ItemStack("minecraft:paper", 1);

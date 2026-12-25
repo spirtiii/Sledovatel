@@ -22,6 +22,8 @@ game() { run python3 tests/engine.py --server "$server" "$@"; }
 game --seconds 90 motion replica dialog restart
 game --seconds 180 hunt:open hunt:cupboard hunt:lure hunt:home
 game --seconds 90 chat ending sound start lore
+game --seconds 240 nights:grips nights:0/3 nights:1/3 nights:2/3
+game --seconds 330 nights:siege.close nights:siege.dark nights:siege.open nights:siege.out+flee
 game --seconds 90 acrobat acrobat:follow acrobat:look acrobat:early
 game --seconds 170 acrobat:cave acrobat:pillar scares:0/8 scares:1/8
 if [ "${CHAT_BETA:-1}" = "1" ]; then game --seconds 60 --beta chat:beta; fi
@@ -35,6 +37,8 @@ if [ "${1:-}" = "full" ]; then
   game --seconds 110 days:1-6 days:7-12 days:13-19 days:20-26 days:26-32
   game --seconds 100 scenes:0/2 scenes:1/2
   game --seconds 170 hunt:wall hunt:bush
+  game --seconds 330 nights:0/3:soft nights:1/3:soft nights:2/3:soft nights:0/2:hard nights:1/2:hard
+  game --seconds 330 nights:0/2:abort nights:1/2:abort nights:0/2:clean nights:1/2:clean nights:siege.open:hard nights:siege.close:soft
   game --seconds 170 $(for i in 2 3 4 5 6 7; do echo "scares:$i/8"; done)
 fi
 [ $failed = 0 ] && echo "Всё прошло." || echo "Есть ошибки, журналы в testlog/."

@@ -11,7 +11,7 @@ const shells = {
     const signal = new Proxy({}, { get: () => ({ subscribe() {} }) });
     world.afterEvents = signal; world.beforeEvents = signal; system.beforeEvents = signal; system.afterEvents = signal;
     export const SignSide = { Front: "Front", Back: "Back" };
-    export const GameMode = {}, EasingType = {}, EntityDamageCause = {}, InputPermissionCategory = {}, EquipmentSlot = {}, CommandPermissionLevel = {}, CustomCommandParamType = {}, CustomCommandStatus = {}, WeatherType = {}, Direction = {};
+    export const GameMode = {}, EasingType = {}, EntityDamageCause = {}, InputPermissionCategory = {}, EquipmentSlot = {}, CommandPermissionLevel = {}, CustomCommandParamType = {}, CustomCommandStatus = {}, WeatherType = {}, Direction = {}, StructureSaveMode = {}, TicksPerDay = 24000;
   `,
   "@minecraft/server-ui": `export class ActionFormData {} export class ModalFormData {}`,
 };

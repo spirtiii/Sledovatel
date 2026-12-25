@@ -11,6 +11,7 @@ import type { Place } from "./events.js";
 import { hostile, pets } from "./happenings.js";
 import { add, block, dist, floor, inside } from "./house.js";
 import { hunt, material, noise, onSurvive } from "./hunt.js";
+import { fetch } from "./loan.js";
 import { cameHome, fade, habit, learn, note, react, usualReturn } from "./memory.js";
 import { menu, paper } from "./menu.js";
 import { advance, closeDoors, form, halt, id, pose } from "./motion.js";
@@ -52,7 +53,7 @@ function autoEvent(p: Player, r: Run) {
   if (n >= 7 && m.hunted !== today() && m.ending !== 4 && k.calm <= 0 && Math.random() < chance)
     if (hunt(p, r, k.anger > 70 ? "rage" : "game", true)) return;
   const c = scene(p, r),
-    due = ["returned", "revenge", "bedside", "sleep_talk", "late", "warned"].map(find).find((h) => h && possible(c, h));
+    due = ["returned", "revenge", "bedside", "sleep_talk", "late", "warned", "your_body", "passenger", "siege"].map(find).find((h) => h && possible(c, h));
   if (due && rnd(4) && start(p, r, due)) return;
   const roll = rnd(100);
   if (roll < 58 && play(p, r, c)) return;
@@ -164,13 +165,15 @@ function tick(p: Player, r: Run) {
   if (r.slept && !p.isSleeping) occasion(p, r, "wake");
   if (p.isSleeping && !r.slept) note(k, "bed", a, today(), 2);
   // autoEvent is silent while the player sleeps, so what belongs to the bed is tried at the moment of lying down.
-  if (p.isSleeping && !r.slept && !m.quiet && m.auto && r.mode === "idle" && !r.busy && !r.ask && r.hushed <= r.now && k.away <= today() && !rnd(4)) {
-    const h = find(pick(["paralysis", "paralysis", "bed_drag"]));
-    if (h && possible(scene(p, r), h)) start(p, r, h);
+  if (p.isSleeping && !r.slept && !m.quiet && m.auto && r.mode === "idle" && !r.busy && !r.ask && r.hushed <= r.now && k.away <= today() && !rnd(3)) {
+    const c = scene(p, r),
+      list = ["paralysis", "paralysis", "bed_drag", "dream", "dream"].map(find).filter((h) => h && possible(c, h));
+    if (list.length) start(p, r, pick(list)!);
   }
   r.slept = p.isSleeping;
   if (r.now % 5 === 0) {
-    if (!m.quiet) study(p, r, held);
+    // What he does in a dream is not a habit, and the house there is not his.
+    if (!m.quiet && r.play?.id !== "dream") study(p, r, held);
     if (!m.quiet && r.mode === "idle" && !p.isSleeping && r.hushed <= r.now)
       ambience(p, { day: dateOf(r), dark: dark(), deep: a.y < 52, home: r.home, tension: k.tension, calm: k.calm > 0 || k.away > today(), soft: m.soft });
     if (overdue(p, r) && r.mode === "idle") r.next = Math.min(r.next, r.now + 5);
@@ -275,6 +278,7 @@ world.afterEvents.playerSpawn.subscribe(({ player: p, initialSpawn }) => {
     rest(r);
     return;
   }
+  fetch(p);
   greet(p, r);
   r.rain = raining;
 });
@@ -290,7 +294,11 @@ world.beforeEvents.playerLeave.subscribe(({ player: p }) => {
 world.afterEvents.entityDie.subscribe(({ deadEntity: e }) => {
   if (e.typeId !== "minecraft:player") return;
   const r = sessions.get(e.id);
-  if (r) rest(r);
+  if (!r) return;
+  rest(r);
+  try {
+    if (/overworld/.test(e.dimension.id)) r.fallen = { p: e.location, at: r.now };
+  } catch {}
 });
 let raining = false;
 world.afterEvents.weatherChange.subscribe(({ dimension, newWeather }) => {

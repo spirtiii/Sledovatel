@@ -34,11 +34,11 @@ r = subprocess.run(["node", "-e", script, str(out / f"Skin{suffix}.html"), str(P
 assert r.returncode == 0, r.stderr
 assert r.stdout.strip() == ("Echo-ChatBeta-Personal" if suffix else "Echo-Personal") + ".mcaddon", r.stdout
 ids = {}
-for f in [out / f"Echo-0.6{suffix}.mcaddon", Path("personal.mcaddon")]:
+for f in [out / f"Echo-0.7{suffix}.mcaddon", Path("personal.mcaddon")]:
     with zipfile.ZipFile(f) as z:
         assert not z.testzip()
         assert sorted(z.namelist()) == ["Echo_BP.mcpack", "Echo_RP.mcpack"], z.namelist()
-        version = [0, 6, 8 + (2 if suffix else 0) + (f.name == "personal.mcaddon")]
+        version = [0, 7, (2 if suffix else 0) + (f.name == "personal.mcaddon")]
         for k in ("BP", "RP"):
             with zipfile.ZipFile(io.BytesIO(z.read(f"Echo_{k}.mcpack"))) as sub:
                 assert not sub.testzip()

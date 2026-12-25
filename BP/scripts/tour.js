@@ -1,4 +1,4 @@
-import { Player, system, world } from "@minecraft/server";
+import { ItemStack, Player, system, world } from "@minecraft/server";
 import { ceiling, climbOver, cling, creep, drop, leap, mount, scale } from "./acrobat.js";
 import { sting } from "./atmosphere.js";
 import { haunt, mirror, watch } from "./actor.js";
@@ -10,7 +10,7 @@ import { rules } from "./rules.js";
 import { seize } from "./cinema.js";
 import { add, block, bounds, dist } from "./house.js";
 import { face, form, gait, id, openDoor, pose } from "./motion.js";
-import { gaits, poses } from "./poses.js";
+import { able, gaits, poses } from "./poses.js";
 import { rest, save, spawn, state, today } from "./run.js";
 import { back, scene, walkTo } from "./stagecraft.js";
 import { openLine } from "./talk.js";
@@ -28,6 +28,7 @@ export const forms = [
     [11, "Пустая маска"],
     [12, "Привратник"],
     [13, "Безликий"],
+    [14, "Маленький"],
 ];
 export const poseNames = {
     none: "стоит", peek_left: "выглядывает слева", peek_right: "выглядывает справа", tilt: "наклоняет голову", snap: "дёргает головой", listen: "слушает", scan: "осматривает",
@@ -39,9 +40,10 @@ export const poseNames = {
     wring: "заламывает руки", clap: "хлопает", broken: "сломан", flicker: "рябит", leap: "прыжок", land: "приземлился", cling: "на потолке", cling_stare: "смотрит с потолка", drop: "падает",
     peek_down: "свесился сверху", climb_over: "переваливается через край", burst: "влетает в дверь", grab: "хватает", crush: "сдавливает голову", neck: "сворачивает шею", maul: "валит с ног", pull: "тащит за собой",
     reach_up: "рука из пола", mount: "сидит на груди", lean: "нависает", whip: "резко оборачивается", smile: "улыбка", twitch: "дёргается", sway: "качается", crawl_out: "вылезает", headless: "голова в руках", rage: "ярость",
+    hoist: "утаскивает в потолок", drown: "топит", under: "тянет под кровать", tucked: "спит в чужой кровати", sit_up: "садится в кровати", hunch: "сидит за спиной в лодке", collapse: "падает, как тряпичный", hand_up: "держит за руку", rattle: "дёргает ручку двери", peep: "заглядывает в низкое окно",
 };
 const gaitNames = {
-    idle: "дышит", walk: "идёт", run: "бежит", sneak: "крадётся", crawl: "ползёт", climb: "лезет по лестнице", swim: "плывёт", rush: "несётся на тебя", wall: "по стене", ceiling: "по потолку", stalk: "подкрадывается", jump: "прыгает",
+    idle: "дышит", walk: "идёт", run: "бежит", sneak: "крадётся", crawl: "ползёт", climb: "лезет по лестнице", swim: "плывёт", rush: "несётся на тебя", wall: "по стене", ceiling: "по потолку", stalk: "подкрадывается", jump: "прыгает", skip: "бежит вприпрыжку",
 };
 // Clinging needs a ceiling, so these are shown one block under the beam above the stage.
 const upside = new Set(["cling", "cling_stare", "peek_down", "ceiling"]);
@@ -53,7 +55,7 @@ const acts = [
 export const stage = v(0.5, G + 2, -37.5);
 const beam = 5;
 const show = { form: 3, act: 0, loop: false, left: 0 };
-const exhibits = forms.map(([n, name], i) => ({ form: n, at: v(-38.5 + i * 4, G + 1, -4.5), yaw: 0, step: i, name }));
+const exhibits = forms.map(([n, name], i) => ({ form: n, at: v(-46.5 + i * 4, G + 1, -4.5), yaw: 0, step: i, name }));
 let figure;
 function place(n, at, yaw, name) {
     const e = world.getDimension("overworld").spawnEntity(id, at);
@@ -63,7 +65,9 @@ function place(n, at, yaw, name) {
     return e;
 }
 function perform(step = 0) {
-    show.act = (show.act + step + acts.length) % acts.length;
+    do
+        show.act = (show.act + step + acts.length) % acts.length;
+    while (!able(forms[show.form][0], acts[show.act].pose ?? "none") && (step || (step = 1)));
     const a = acts[show.act], name = forms[show.form][1], at = upside.has(a.gait ?? a.pose ?? "") ? add(stage, 0, beam - 1) : stage;
     if (figure?.isValid && dist(figure.location, at) > 1) {
         figure.remove();
@@ -142,6 +146,13 @@ const tips = {
     hand: "Постой на месте.",
     backs: "Оглянись вокруг.",
     under_water: "Поплавай и посмотри вниз.",
+    dream: "Ты уснул дома. Проснёшься не там. Найди дверь, которой у тебя нет.",
+    siege: "Закрывай двери, которые он откроет. Здесь ночь длится три минуты.",
+    bed_guest: "Зайди в дом и посмотри на кровать.",
+    hatch: "Поищи в полу дома люк. Спустись по лестнице.",
+    small_one: "Он зовёт поиграть. Иди за ним — или стой.",
+    your_body: "Здесь ты умер. Вещи лежат за спиной, в лесу.",
+    passenger: "Плыви. И не оглядывайся. Или оглянись.",
 };
 // Puts the player where the scene looks best, then starts it like the diary does.
 export function scenery(event, at, yaw, prepare) {
@@ -183,15 +194,31 @@ const seek = (p, r) => {
     p.sendMessage("§7◇ Он считает. Спрячься: в доме, за деревьями, за стеной. Присядь и не двигайся.");
     system.runTimeout(() => p.isValid && hunt(p, r), 10);
 };
-const grab = (kind) => (p, r) => {
+const grab = (kind, at = v(56.5, G, 20.5), yaw = 180) => (p, r) => {
     rest(r);
-    p.teleport(v(56.5, G, 20.5), { rotation: { x: 0, y: 180 } });
+    p.teleport(at, { rotation: { x: 0, y: yaw } });
     system.runTimeout(() => {
         if (!p.isValid)
             return;
         const e = spawn(p, r, kind === "crush" ? 0 : kind === "neck" ? 12 : kind === "maul" ? 1 : 11, back(p, 1.6), "event", 30);
         r.play = { id: "tour", g: (function* () { yield* seize(scene(p, r), e, kind, { lethal: false }); })(), wake: r.now, end: r.now + 90 };
     }, 10);
+};
+// Death is only told about here, the things are real.
+const grave = v(56.5, G, -21.5);
+const fell = (p, r) => {
+    const d = p.dimension;
+    for (const e of d.getEntities({ type: "minecraft:item", location: grave, maxDistance: 5 }))
+        e.remove();
+    for (const s of ["bread", "stone_sword", "torch"])
+        d.spawnItem(new ItemStack("minecraft:" + s, 1), add(grave, Math.random() - 0.5, 0.4, Math.random() - 0.5)).clearVelocity();
+    r.fallen = { p: grave, at: r.now };
+};
+const embark = (p) => {
+    const d = p.dimension;
+    for (const e of d.getEntities({ type: "minecraft:boat", location: pond, maxDistance: 24 }))
+        e.remove();
+    d.spawnEntity("minecraft:boat", add(pond, 0.5, 0, 0.5)).getComponent("minecraft:rideable")?.addRider(p);
 };
 // Everything he can do with his legs and arms, on one track in front of the spectator.
 const lane = (x, y = 0) => v(x + 0.5, G + y, -15.5);
@@ -255,7 +282,7 @@ function law(p, r) {
 const soundRow = (title, name) => [title, (p, r) => sting(p, r.m.soft, name, add(p.location, 0, 0, 3))];
 export const zones = [
     { id: "hub", title: "Площадь", about: "Кнопка переносит к залу. Кнопка «Площадь» в каждом зале возвращает сюда.", at: v(0.5, G, 7.5), yaw: 180, rows: [] },
-    { id: "forms", title: "Кто он", about: "Семь обличий", at: v(-26.5, G, 3.5), yaw: 180, rows: [] },
+    { id: "forms", title: "Кто он", about: "Восемь обличий", at: v(-32.5, G, 3.5), yaw: 180, rows: [] },
     {
         id: "stage",
         title: "Все анимации",
@@ -317,6 +344,22 @@ zones.push({
         ["Прятки", seek],
     ],
 }, {
+    id: "nights",
+    title: "Долгие ночи",
+    about: "Длинные сцены. Не спеши",
+    at: v(9.5, G, 34.5),
+    yaw: 180,
+    panel: v(2, G + 1, 31),
+    rows: [
+        ["Сон", scenery("dream", inBed, 0, own)],
+        ["Ночь осады", scenery("siege", inHouse, 0, own)],
+        ["Он в кровати", scenery("bed_guest", v(31.5, G, 27.5), 180, own)],
+        ["Люк", scenery("hatch", inHouse, 0, own)],
+        ["Маленький", scenery("small_one", inWood, 180)],
+        ["Твоё тело", scenery("your_body", inWood, 0, fell)],
+        ["Пассажир", scenery("passenger", v(pond.x + 0.5, G, pond.z + 0.5), 180, embark)],
+    ],
+}, {
     id: "cave",
     title: "Пещера",
     about: "Смотри на потолок",
@@ -370,6 +413,9 @@ zones.push({
         ["Шея", grab("neck")],
         ["Сбил с ног", grab("maul")],
         ["Утащил", grab("drag")],
+        ["В потолок", grab("hoist", inHouse, 0)],
+        ["Под воду", grab("drown", v(pond.x + 0.5, G - 1, pond.z + 0.5), 180)],
+        ["Под кровать", grab("under", v(28.5, G, 18.5), 0)],
     ],
 }, {
     id: "sounds",
@@ -429,10 +475,10 @@ const go = (z) => (p, r) => {
 export function board() {
     const out = [];
     zones.slice(1).forEach((z, i) => {
-        out.push({ at: v(-11 + i * 2, G + 1, 0), title: z.title, run: go(z) });
+        out.push({ at: v(-12 + i * 2, G + 1, 0), title: z.title, run: go(z) });
         if (z.panel)
             z.rows.forEach(([title, run], j) => out.push({ at: add(z.panel, j * 2), title, run }));
-        out.push({ at: z.panel ? add(z.panel, z.rows.length * 2 + 1) : add({ x: Math.floor(z.at.x), y: G + 1, z: Math.floor(z.at.z) }, 12, 0, -3), title: "Площадь", run: go(zones[0]), home: true });
+        out.push({ at: z.panel ? add(z.panel, z.rows.length * 2 + 1) : add({ x: Math.floor(z.at.x), y: G + 1, z: Math.floor(z.at.z) }, 17, 0, -3), title: "Площадь", run: go(zones[0]), home: true });
     });
     return out;
 }

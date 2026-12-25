@@ -1,7 +1,7 @@
 import { Entity, Player, Vector3 as V } from "@minecraft/server";
 import { sting, tremble } from "./atmosphere.js";
 import { passes, standing } from "./cells.js";
-import { fate, held, Kill, seize, whip } from "./cinema.js";
+import { fate, held, Kill, manner, seize, whip } from "./cinema.js";
 import type { Action } from "./dialogue.js";
 import { find, start, tickEvent } from "./director.js";
 import { anchor, nearby, perform, sidePoint } from "./encounter.js";
@@ -243,9 +243,9 @@ function punish(p: Player, r: Run) {
 }
 // The hunt is over: first the picture, then the verdict.
 function capture(p: Player, r: Run) {
-  const e = r.actor,
-    kind: Kill = r.hunt?.kind === "rage" ? "maul" : pick(["crush", "crush", "neck"] as const);
+  const e = r.actor;
   if (!e?.isValid || !own(e)) return faceFlash(p, r, true);
+  const kind: Kill = r.hunt?.kind === "rage" ? "maul" : manner(scene(p, r), e);
   r.hunt = undefined;
   r.act = undefined;
   r.mode = "event";

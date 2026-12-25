@@ -2,6 +2,7 @@ import { arena, check, cmd, fill, log, note, over, player, set, wait, Y } from "
 import { house } from "./replica.js";
 import { bounds, dist, add, block } from "../house.js";
 import { events, possible, start } from "../director.js";
+import { nights } from "../nights.js";
 import { scene } from "../stagecraft.js";
 import { rest, state, today } from "../run.js";
 import { cameHome, note as remember, learn } from "../memory.js";
@@ -120,8 +121,8 @@ function mindset(p, r, o, h) {
   if (["bedside", "sleep_talk"].includes(h.id)) r.moment = { place: "wake", until: r.now + 68 };
 }
 let touch = true;
-// These need a sleeping player or deep water. The suite "scares" lies down and dives for them.
-const elsewhere = ["paralysis", "bed_drag", "under_water"];
+// These need a sleeping player or deep water. The suite "scares" lies down and dives for them, "nights" plays the long ones.
+const elsewhere = ["paralysis", "bed_drag", "under_water", ...nights.map((h) => h.id)];
 // Nobody can look round a corner in the middle of a meadow.
 const first = { corner: "door", inside_door: "inside" };
 // They hold on to a wall, a ceiling, a trunk or the water on purpose.

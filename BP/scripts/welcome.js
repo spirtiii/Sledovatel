@@ -15,7 +15,7 @@ export function greet(p, r) {
     r.m.greeted = true;
     give(p);
     save(p, r);
-    later(30, () => p.sendMessage("§6Следователь 0.6 работает.§r\n§7◇ Дневник у тебя в инвентаре. Возьми его в руку и нажми «Открыть».\n◇ " + chat + "\n◇ Играй на копии мира."));
+    later(30, () => p.sendMessage("§6Следователь 0.7 работает.§r\n§7◇ Дневник у тебя в инвентаре. Возьми его в руку и нажми «Открыть».\n◇ " + chat + "\n◇ Играй на копии мира."));
     // Somebody with the same name has joined. Nobody has left.
     later(900 + rnd(500), () => {
         if (r.mode !== "idle" || r.m.quiet)

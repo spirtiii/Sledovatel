@@ -17,17 +17,17 @@ import { approachSpot, behindView, gaze, hiding, lookout } from "./stalking.js";
 export const scares = [];
 export const scare = (h) => void scares.push(h);
 // blow: in how many ticks the thing itself happens, if that is not at once.
-const hit = (c, name, at, blow) => sting(c.p, c.r.m.soft, name, at, blow);
-const mutter = (c, s) => c.p.sendMessage("§8§o" + s);
-const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const hit = (c, name, at, blow) => sting(c.p, c.r.m.soft, name, at, blow);
+export const mutter = (c, s) => c.p.sendMessage("§8§o" + s);
+export const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const swung = (c, yaw) => Math.abs(((c.p.getRotation().y - yaw + 540) % 360) - 180);
 // Knew and did it anyway, or did it and will know from now on.
-const lesson = (c, id) => (knows(c.r, id) ? broke(c.p, c.r, id) : teach(c.p, c.r, id));
-const again = (c, id) => c.r.k.seen[id] !== undefined;
-const away = (c, min = 12, max = 20) => lookout(c.p, false) ?? approachSpot(c.p, min, max);
-const wet = (c) => c.p.isInWater;
-const braver = (c, n) => void (c.r.k.brave += (1 - c.r.k.brave) * n);
-function dust(c, v, n = 3, wide = 0.5) {
+export const lesson = (c, id) => (knows(c.r, id) ? broke(c.p, c.r, id) : teach(c.p, c.r, id));
+export const again = (c, id) => c.r.k.seen[id] !== undefined;
+export const away = (c, min = 12, max = 20) => lookout(c.p, false) ?? approachSpot(c.p, min, max);
+export const wet = (c) => c.p.isInWater;
+export const braver = (c, n) => void (c.r.k.brave += (1 - c.r.k.brave) * n);
+export function dust(c, v, n = 3, wide = 0.5) {
     for (let i = 0; i < n; i++)
         try {
             c.p.spawnParticle("minecraft:falling_dust_gravel_particle", add(v, (Math.random() - 0.5) * wide, 0, (Math.random() - 0.5) * wide));
@@ -35,7 +35,7 @@ function dust(c, v, n = 3, wide = 0.5) {
         catch { }
 }
 // One closing of the eyes. With the soft setting he dissolves instead.
-function* vanish(c, e) {
+export function* vanish(c, e) {
     if (!e.isValid)
         return;
     if (!hidden(c.p, e)) {
@@ -82,7 +82,7 @@ function wall(c, from, range = 4) {
         }
 }
 // Straight at the player, and the light goes out at the last step. Nothing touches him.
-function* charge(c, e) {
+export function* charge(c, e) {
     const { p, r } = c;
     style(e, "rush");
     hit(c, "chase", e.location);
@@ -107,7 +107,7 @@ function* charge(c, e) {
     hit(c, "breath", back(p, 1));
 }
 // Runs away the way nobody runs. Sometimes there is no corner, then a wall will do.
-function* flee(c, e, max = 34) {
+export function* flee(c, e, max = 34) {
     if (!e.isValid)
         return;
     style(e, "rush");
@@ -148,7 +148,7 @@ function* flee(c, e, max = 34) {
 }
 // ─── The bed ──────────────────────────────────────────────────────────────────────────────────────────────
 // Where the pillow is and which way the feet point.
-function lair(c) {
+export function lair(c) {
     const v = locate(c.d, "bed", c.p.location, 3, 2)[0], b = v && block(c.d, v);
     if (!b)
         return;
@@ -162,7 +162,7 @@ function lair(c) {
         return;
     return { head: center(head), x: -x, z: -z };
 }
-const woke = (c) => c.r.moment?.place === "wake" && c.r.moment.until > c.r.now;
+export const woke = (c) => c.r.moment?.place === "wake" && c.r.moment.until > c.r.now;
 scare({
     id: "paralysis",
     title: "Сонный паралич",
@@ -513,7 +513,7 @@ function near(c, type, range) {
     }
 }
 // An even beat, almost a second between the blows, so anybody can count.
-function* beat(c, at, n, stop) {
+export function* beat(c, at, n, stop) {
     const metal = iron(c, at);
     for (let i = 1; i <= n; i++) {
         sound(c.p, metal ? "hit" : "tap", add(at, 0, 1), metal ? 0.55 : 0.62, 1.3);
@@ -526,7 +526,7 @@ function* beat(c, at, n, stop) {
     return n;
 }
 const inside = (c) => c.inHome || cover(c.p, 7) > 0;
-const thing = (id, n) => {
+export const thing = (id, n) => {
     try {
         return new ItemStack(id, n);
     }
@@ -548,7 +548,7 @@ const goods = [
     ["minecraft:golden_apple", 1, 1, 2],
     ["minecraft:diamond", 1, 2, 2],
 ];
-function present() {
+export function present() {
     const out = [], list = goods.slice();
     for (let i = 0; i < 2 + rnd(2); i++) {
         let k = Math.random() * list.reduce((n, g) => n + g[3], 0);
@@ -558,7 +558,7 @@ function present() {
     }
     return out;
 }
-function letter(c) {
+export function letter(c) {
     const x = nextPage(c.r, c);
     if (x)
         return pageItem(x.id);

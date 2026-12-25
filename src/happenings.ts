@@ -6,7 +6,7 @@ import { whip } from "./cinema.js";
 import { feel, quote } from "./dialogue.js";
 import { add, block, dist, floor, mid } from "./house.js";
 import { clock, favourite, spots, usualReturn } from "./memory.js";
-import { ahead, face, form, gait, glance, go, halt, openDoor, pose, prop, sight, slide, spot, style } from "./motion.js";
+import { ahead, face, form, gait, glance, go, halt, openDoor, pose, prop, relocate, sight, slide, spot, style } from "./motion.js";
 import type { Pose } from "./poses.js";
 import { wrap } from "./replica.js";
 import { broke } from "./rules.js";
@@ -32,6 +32,7 @@ import {
   locate,
   on,
   steps,
+  peer,
   still,
   under,
   until,
@@ -1091,7 +1092,9 @@ event({
         v = foothold(c.d, add(center(g), ((g.x + 0.5 - h.x) / k) * 1.3, -1, ((g.z + 0.5 - h.z) / k) * 1.3), 0.5);
       if (!v || footing(c.d, v) !== "land" || dist(v, center(g)) > 2.8 || !behindView(c.p, v)) continue;
       const e = enter(c, pick([13, 0, 11]), v);
-      act(c, e, "press", 60);
+      const s = peer(c, e, add(center(g), 0, 0.5), v);
+      if (s.at) relocate(e, s.at);
+      act(c, e, s.pose, 60);
       if (!(yield* until(() => watched(c.p, e, 0.93), 120))) {
         sound(c.p, "pane", center(g), 0.6, 1);
         if (!(yield* until(() => watched(c.p, e, 0.93), 40))) {
@@ -1101,7 +1104,8 @@ event({
       }
       noticed(c, e);
       yield 4;
-      pose(e, "smile", 2);
+      // Whoever crouches keeps his face where it is seen.
+      if (s.pose === "press") pose(e, "smile", 2);
       yield 7;
       // Sinks below the sill. Nobody runs away.
       pose(e, "sink");

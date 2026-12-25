@@ -13,12 +13,12 @@ import { BlockVolume, ItemStack, system, world, GameMode, InputPermissionCategor
 
 // Every sudden scene is played by a simulated player who does the right thing, the wrong thing or leaves in the middle.
 // argument: name+name:options   options: soft, hard, clean, abort. Without names — all of them; part/parts takes a share.
-const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const natural = ["air", "grass_block", "dirt", "stone", "oak_leaves", "deepslate", "water", "flowing_water"].map((s) => "minecraft:" + s);
-const film = new Map();
+export const film = new Map();
 let wrapped = false;
 // The camera and the commands of the player are watched from outside.
-function watchCamera(p) {
+export function watchCamera(p) {
   const rec = { shots: [], fades: [], heard: [], clears: 0, shakes: 0 };
   film.set(p.id, rec);
   if (wrapped) return;
@@ -44,17 +44,18 @@ function watchCamera(p) {
 }
 const region = (o) => new BlockVolume({ x: o.x - 32, y: Y - 1, z: o.z - 32 }, { x: o.x + 32, y: Y + 12, z: o.z + 32 });
 const deep = (o) => new BlockVolume({ x: o.x - 26, y: 28, z: o.z - 12 }, { x: o.x + 26, y: 45, z: o.z + 12 });
+// Whether somebody lies in a bed is not a change of the world.
 function snap(o) {
   const s = new Map();
   for (const box of [region(o), deep(o)])
     for (const v of over().getBlocks(box, { excludeTypes: natural }, true).getBlockLocationIterator()) {
       const b = over().getBlock(v);
-      if (b) s.set(`${v.x - o.x} ${v.y} ${v.z - o.z}`, b.typeId.slice(10) + JSON.stringify(b.permutation.getAllStates()));
+      if (b) s.set(`${v.x - o.x} ${v.y} ${v.z - o.z}`, b.typeId.slice(10) + JSON.stringify({ ...b.permutation.getAllStates(), occupied_bit: 0 }));
     }
   return s;
 }
 const diff = (a, b) => [...a].filter(([k, v]) => b.get(k) !== v).map(([k, v]) => k + " " + v.split("{")[0] + " → " + (b.get(k) ?? "nothing").split("{")[0]).concat([...b].filter(([k]) => !a.has(k)).map(([k, v]) => k + " + " + v.split("{")[0]));
-async function build(o) {
+export async function build(o) {
   cmd(`tickingarea add ${o.x - 36} 0 ${o.z - 36} ${o.x + 36} 0 ${o.z + 36} s${o.x}_${o.z}`);
   const ready = () => { try { return [-34, -18, -2, 14, 34].every((i) => [-34, -18, -2, 14, 34].every((j) => over().getBlock({ x: o.x + i, y: Y, z: o.z + j }))); } catch { return false; } };
   if (!(await until(ready, 1200, 5))) note("the place is not loaded " + o.x);
@@ -82,20 +83,20 @@ async function build(o) {
   fill(o.x + 2, 32, o.z - 8, o.x + 16, 37, o.z + 8, "air");
   await wait(4);
 }
-const places = {
+export const places = {
   open: [0.5, Y, 0.5], room: [-15.5, Y + 1, -16.5], door: [-16.5, Y + 1, -17.5], chest: [-9.5, Y, 1.5], iron: [-16.5, Y, 21.5],
-  tunnel: [-20.5, 32, 0.5], hall: [9.5, 32, 0.5], face: [-20.5, 32, 1.5], wood: [9.5, Y, -14.5], pond: [19.5, Y - 1, 19.5], closet: [-15.5, Y + 1, -18.5], bed: [-16.5, Y + 1, -15.5],
+  tunnel: [-20.5, 32, 0.5], hall: [9.5, 32, 0.5], face: [-20.5, 32, 1.5], wood: [9.5, Y, -14.5], pond: [19.5, Y - 1, 19.5], closet: [-15.5, Y + 1, -18.5], porch: [-16.5, Y, -23.5], bed: [-16.5, Y + 1, -15.5],
 };
-const body = (r) => (r.actor?.isValid ? r.actor : r.extras.find((e) => e.isValid));
-const turn = (p, v, eye) => { const h = eye ?? p.getHeadLocation(), x = v.x - h.x, y = v.y - h.y, z = v.z - h.z; p.setRotation({ x: (-Math.atan2(y, Math.hypot(x, z)) * 180) / Math.PI, y: (-Math.atan2(x, z) * 180) / Math.PI }); };
-const at = (e, h = 1.4) => ({ x: e.location.x, y: e.location.y + h, z: e.location.z });
-const walk = (p, v, speed = 1) => p.moveToLocation({ x: v.x, y: p.location.y, z: v.z }, { speed });
-const doorAt = (o) => ({ x: o.x - 17, y: Y + 1, z: o.z - 20 });
-const press = (p, o) => p.interactWithBlock(doorAt(o));
-const opened = (o) => !!block(over(), doorAt(o))?.permutation.getState("open_bit");
-const lie = async (p, o) => { p.interactWithBlock({ x: o.x - 18, y: Y + 1, z: o.z - 15 }); await wait(4); return p.isSleeping; };
+export const body = (r) => (r.actor?.isValid ? r.actor : r.extras.find((e) => e.isValid));
+export const turn = (p, v, eye) => { const h = eye ?? p.getHeadLocation(), x = v.x - h.x, y = v.y - h.y, z = v.z - h.z; p.setRotation({ x: (-Math.atan2(y, Math.hypot(x, z)) * 180) / Math.PI, y: (-Math.atan2(x, z) * 180) / Math.PI }); };
+export const at = (e, h = 1.4) => ({ x: e.location.x, y: e.location.y + h, z: e.location.z });
+export const walk = (p, v, speed = 1) => p.moveToLocation({ x: v.x, y: p.location.y, z: v.z }, { speed });
+export const doorAt = (o) => ({ x: o.x - 17, y: Y + 1, z: o.z - 20 });
+export const press = (p, o) => p.interactWithBlock(doorAt(o));
+export const opened = (o) => !!block(over(), doorAt(o))?.permutation.getState("open_bit");
+export const lie = async (p, o) => { p.interactWithBlock({ x: o.x - 18, y: Y + 1, z: o.z - 15 }); await wait(4); return p.isSleeping; };
 // s: step, k: memory of the case. A case ends with what must be true afterwards.
-const full = (k) => k.hp === 20, spared = (k) => k.hp >= 4 && k.hp < 20 && !k.died, two = (k) => k.hp <= 5 && k.hp >= 4 && !k.died;
+export const full = (k) => k.hp === 20, spared = (k) => k.hp >= 4 && k.hp < 20 && !k.died, two = (k) => k.hp <= 5 && k.hp >= 4 && !k.died;
 const cases = {
   "paralysis.away": { from: "bed", before: lie, step: (s, p, o, r, k) => { if (held(p)) { k.locked = 1; turn(p, { x: o.x - 13, y: Y + 9, z: o.z - 12 }); } }, want: (k) => full(k) && k.locked },
   "paralysis.stare": { from: "bed", before: lie, step: (s, p, o, r, k) => { const e = body(r); if (e && held(p)) { k.locked = 1; const eye = { x: o.x - 17.5, y: Y + 2.14, z: o.z - 14.2 }, a = e.location, [far, high] = { lean: [0.9, 1.33], mount: [0.62, 0.78] }[posing(e)] ?? [0, 1.5], n = far / Math.max(0.1, flat(a, eye)); turn(p, { x: a.x + (eye.x - a.x) * n, y: a.y + high, z: a.z + (eye.z - a.z) * n }, eye); } }, want: (k, r) => two(k) && k.locked && r.m.rules.includes("bed") },
@@ -164,7 +165,7 @@ const cases = {
 };
 const k0 = {};
 const passable = (v) => !!cell(over(), v)?.pass;
-const items = (o) => over().getEntities({ type: "minecraft:item", location: { x: o.x - 16.5, y: Y + 1, z: o.z - 21 }, maxDistance: 6 }).length;
+export const items = (o) => over().getEntities({ type: "minecraft:item", location: { x: o.x - 16.5, y: Y + 1, z: o.z - 21 }, maxDistance: 6 }).length;
 function mindset(p, r, o, h, opt, c) {
   const m = r.m, k = r.k, now = today();
   m.quiet = true;
@@ -184,9 +185,9 @@ function mindset(p, r, o, h, opt, c) {
   r.stopped = 40;
   r.moment = undefined;
 }
-const free = (p) => [I.Camera, I.Movement, I.Jump, I.Sneak].every((x) => p.inputPermissions.isPermissionCategoryEnabled(x));
-async function one(p, o, name, opt) {
-  const c = cases[name], h = find(name.split(".")[0]), r = state(p), d = over(), k = { hp: 20 };
+export const free = (p) => [I.Camera, I.Movement, I.Jump, I.Sneak].every((x) => p.inputPermissions.isPermissionCategoryEnabled(x));
+export async function one(p, o, name, opt, table = cases) {
+  const c = table[name], h = find(name.split(".")[0]), r = state(p), d = over(), k = { hp: 20 };
   rest(r);
   for (const e of d.getEntities({ location: { x: o.x, y: Y, z: o.z }, maxDistance: 60 })) if (e.typeId !== "minecraft:player") e.remove();
   for (const e of d.getEntities({ location: { x: o.x, y: 34, z: o.z }, maxDistance: 60 })) if (e.typeId !== "minecraft:player") e.remove();
@@ -201,12 +202,13 @@ async function one(p, o, name, opt) {
   p.getComponent("minecraft:health").resetToMaxValue();
   const before = snap(o);
   mindset(p, r, o, h, opt, c);
-  if (c.before) await c.before(p, o);
+  if (c.before) await c.before(p, o, r);
   const rec = film.get(p.id);
   Object.assign(rec, { shots: [], fades: [], heard: [], clears: 0, shakes: 0 });
   let ok = possible(scene(p, r), h, false);
   // The only scene which is nothing but flashes of darkness.
   if (h.id === "closer" && opt.includes("soft")) return check(name + " is left out in the soft mode", !ok);
+  if (c.never?.(opt)) return check(name + " is left out here", !ok);
   if (!check(name + " can happen here", ok, { cover: scene(p, r).open, deep: scene(p, r).deep, sleeping: p.isSleeping })) return;
   for (let i = 0; i < 9 && !(ok = start(p, r, h)); i++) {
     p.setRotation({ x: 0, y: ((i * 100) % 360) - 180 });
@@ -217,7 +219,7 @@ async function one(p, o, name, opt) {
   const ids = new Set(), stop = opt.includes("abort") ? 3 + Math.floor(Math.random() * 90) : 9999, began = r.now;
   let last, s = 0, high = 0;
   const die = world.afterEvents.entityDie.subscribe((ev) => { if (ev.deadEntity.id === p.id) k.died = 1; });
-  for (; r.mode !== "idle" && s < 700; s++) {
+  for (; r.mode !== "idle" && s < (c.max ?? 700); s++) {
     if (s === stop) { rest(r); break; }
     if (held(p)) k.locked = 1;
     if (opened(o)) k.opened = 1;
@@ -255,9 +257,9 @@ async function one(p, o, name, opt) {
   for (const f of ["resistance", "night_vision"]) if (!k.died && p.getEffect(f)) odd.push(f + " stays");
   for (const q of rec.shots) { const b = cell(d, q.location); if (!b?.pass && !/bed/.test(block(d, q.location)?.typeId)) odd.push("camera inside " + block(d, q.location)?.typeId); }
   if (opt.includes("soft") && (rec.shakes || rec.fades.some((t) => t < 0.4))) odd.push("effects in the soft mode: shakes " + rec.shakes + " fades " + rec.fades);
-  if (!opt.includes("hard") && k.died) odd.push("killed on the calm setting");
+  if (!opt.includes("hard") && k.died && !c.deadly) odd.push("killed on the calm setting");
   if (k.pop && !c.sudden) odd.push("appeared before the eyes at " + k.pop);
-  if (stop > 700 && !c.want(k, r, o)) odd.push("not what was expected");
+  if (stop > 7000 && !c.want(k, r, o)) odd.push("not what was expected " + JSON.stringify(k, (n, v) => (v instanceof Set ? [...v] : n === "road" || n === "to" ? undefined : v)));
   const info = { s: (steps / 5).toFixed(0), hp: k.hp, died: k.died, bodies: k.bodies, locked: k.locked, shots: rec.shots.length, fades: rec.fades.length, shakes: rec.shakes, rules: r.m.rules.join(), ...(k.pop ? { pop: k.pop } : {}), ...(k.far ? { far: +k.far.toFixed(1) } : {}), ...(k.items ? { items: k.items } : {}) };
   check(name + (opt.length ? " " + opt : "") + (s === stop ? " stopped at " + stop : ""), !odd.length, [...new Set(odd)].join(" | ") + " " + JSON.stringify(info));
   if (!odd.length) log("    " + JSON.stringify(info));

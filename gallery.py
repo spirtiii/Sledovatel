@@ -38,11 +38,11 @@ def forms():
     bg = field(W, H)
     d = ImageDraw.Draw(bg)
     label(d, (76, 45), "СЛЕДОВАТЕЛЬ", 53, bold=True)
-    label(d, (1844, 65), "ОН УЧИТСЯ    /    BEDROCK    0.6", 24, gold, True, "ra")
+    label(d, (1844, 65), "ОН УЧИТСЯ    /    BEDROCK    0.7", 24, gold, True, "ra")
     d.line((76, 133, 1844, 133), "#688290", 2)
     rows = [
         [("double", "Незнакомец", "Твой рост и твоя походка", {}), ("watcher", "Наблюдатель", "Улыбка до самых ушей", {"pose": "tilt", "t": 1}), ("porter", "Привратник", "Открывает двери изнутри", {"t": 1}), ("faceless", "Безликий", "Лицо ещё не выбрано", {"t": .4})],
-        [("fracture", "Искажённый", "Отражение в окне", {"pose": "broken", "t": 1}), ("crawler", "Ползущий", "Ладони касаются земли", {"gait": "crawl", "pace": 25, "t": .3, "angle": -48}), ("hollow", "Пустая маска", "Последняя встреча", {"pose": "reach", "t": 1}), ("watcher", "Вид со спины", "Окно между лопатками", {"angle": 152})],
+        [("fracture", "Искажённый", "Отражение в окне", {"pose": "broken", "t": 1}), ("crawler", "Ползущий", "Ладони касаются земли", {"gait": "crawl", "pace": 25, "t": .3, "angle": -48}), ("hollow", "Пустая маска", "Последняя встреча", {"pose": "reach", "t": 1}), ("small", "Маленький", "Зовёт поиграть", {"pose": "beckon", "t": .5})],
     ]
     for j, row in enumerate(rows):
         base = 630 if j == 0 else 1215
@@ -55,7 +55,7 @@ def forms():
 
 moves = [
     ("watcher", "peek_left", "выглядывает", 1), ("double", "scan", "осматривает", 1.2), ("faceless", "listen", "слушает", 1), ("porter", "knock", "стучит", .5), ("crawler", "unfold", "раскрывается", .9), ("double", "smile", "улыбается", 2),
-    ("fracture", "bridge", "мостик", 1), ("watcher", "squat", "сидит на корточках", 1), ("double", "headless", "держит голову", 1.5), ("hollow", "twitch", "дёргается", .7), ("double", "look_down", "заглядывает", 1), ("faceless", "corner", "в углу", 1),
+    ("fracture", "bridge", "мостик", 1), ("watcher", "squat", "сидит на корточках", 1), ("double", "headless", "держит голову", 1.5), ("hollow", "twitch", "дёргается", .7), ("small", "laugh", "смеётся", 1), ("watcher", "peep", "у низкого окна", 1.5),
     ("porter", "grab", "хватает", .3), ("double", "shush", "просит тишины", 1), ("watcher", "beckon", "манит", 1), ("fracture", "leap", "прыгает", .3), ("double", "owl", "поворот головы", 1.6), ("faceless", "rage", "в ярости", 1),
 ]
 def sheet():

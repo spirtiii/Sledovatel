@@ -345,7 +345,7 @@ class Pack:
         for n, t in once.items():
             self.r.check('once', n in lists.get('poses', []), f'{n} нет среди поз')
             for k, c in self.clips.items():
-                if re.fullmatch(rf'animation\.echo\.{n}(_(human|beast|watcher|crawler|hollow|porter))?', k):
+                if re.fullmatch(rf'animation\.echo\.{n}(_(human|beast|watcher|crawler|hollow|porter|small))?', k):
                     long = c.get('animation_length', 0);self.r.maybe(k, long <= t + .06, f'длится {long}, а поза снимается через {t}: конец не увидят');self.r.maybe(k, c.get('loop') != True, 'повторяется, хотя поза одноразовая')
         for f, s in src.items():
             for k in set(re.findall(r'"(animation\.[\w.]*[^\W_])"', s)):self.r.check(f, k in self.clips or VANILLA.match(k), f'нет {k}')

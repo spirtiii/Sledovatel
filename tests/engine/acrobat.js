@@ -295,15 +295,20 @@ async function follow() {
   check("but not too close", s.near > closest(10) - 1.2, [s.near, closest(10)]);
   if (e.isValid) {
     const v = e.location;
-    let moved = 0, kinds = new Set(), from = 0;
+    let moved = 0, kinds = new Set(), from = 0, closer = 0, rush = false;
     for (let i = 0; i < 40 && e.isValid; i++) {
       look(p, { x: e.location.x, y: e.location.y + 1.4, z: e.location.z });
       const q = trail(p, r, e);
       kinds.add(q);
       await wait(4);
-      if (i < 5) from = e.location; else if (i < 9 && e.isValid) moved = Math.max(moved, flat(e.location, from));
+      if (i < 5) from = e.location; else if (i < 9 && e.isValid) {
+        moved = Math.max(moved, flat(e.location, from));
+        closer = Math.max(closer, gap(from, p.location) - gap(e.location, p.location));
+      }
+      if (e.isValid && e.getProperty("echo:gait") === 7) rush = true;
     }
-    check("a look stops him", moved < 2.6 && kinds.has("seen"), { moved, kinds: [...kinds], v });
+    // He freezes, backs away or runs at the player. He does not go on sneaking up.
+    check("a look stops him", (moved < 2.6 || closer < 0.6 || rush) && kinds.has("seen"), { moved, closer, rush, kinds: [...kinds], v });
   }
   rest(r);
 }

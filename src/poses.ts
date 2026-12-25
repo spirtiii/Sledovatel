@@ -82,9 +82,21 @@ export const poses = [
   "crawl_out",
   "headless",
   "rage",
+  // Three more ways to take somebody. Their twins among the victims have the same names and lengths.
+  "hoist",
+  "drown",
+  "under",
+  // Somebody else's bed, a seat in a boat, a body without strings.
+  "tucked",
+  "sit_up",
+  "hunch",
+  "collapse",
+  "hand_up",
+  "rattle",
+  "peep",
 ] as const;
 export type Pose = (typeof poses)[number];
-export const gaits = ["idle", "walk", "run", "sneak", "crawl", "climb", "swim", "rush", "wall", "ceiling", "stalk", "jump"] as const;
+export const gaits = ["idle", "walk", "run", "sneak", "crawl", "climb", "swim", "rush", "wall", "ceiling", "stalk", "jump", "skip"] as const;
 export type Gait = (typeof gaits)[number];
 // Length of one-shot animations in seconds. Everything else plays until it is replaced.
 export const once: Partial<Record<Pose, number>> = {
@@ -117,9 +129,23 @@ export const once: Partial<Record<Pose, number>> = {
   crawl_out: 2.4,
   headless: 4,
   rage: 1.6,
+  hoist: 3.4,
+  drown: 3.6,
+  under: 3.6,
+  sit_up: 3.6,
+  collapse: 1.6,
 };
 // Animations of the player's own body: animation.echo.victim_*. Bones are those of the vanilla player.
-// The first four last exactly as long as the pose of the same name.
-export const victims = ["crush", "neck", "maul", "drag", "held", "sleep", "fall"] as const;
+// Those which have the name of a pose last exactly as long as that pose.
+export const victims = ["crush", "neck", "maul", "drag", "held", "sleep", "fall", "hoist", "drown", "under"] as const;
 export type Victim = (typeof victims)[number];
 export const victim = (v: Victim) => "animation.echo.victim_" + v;
+
+// Not every body can do everything: a child does not reach the head of a grown up, a long one does not fit into a bed.
+const bodies: Partial<Record<Pose, number[]>> = {
+  under: [0, 1, 2, 3, 13],
+  tucked: [2, 3, 11, 13, 14],
+  sit_up: [2, 3, 11, 13, 14],
+};
+const grown = new Set<Pose>(["grab", "crush", "neck", "pull", "lean", "hoist", "drown", "peep"]);
+export const able = (form: number, pose: Pose) => (bodies[pose] ? bodies[pose]!.includes(form) : form !== 14 || !grown.has(pose));

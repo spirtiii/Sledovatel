@@ -82,6 +82,8 @@ export type Run = {
   // What has to follow a prepared revenge. Decided in main.ts.
   settle?: "hunt" | "damage";
   hushed: number;
+  // Where the player has died: his things are still there.
+  fallen?: { p: V; at: number };
 };
 export const sessions = new Map<string, Run>();
 export const rnd = (n: number) => Math.floor(Math.random() * n);

@@ -1,5 +1,6 @@
 import { Player } from "@minecraft/server";
 import { happenings } from "./happenings.js";
+import { nights } from "./nights.js";
 import { scares } from "./scares.js";
 import { dateOf, remove, rest, Run, today } from "./run.js";
 import { Ctx, Happening, scene } from "./stagecraft.js";
@@ -7,7 +8,7 @@ import { behindView } from "./stalking.js";
 import { stage, stages } from "./story.js";
 import { villages, populated } from "./village.js";
 
-export const events: readonly Happening[] = [...happenings, ...villages, ...scares];
+export const events: readonly Happening[] = [...happenings, ...villages, ...scares, ...nights];
 export const find = (id: string) => events.find((e) => e.id === id);
 // Common events are for every evening, a rare one is remembered for the whole story.
 const chance = [0, 10, 5.5, 2.4, 1];
@@ -54,7 +55,7 @@ export function start(p: Player, r: Run, h: Happening) {
   rest(r);
   r.moment = moment;
   r.mode = "event";
-  const q = (r.play = { id: h.id, g, wake: r.now, end: r.now + 600 });
+  const q = (r.play = { id: h.id, g, wake: r.now, end: r.now + (h.long ?? 600) });
   tickEvent(r);
   if (r.play !== q && ["idle", "event"].includes(r.mode)) return false;
   k.seen[h.id] = today();
@@ -100,6 +101,8 @@ export function tickEvent(r: Run) {
 // Nothing just pops out of existence in front of the player.
 export function finish(r: Run) {
   const e = r.actor;
+  // After a long night there is a pause, whatever has been planned before.
+  if (r.play && find(r.play.id)?.long) r.next = Math.max(r.next, r.now + 500);
   r.play = undefined;
   if (e?.isValid) {
     r.mode = "away";

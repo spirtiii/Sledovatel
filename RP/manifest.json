@@ -2,12 +2,12 @@
   "format_version": 2,
   "header": {
     "name": "Следователь • Чужой дом | Ресурсы",
-    "description": "0.6 • Не открывай на четыре",
+    "description": "0.7 • Не открывай на четыре",
     "uuid": "5d2f6ce4-19bc-4670-90cb-1126f717b35b",
     "version": [
       0,
-      6,
-      8
+      7,
+      0
     ],
     "min_engine_version": [
       1,
@@ -21,8 +21,8 @@
       "uuid": "00eadfd3-a24b-4256-98a5-c16d164844b0",
       "version": [
         0,
-        6,
-        8
+        7,
+        0
       ]
     }
   ]

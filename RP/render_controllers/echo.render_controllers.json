@@ -18,7 +18,8 @@
             "Geometry.double",
             "Geometry.hollow",
             "Geometry.porter",
-            "Geometry.faceless"
+            "Geometry.faceless",
+            "Geometry.small"
           ]
         },
         "textures": {
@@ -36,7 +37,8 @@
             "Texture.double",
             "Texture.hollow",
             "Texture.porter",
-            "Texture.faceless"
+            "Texture.faceless",
+            "Texture.small"
           ]
         }
       },
@@ -67,7 +69,8 @@
             "Geometry.double",
             "Geometry.hollow",
             "Geometry.porter",
-            "Geometry.faceless"
+            "Geometry.faceless",
+            "Geometry.small"
           ]
         },
         "textures": {
@@ -85,7 +88,8 @@
             "Texture.double",
             "Texture.hollow",
             "Texture.porter",
-            "Texture.faceless"
+            "Texture.faceless",
+            "Texture.small"
           ]
         }
       },

@@ -256,6 +256,11 @@ export type Sting =
   | "neck"
   | "maul"
   | "drag"
+  | "hoist" // into the ceiling
+  | "drown"
+  | "under" // under the bed
+  | "giggle" // a child who hides
+  | "snapped" // a neck which turns further than it should
   | "paralysis" // the body does not obey, a long low layer
   | "breath" // over the face
   | "ceiling" // pebbles from above, the warning
@@ -386,6 +391,49 @@ export const stings: Record<Sting, Moment> = {
       take("0 echo.roar .9 1.1 10/1.2 | 10+8*6 step.chain .7 .65 10/2 | 14+8*5 @ .8 .55 flat | 30 echo.choke .8 1 flat"),
     ],
     soft: [take("0 damage.fallsmall .6 .7 flat | 8+8*6 @ .9 .6 10/1.2 | 30 pumpkin.carve .5 .55 flat")],
+  },
+  // The feet stop at the same moment as the sound.
+  hoist: {
+    peak: 58,
+    held: true,
+    strong: true,
+    takes: [
+      take("0 dig.gravel .6 1.3 above | 6 echo.scream 1 .95 face | 21 echo.choke 1 1 flat | 34 echo.bone .7 .9 face | 48 echo.growl .8 .9 above | 58 echo.crush 1 .85 above | 66 step.gravel .8 1.5 above"),
+      take("0 step.gravel .9 1.5 above | 6 echo.yell 1 .9 face | 21 echo.choke 1 1.1 flat | 34 echo.choke .9 .95 flat | 58 echo.crush 1 .95 above | 70 dig.gravel .5 1.4 above"),
+    ],
+    soft: [take("0 dig.gravel .5 1.3 above | 6 armor.equip_leather .9 .7 face | 21 mob.creaking.sway .8 .8 above | 34 armor.equip_leather .7 .6 face | 58 dig.wood .8 .55 above")],
+  },
+  // Under water everything is lower and further away, except the heart.
+  drown: {
+    peak: 61,
+    held: true,
+    strong: true,
+    takes: [
+      take("0 random.splash .9 .6 face | 7 echo.roar .8 .6 neck | 13 echo.choke 1 .7 flat | 24 beat .9 .9 | 38 beat .8 .8 | 46 echo.choke .7 .6 flat | 61 beat 1 .6"),
+      take("0 random.splash .9 .55 face | 8 echo.growl 1 .6 neck | 18 echo.choke 1 .65 flat | 28 beat .9 .88 | 44 beat .8 .76 | 61 beat 1 .6"),
+    ],
+    soft: [take("0 random.splash .5 .6 flat | 14 random.splash .4 .5 flat | 24 beat .8 .9 | 40 beat .7 .8 | 61 beat .7 .6")],
+  },
+  under: {
+    peak: 60,
+    held: true,
+    strong: true,
+    takes: [
+      take("0+3*2 step.wood .8 .6 | 6 echo.yell 1 1 face | 14 damage.fallsmall .7 .6 flat | 28+7*4 pumpkin.carve .8 .6 flat | 44 echo.choke 1 1.1 flat | 60 echo.crush 1 .8 flat"),
+      take("0 echo.growl .9 .9 | 6 echo.scream 1 1.05 face | 14 damage.fallsmall .7 .6 flat | 28+7*4 pumpkin.carve .8 .55 flat | 43 echo.yell .8 1.1 flat | 60 echo.crush 1 .9 flat"),
+    ],
+    soft: [take("0 mob.creaking.sway .7 .7 flat | 14 damage.fallsmall .6 .6 flat | 28+8*4 pumpkin.carve .5 .6 flat | 60 close.wooden_door .8 .55 flat")],
+  },
+  // Always from where he is: the player goes by it, so the place is exact.
+  giggle: {
+    exact: true,
+    place: [100, 9, 0],
+    takes: [take("0 echo.kids 1 1.05"), take("0 echo.laugh .9 1.5"), take("0 echo.kids 1 1.2"), take("0 echo.laugh .8 1.65 | 26 echo.kids .8 1.1")],
+    soft: [take("0 echo.kids .8 1.05"), take("0 echo.kids .8 1.2")],
+  },
+  snapped: {
+    takes: [take("0 echo.bone 1 .9"), take("0 echo.bone .9 1.05 | 6 echo.bone 1 .85"), take("0 mob.creaking.twitch .9 .7 | 4 echo.bone 1 .95")],
+    soft: [take("0 mob.creaking.sway .9 .8"), take("0 dig.bone_block .7 .7")],
   },
   // Five seconds. A hum that has no direction, a heart that is slower each time, and a breath right over the face.
   paralysis: {
