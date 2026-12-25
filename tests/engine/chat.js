@@ -22,6 +22,9 @@ export default async function (arg) {
   p.runCommand("talk как тебя зовут");
   await wait(8);
   check("the short command", words() === 3, m.words);
+  p.runCommand("talk");
+  await wait(4);
+  check("without words nothing is said", words() === 3, m.words);
   if (arg !== "beta") return;
   let n = words();
   p.chat("а где ты живёшь");

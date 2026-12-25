@@ -67,7 +67,7 @@ if __name__=="__main__":
         if "__" in template.replace("__FILES__",""):
             raise ValueError("A placeholder is left in the page with the skin")
         (out/f"Skin{suffix}.html").write_text(template.replace("__FILES__",json.dumps(data)))
-    single=["art.py","moves.py","view.py","gallery.py","package.py","package.json","package-lock.json","tsconfig.json","skin-template.html","check.sh","testskin.py",".gitignore"]
+    single=["art.py","moves.py","items.py","maps.py","maps/build.js","acts.py","rig.py","film.py","film.js","view.py","gallery.py","package.py","package.json","package-lock.json","tsconfig.json","skin-template.html","check.sh","testskin.py",".gitignore"]
     for p in [*Path("src").glob("*.ts"),*Path("tests").rglob("*.*"),*Path(".").glob("*.md"),*map(Path,single)]:
         if p.is_file() and "__pycache__" not in p.parts:src[p.as_posix()]=p.read_bytes()
     (out/"Echo-Source.zip").write_bytes(zipped(src))

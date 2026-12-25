@@ -7,6 +7,7 @@ import { events, find, play, possible, start } from "./director.js";
 import { atWindow, finish, restart } from "./ending.js";
 import { raise } from "./estate.js";
 import { choose as pickScene, scenes } from "./events.js";
+import { ask } from "./form.js";
 import { add, bounds, floor, pos } from "./house.js";
 import { hunt } from "./hunt.js";
 import { find as pickUp, found, leaf } from "./lore.js";
@@ -25,7 +26,7 @@ const playing = (r: Run) => ["hide", "search", "scare", "flash"].includes(r.mode
 async function page(p: Player, r: Run, title: string, body: string, rows: Row[]) {
   const ui = new ActionFormData().title(title).body(body);
   for (const [label] of rows) ui.button(label);
-  const sel = (await ui.show(p)).selection;
+  const sel = (await ask(ui, p)).selection;
   if (sel === undefined || !alive(p, r)) return;
   await rows[sel]?.[1]();
 }

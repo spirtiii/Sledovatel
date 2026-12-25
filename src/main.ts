@@ -21,7 +21,7 @@ import { animalTag, kinds, locals, replace } from "./stalking.js";
 import { find as pickUp, read, sheet, tale } from "./lore.js";
 import "./tour.js";
 import { onDiary, openLine, penalty, question } from "./talk.js";
-import { book, greet } from "./welcome.js";
+import { book, give, greet } from "./welcome.js";
 
 const locked = (r: Run) => ["hide", "search", "scare", "flash"].includes(r.mode);
 
@@ -142,6 +142,7 @@ function hear(p: Player, kind: NoiseKind, v: V = p.location) {
 
 // ─── The clock: five steps a second ───────────────────────────────────────────────────────────────────────
 
+const waiting = new Map<string, number>();
 function tick(p: Player, r: Run) {
   const m = r.m,
     k = r.k,
@@ -151,6 +152,9 @@ function tick(p: Player, r: Run) {
     return;
   }
   r.now++;
+  // A window which never answered must not stop the whole story.
+  if (!r.busy) waiting.delete(p.id);
+  else if (r.now - (waiting.get(p.id) ?? (waiting.set(p.id, r.now), r.now)) > 1500) r.busy = false;
   const a = p.location,
     rot = p.getRotation(),
     held = p.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Mainhand)?.typeId;
@@ -270,6 +274,8 @@ world.beforeEvents.playerLeave.subscribe(({ player: p }) => {
   if (!r) return;
   save(p, r);
   sessions.delete(p.id);
+  waiting.delete(p.id);
+  opened.delete(p.id);
   system.run(() => rest(r));
 });
 world.afterEvents.entityDie.subscribe(({ deadEntity: e }) => {
@@ -355,13 +361,18 @@ world.afterEvents.playerInteractWithBlock.subscribe(({ player: p, block: b }) =>
 // Whoever holds the diary in a hand has no window open, so a forgotten "busy" must not lock it.
 const opened = new Map<string, number>();
 function diary(p: Player) {
-  const r = state(p);
-  if (Math.abs(r.now - (opened.get(p.id) ?? -99)) < 8) return;
-  opened.set(p.id, r.now);
+  const r = state(p),
+    now = system.currentTick;
+  if (now - (opened.get(p.id) ?? -99) < 30) return;
+  opened.set(p.id, now);
+  if (p.dimension.id !== "minecraft:overworld") return hint(p, "Дневник молчит вне Верхнего мира.");
   r.busy = false;
   void menu(p, r);
 }
-onDiary(diary);
+onDiary((p) => {
+  give(p);
+  diary(p);
+});
 world.afterEvents.itemUse.subscribe(({ source: p, itemStack }) => {
   if (!(p instanceof Player)) return;
   if (itemStack.typeId === book) return diary(p);
