@@ -30,6 +30,10 @@ export function fresh() {
         quiet: false,
         auto: true,
         wins: 0,
+        rules: [],
+        sins: {},
+        pages: [],
+        greeted: false,
     };
 }
 export function mind() {

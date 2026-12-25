@@ -72,7 +72,7 @@ export async function menu(p: Player, r: Run) {
     await page(
       p,
       r,
-      "Следователь • 0.5",
+      "Следователь • 0.6",
       "День " +
         dateOf(r) +
         "  ·  Он знает тебя на " +

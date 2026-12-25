@@ -141,3 +141,11 @@ export function giveBack(p) {
     }
     catch { }
 }
+const plain = { look: "stare", grab: "scare", crush: "crack", drop: "scare", burst: "shut", chase: "count", heart: "pulse", ceiling: "crumble", whisper: "whisper", page: "page" };
+export function sting(p, soft, name, at) {
+    play(p, plain[name] ?? "breath", soft, at);
+}
+export function ambience(p, m) {
+    void p;
+    void m;
+}

@@ -2,9 +2,9 @@
 from pathlib import Path
 import base64, json, zipfile, io, sys
 
-RELEASE = "0.5"
+RELEASE = "0.6"
 # Stable, personal, Chat Beta and personal Chat Beta. The page with the skin adds one to its own edition.
-STABLE, BETA = [0,5,0], [0,5,2]
+STABLE, BETA = [0,6,0], [0,6,2]
 FIXED = (2026,1,1,0,0,0)
 
 def zipped(files):
@@ -36,7 +36,8 @@ def files_for(folder, beta):
             if "uuid" in dep:
                 dep["version"] = version
             if dep.get("module_name") == "@minecraft/server":
-                dep["version"] = "2.13.0-beta"
+                # Not a number: an exact beta version stops working with the next update of the game.
+                dep["version"] = "beta"
         files["manifest.json"] = json.dumps(manifest,ensure_ascii=False,indent=2).encode()
     return files
 

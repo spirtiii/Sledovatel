@@ -55,8 +55,35 @@ export const poses = [
     "clap",
     "broken",
     "flicker",
+    // 0.6. In the air and on the ceiling. A clinging body is always exactly one block below the ceiling.
+    "leap",
+    "land",
+    "cling",
+    "cling_stare",
+    "drop",
+    "peek_down",
+    "climb_over",
+    // What he does with hands. Every deadly one has a twin among the victims below, played at the same moment.
+    "burst",
+    "grab",
+    "crush",
+    "neck",
+    "maul",
+    "pull",
+    "reach_up",
+    // Bed.
+    "mount",
+    "lean",
+    // Turning round, waiting, wrong anatomy.
+    "whip",
+    "smile",
+    "twitch",
+    "sway",
+    "crawl_out",
+    "headless",
+    "rage",
 ];
-export const gaits = ["idle", "walk", "run", "sneak", "crawl", "climb", "swim"];
+export const gaits = ["idle", "walk", "run", "sneak", "crawl", "climb", "swim", "rush", "wall", "ceiling", "stalk", "jump"];
 // Length of one-shot animations in seconds. Everything else plays until it is replaced.
 export const once = {
     snap: 1.6,
@@ -75,4 +102,21 @@ export const once = {
     jaw: 2.4,
     open: 2.6,
     unfold: 3,
+    leap: 0.8,
+    land: 0.6,
+    drop: 0.5,
+    climb_over: 1,
+    burst: 1.2,
+    grab: 0.7,
+    crush: 3,
+    neck: 2.4,
+    maul: 2.6,
+    whip: 0.7,
+    crawl_out: 2.4,
+    headless: 4,
+    rage: 1.6,
 };
+// Animations of the player's own body: animation.echo.victim_*. Bones are those of the vanilla player.
+// The first four last exactly as long as the pose of the same name.
+export const victims = ["crush", "neck", "maul", "drag", "held", "sleep", "fall"];
+export const victim = (v) => "animation.echo.victim_" + v;

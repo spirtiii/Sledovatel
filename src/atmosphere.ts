@@ -126,3 +126,39 @@ export function giveBack(p: Player) {
     p.camera.clear();
   } catch {}
 }
+
+// ─── 0.6: moments made of several sounds ──────────────────────────────────────────────────────────────────
+
+// One name for one situation. What it is made of is decided here, scenes only say what has happened.
+export type Sting =
+  | "look" // he notices that he is being looked at
+  | "behind" // he is right behind the player
+  | "grab"
+  | "crush"
+  | "neck"
+  | "maul"
+  | "drag"
+  | "paralysis" // the body does not obey, a long low layer
+  | "breath" // over the face
+  | "ceiling" // pebbles from above, the warning
+  | "drop" // falls on the player
+  | "burst" // the door flies open
+  | "chase"
+  | "gone"
+  | "whisper"
+  | "heart"
+  | "chest" // a chest that breathes
+  | "far" // somebody screams very far away
+  | "lullaby"
+  | "page"
+  | "rule";
+const plain: Partial<Record<Sting, string>> = { look: "stare", grab: "scare", crush: "crack", drop: "scare", burst: "shut", chase: "count", heart: "pulse", ceiling: "crumble", whisper: "whisper", page: "page" };
+export function sting(p: Player, soft: boolean, name: Sting, at?: V) {
+  play(p, plain[name] ?? "breath", soft, at);
+}
+// The world is never completely silent. Called once a second for every player outside of scenes.
+export type Mood = { day: number; dark: boolean; deep: boolean; home: boolean; tension: number; calm: boolean; soft: boolean };
+export function ambience(p: Player, m: Mood) {
+  void p;
+  void m;
+}

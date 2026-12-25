@@ -72,7 +72,7 @@ export async function menu(p, r) {
     if (r.ask)
         rows.unshift(["§lОтветить сейчас", () => openLine(p, r)]);
     try {
-        await page(p, r, "Следователь • 0.5", "День " +
+        await page(p, r, "Следователь • 0.6", "День " +
             dateOf(r) +
             "  ·  Он знает тебя на " +
             portrait(k, m) +

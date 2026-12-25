@@ -1,10 +1,10 @@
 """Client animations of the Witness: gaits, poses and the controllers which blend between them.
 The names come from src/poses.ts. Angles follow Bedrock: +X tips the top forward, so an arm goes up with a minus."""
-import re
+import json, re
 from pathlib import Path
 src=Path('src/poses.ts').read_text()
 names_of=lambda k:re.findall(r'"(\w+)"',re.search(r'const '+k+r' = \[(.*?)\]',src,re.S)[1])
-poses,gaits=names_of('poses'),names_of('gaits')
+poses,gaits,victims=names_of('poses'),names_of('gaits'),names_of('victims')
 once={k:float(v) for k,v in re.findall(r'^\s*(\w+): ([\d.]+),',src[src.index('const once'):],re.M)}
 clips={}
 L='query.life_time';T='query.anim_time';go='variable.go';ph='variable.phase';hip='variable.hip'
@@ -152,6 +152,13 @@ def ground(lowest,forms):
         pos['position'][1]=f'{y} + '+by_form(lift) if isinstance(y,str) else f'{float(y)} + '+by_form(lift)
     keys=clips['unfold']['bones']['root']['position'];lifts={t:{f:round(max(0,-lowest(f,'unfold',float(t))),1) for f in forms} for t in keys}
     for t,k in keys.items():k['post'][1]=f"{float(k['post'][1])} + "+by_form(lifts[t])
+# Placeholders for names which have no animation of their own yet.
+for new,old in dict(leap='lunge',land='squat',cling='hang',cling_stare='hang',drop='lunge',peek_down='hang',climb_over='rise',burst='lunge',grab='reach',crush='reach',neck='reach',maul='lunge',pull='drag',reach_up='rise',mount='squat',lean='look_down',whip='snap',smile='jaw',twitch='spasm',sway='drag',crawl_out='unfold',headless='bow',rage='scream',rush_human='run_human',rush_beast='run_beast',wall='climb',ceiling='crawl',stalk='sneak',jump='climb').items():
+    if new not in clips:
+        clips[new]=json.loads(json.dumps(clips[old]))
+        if new in once:clips[new].update(loop='hold_on_last_frame',animation_length=once[new])
+for v in victims:
+    if 'victim_'+v not in clips:clips['victim_'+v]={'loop':True,'bones':{'head':{'rotation':[0,0,0]}}}
 missing=[k for k in poses if k not in clips]
 if missing:raise SystemExit('moves.py: no animation for '+', '.join(missing))
 def blend(states,prop,out):

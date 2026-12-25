@@ -34,11 +34,11 @@ r = subprocess.run(["node", "-e", script, str(out / f"Skin{suffix}.html"), str(P
 assert r.returncode == 0, r.stderr
 assert r.stdout.strip() == ("Echo-ChatBeta-Personal" if suffix else "Echo-Personal") + ".mcaddon", r.stdout
 ids = {}
-for f in [out / f"Echo-0.5{suffix}.mcaddon", Path("personal.mcaddon")]:
+for f in [out / f"Echo-0.6{suffix}.mcaddon", Path("personal.mcaddon")]:
     with zipfile.ZipFile(f) as z:
         assert not z.testzip()
         assert sorted(z.namelist()) == ["Echo_BP.mcpack", "Echo_RP.mcpack"], z.namelist()
-        version = [0, 5, (2 if suffix else 0) + (f.name == "personal.mcaddon")]
+        version = [0, 6, (2 if suffix else 0) + (f.name == "personal.mcaddon")]
         for k in ("BP", "RP"):
             with zipfile.ZipFile(io.BytesIO(z.read(f"Echo_{k}.mcpack"))) as sub:
                 assert not sub.testzip()
@@ -49,7 +49,7 @@ for f in [out / f"Echo-0.5{suffix}.mcaddon", Path("personal.mcaddon")]:
                 ids.setdefault(k, set()).add((m["header"]["uuid"], *(x["uuid"] for x in m["modules"])))
                 if k == "BP":
                     deps = {d.get("module_name", "pack"): d["version"] for d in m["dependencies"]}
-                    assert deps["@minecraft/server"] == ("2.13.0-beta" if suffix else "2.2.0"), deps
+                    assert deps["@minecraft/server"] == ("beta" if suffix else "2.2.0"), deps
                     assert deps["pack"] == version
                     assert "scripts/main.js" in names
                 else:

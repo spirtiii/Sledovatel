@@ -112,6 +112,12 @@ export type Diary = {
   quiet: boolean;
   auto: boolean;
   wins: number;
+  // 0.6. Rules he left, those which the player has broken and how often, pages found in the world.
+  rules: string[];
+  sins: Record<string, number>;
+  pages: string[];
+  // The first minute has already happened, days skipped by the player's own choice.
+  greeted: boolean;
 };
 export function fresh(): Diary {
   return {
@@ -144,6 +150,10 @@ export function fresh(): Diary {
     quiet: false,
     auto: true,
     wins: 0,
+    rules: [],
+    sins: {},
+    pages: [],
+    greeted: false,
   };
 }
 export function mind(): Mind {

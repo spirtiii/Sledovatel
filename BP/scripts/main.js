@@ -1,6 +1,9 @@
 import { EquipmentSlot, GameMode, Player, system, WeatherType, world } from "@minecraft/server";
+import { fly } from "./acrobat.js";
 import { animal, haunt, mirror, patrol, stamp, struck, tickActor, watch } from "./actor.js";
+import { ambience } from "./atmosphere.js";
 import { decide, mood } from "./brain.js";
+import { release } from "./cinema.js";
 import { feel } from "./dialogue.js";
 import { find, pause, play, possible, start } from "./director.js";
 import { damaged, estateTick, finished, retaliate } from "./estate.js";
@@ -155,6 +158,8 @@ function tick(p, r) {
     if (r.now % 5 === 0) {
         if (!m.quiet)
             study(p, r, held);
+        if (!m.quiet && r.mode === "idle" && !p.isSleeping && r.hushed <= r.now)
+            ambience(p, { day: dateOf(r), dark: dark(), deep: a.y < 52, home: r.home, tension: k.tension, calm: k.calm > 0 || k.away > today(), soft: m.soft });
         if (world.getAllPlayers().length > 1)
             r.danger = false;
     }
@@ -271,6 +276,7 @@ onSurvive((p, r) => {
 // ─── The world tells about the player ─────────────────────────────────────────────────────────────────────
 world.afterEvents.playerSpawn.subscribe(({ player: p, initialSpawn }) => {
     const r = state(p);
+    release(p);
     if (!initialSpawn) {
         rest(r);
         return;
@@ -440,6 +446,7 @@ system.runInterval(() => {
         }
 }, 4);
 system.runInterval(advance, 1);
+system.runInterval(fly, 1);
 system.runInterval(closeDoors, 10);
 // Anything left by an interrupted session is removed, other creatures are never touched.
 system.runInterval(() => {

@@ -8,12 +8,12 @@ rng=random.Random(44)
 def save(file, data):
     p=Path(file);p.parent.mkdir(parents=True,exist_ok=True)
     p.write_text(json.dumps(data,ensure_ascii=False,indent=2))
-V=[0,5,0]
+V=[0,6,0]
 rp='5d2f6ce4-19bc-4670-90cb-1126f717b35b'
 bp='fcae049d-bd29-4cb7-b7cb-a665d93f1219'
 for b in (True,False):
     name='BP' if b else 'RP'
-    m={'format_version':2,'header':{'name':'Следователь • Чужой дом | '+('Поведение' if b else 'Ресурсы'),'description':'0.5 • Он учится','uuid':bp if b else rp,'version':V,'min_engine_version':[1,21,110]},'modules':[{'type':'data' if b else 'resources','uuid':'2273166f-eb74-44c8-ac8f-b7f47163f6ca' if b else '00eadfd3-a24b-4256-98a5-c16d164844b0','version':V}]}
+    m={'format_version':2,'header':{'name':'Следователь • Чужой дом | '+('Поведение' if b else 'Ресурсы'),'description':'0.6 • Не открывай на четыре','uuid':bp if b else rp,'version':V,'min_engine_version':[1,21,110]},'modules':[{'type':'data' if b else 'resources','uuid':'2273166f-eb74-44c8-ac8f-b7f47163f6ca' if b else '00eadfd3-a24b-4256-98a5-c16d164844b0','version':V}]}
     if b:
         m['modules'].append({'type':'script','language':'javascript','entry':'scripts/main.js','uuid':'c3e4ef63-d83a-4633-bae8-b0c152ea8522','version':V})
         m['dependencies']=[{'uuid':rp,'version':V},{'module_name':'@minecraft/server','version':'2.2.0'},{'module_name':'@minecraft/server-ui','version':'2.0.0'}]
@@ -31,7 +31,7 @@ ease=lambda k,to,speed:f"variable.{k} = math.lerp(variable.{k}, {to}, math.min(1
 save('RP/entity/witness.entity.json',{'format_version':'1.10.0','minecraft:client_entity':{'description':{'identifier':'echo:witness',
     'materials':{'default':'entity_alphatest','glow':'entity_emissive_alpha'},
     'textures':{k:'textures/entity/echo/'+k for k in names},'geometry':{k:'geometry.echo.'+k for k in names},
-    'animations':{**{k:'animation.echo.'+k for k in moves.clips},'gait':'controller.animation.echo.gait','pose':'controller.animation.echo.pose'},
+    'animations':{**{k:'animation.echo.'+k for k in moves.clips if not k.startswith('victim_')},'gait':'controller.animation.echo.gait','pose':'controller.animation.echo.pose'},
     'scripts':{
         'initialize':[f'variable.{k} = 0.0;' for k in ('look','turn','duck','hit','go','phase')]+['variable.seed = math.random(0.0, 100.0);','variable.human = 1.0;','variable.beast = 0.0;','variable.hip = 12.0;'],
         'pre_animation':[ease('look',P('look')+' - 60.0','9.0'),ease('turn',P('turn')+' - 90.0','5.0'),ease('duck',P('duck'),'10.0'),ease('hit',P('hit'),'16.0'),

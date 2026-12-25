@@ -1,12 +1,13 @@
 import { Player } from "@minecraft/server";
 import { happenings } from "./happenings.js";
+import { scares } from "./scares.js";
 import { dateOf, remove, rest, Run, today } from "./run.js";
 import { Ctx, Happening, scene } from "./stagecraft.js";
 import { behindView } from "./stalking.js";
 import { stage, stages } from "./story.js";
 import { villages, populated } from "./village.js";
 
-export const events: readonly Happening[] = [...happenings, ...villages];
+export const events: readonly Happening[] = [...happenings, ...villages, ...scares];
 export const find = (id: string) => events.find((e) => e.id === id);
 // Common events are for every evening, a rare one is remembered for the whole story.
 const chance = [0, 10, 5.5, 2.4, 1];
