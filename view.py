@@ -1,5 +1,5 @@
 """Small software renderer for Bedrock geometry and animation. Used to check poses without the game."""
-import json, math, re, functools
+import json, math, re, functools, bisect
 import numpy as np
 from pathlib import Path
 from PIL import Image
@@ -16,31 +16,53 @@ class M:
     sin=staticmethod(lambda a:math.sin(math.radians(a)));cos=staticmethod(lambda a:math.cos(math.radians(a)))
     lerp=staticmethod(lambda a,b,k:a+(b-a)*k);min=min;max=max;abs=abs;pow=pow;floor=math.floor;mod=math.fmod
     clamp=staticmethod(lambda v,a,b:max(a,min(b,v)));sqrt=math.sqrt
+def ternary(s):
+    """a ? b : c of Molang in the words of Python."""
+    if '?' not in s:return s
+    i=s.index('(');d=0
+    for j in range(i,len(s)):
+        d+=(s[j]=='(')-(s[j]==')')
+        if d==0:break
+    inner,d,q,c=s[i+1:j],0,-1,-1
+    for n,x in enumerate(inner):
+        d+=(x=='(')-(x==')')
+        if d==0 and x=='?' and q<0:q=n
+        if d==0 and x==':' and c<0:c=n
+    if '?' not in inner:return s[:j+1]+ternary(s[j+1:])
+    inner=ternary(inner) if q<0 else f'({ternary(inner[q+1:c])}) if ({ternary(inner[:q])}) else ({ternary(inner[c+1:])})'
+    return s[:i+1]+inner+')'+ternary(s[j+1:])
 @functools.lru_cache(None)
 def code(s):
     s=re.sub(r"query\.property\('echo:(\w+)'\)",r"P['\1']",s)
-    s=re.sub(r"query\.(\w+)",r"Q['\1']",s);s=re.sub(r"variable\.(\w+)",r"VAR['\1']",s)
+    s=ternary(s);s=re.sub(r'!(?!=)',' not ',s);s=re.sub(r"query\.(\w+)",r"Q['\1']",s);s=re.sub(r"variable\.(\w+)",r"VAR['\1']",s)
     return compile(s.replace('math.','M.').replace('&&',' and ').replace('||',' or '),s,'eval')
 def value(x,env):
     return float(x) if isinstance(x,(int,float)) else float(eval(code(x),{'M':M},env))
+def run(lines,env):
+    """Statements of pre_animation: variable.x = expression;"""
+    for l in lines:
+        k,x=l.rstrip('; ').split('=',1);env['VAR'][k.strip().split('.')[1]]=value(x.strip(),env)
 def vec(x,env):
     return np.array([value(x,env)]*3 if isinstance(x,(int,float,str)) else [value(v,env) for v in x])
+sorts={}
 def track(ch,t,env):
     if not isinstance(ch,dict):return vec(ch,env)
-    ks=sorted((float(k),v) for k,v in ch.items())
-    P=[(k,vec(v['post'] if isinstance(v,dict) else v,env)) for k,v in ks]
-    if t<=P[0][0]:return P[0][1]
-    if t>=P[-1][0]:return P[-1][1]
-    i=next(i for i in range(len(P)-1) if P[i][0]<=t<=P[i+1][0])
-    a,b=P[i],P[i+1];k=(t-a[0])/(b[0]-a[0])
+    if id(ch) not in sorts or sorts[id(ch)][0] is not ch:sorts[id(ch)]=(ch,sorted((float(k),v) for k,v in ch.items()))
+    ks=sorts[id(ch)][1];n=len(ks)
+    at=lambda i:vec(ks[i][1]['post'] if isinstance(ks[i][1],dict) else ks[i][1],env)
+    if t<=ks[0][0]:return at(0)
+    if t>=ks[-1][0]:return at(n-1)
+    i=bisect.bisect_right(ks,t,key=lambda x:x[0])-1
+    a,b=(ks[i][0],at(i)),(ks[i+1][0],at(i+1));k=(t-a[0])/(b[0]-a[0])
     if not isinstance(ks[i][1],dict):return a[1]+(b[1]-a[1])*k
-    p0=P[max(0,i-1)][1];p3=P[min(len(P)-1,i+2)][1]
+    p0=at(max(0,i-1));p3=at(min(n-1,i+2))
     return .5*(2*a[1]+(b[1]-p0)*k+(2*p0-5*a[1]+4*b[1]-p3)*k*k+(3*a[1]-3*b[1]+p3-p0)*k**3)
 def sample(layers,env):
     """layers: (animation, time, weight). Additive like in the game."""
     out={}
     for an,t,w in layers:
         L=an.get('animation_length');e=dict(env);tt=t
+        if 'anim_time_update' in an:tt=t=value(an['anim_time_update'],env)
         if L:tt=t%L if an.get('loop') is True else min(t,L)
         e['Q']=dict(env['Q'],anim_time=tt)
         for b,ch in an['bones'].items():
@@ -48,17 +70,20 @@ def sample(layers,env):
             for k,v in ch.items():
                 x=track(v,tt,e);o[k]=o[k]*(1+(x-1)*w) if k=='scale' else o[k]+x*w
     return out
-def mesh(geo,tex,pose,visible=None):
-    tex=np.array(tex.convert('RGBA'));bones={b['name']:b for b in geo['bones']}
+def skeleton(geo,pose):
+    """Matrix of every bone in the mirrored space."""
+    bones={b['name']:b for b in geo['bones']}
     @functools.lru_cache(None)
     def world(n):
         b=bones[n];par=world(b['parent']) if b.get('parent') else np.eye(4)
         p=np.array(b.get('pivot',[0,0,0]),float)*[-1,1,1];o=pose.get(n,{})
         r=np.array(b.get('rotation',[0,0,0]),float)+o.get('rotation',0);off=np.array(o.get('position',[0,0,0]))*[-1,1,1]
         return par@move(p+off)@lin(rot(r))@lin(np.diag(o.get('scale',np.ones(3))))@move(-p)
-    faces=[]
+    return {n:world(n) for n in bones}
+def mesh(geo,tex,pose,visible=None):
+    tex=np.array(tex.convert('RGBA'));matrix=skeleton(geo,pose);faces=[]
     for b in geo['bones']:
-        w=world(b['name'])
+        w=matrix[b['name']]
         for c in b.get('cubes',[]):
             org=np.array(c['origin'],float);s=np.array(c['size'],float);inf=c.get('inflate',0)
             org=org-inf;s=s+2*inf
@@ -98,27 +123,88 @@ def draw(faces,size,angle=-26,tilt=-8,scale=8.,ground=None,center=0.,light=1.):
 def load(name):
     geo=json.loads(Path(f'RP/models/entity/{name}.geo.json').read_text())['minecraft:geometry'][0]
     return geo,Image.open(f'RP/textures/entity/echo/{name}.png')
-def env(t=0.,**props):
-    P={'form':0,'pose':0,'gait':0,'pace':0,'look':60,'turn':90,'duck':0,'hit':0,**props};go=min(1,P['pace']/9)
-    return {'P':P,'Q':{'life_time':t,'delta_time':.05,'anim_time':0.},'VAR':{'look':P['look']-60,'turn':P['turn']-90,'duck':P['duck'],'hit':P['hit'],'go':go,'phase':t*P['pace']*15,'human':float(P['form'] in (2,3,13)),'beast':float(P['form'] not in (2,3,13)),'seed':3.,'hip':{0:20.,1:15.,12:23.}.get(P['form'],12.)}}
-
 SLOT={'watcher':0,'crawler':1,'fracture':2,'double':3,'hollow':11,'porter':12,'faceless':13}
+NAME={v:k for k,v in SLOT.items()}
+@functools.lru_cache(None)
+def entity():
+    return json.loads(Path('RP/entity/witness.entity.json').read_text())['minecraft:client_entity']['description']
+REST={'form':0,'pose':0,'gait':0,'pace':0,'look':60,'turn':90,'duck':0,'hit':0}
+def env(t=0.,**props):
+    """Variables as they are when everything has settled."""
+    P={**REST,**props};e={'P':P,'Q':{'life_time':t,'delta_time':1.,'anim_time':0.},'VAR':{}};s=entity()['scripts']
+    e['VAR'].update({k:0. for k in ('look','turn','duck','hit','go','phase','aloft')},seed=3.,gaze=1.,free=1.)
+    run(s['pre_animation'],e);e['VAR']['phase']=t*P['pace']*15;e['Q']['delta_time']=.05
+    return e
 @functools.lru_cache(None)
 def built():
     """Clips as they go into the pack, with feet already placed on the floor."""
     d=json.loads(Path('RP/animations/echo.animation.json').read_text())['animations']
     return {k.split('.')[-1]:v for k,v in d.items()}
+@functools.lru_cache(None)
+def controllers():
+    return json.loads(Path('RP/animation_controllers/echo.animation_controllers.json').read_text())['animation_controllers']
+def playing(state,e):
+    """Clips of a state with their weights: a name or {name: condition}."""
+    for a in state.get('animations',[]):
+        k,w=(a,1.) if isinstance(a,str) else next(iter(a.items()))
+        w=value(w,e)
+        if w>0:yield k,w
+class Actor:
+    """One Witness as the client shows it: variables ease, controllers dissolve one state into another."""
+    def __init__(self,seed=3.,**props):
+        self.P={**REST,**props};self.t=0.;self.e={'P':self.P,'Q':{'life_time':0.,'delta_time':1.,'anim_time':0.},'VAR':{'seed':seed}}
+        for l in entity()['scripts']['initialize']:
+            if 'random' not in l:run([l],self.e)
+        self.now={k:[[c['initial_state'],0.,1.]] for k,c in controllers().items()}
+        self.step(1.);self.t=0.;self.now={k:[[c['initial_state'],0.,1.]] for k,c in controllers().items()}
+    def step(self,dt,**props):
+        self.P.update(props);self.t+=dt;self.e['Q'].update(life_time=self.t,delta_time=dt);run(entity()['scripts']['pre_animation'],self.e)
+        for k,c in controllers().items():
+            q=self.now[k]
+            for s in q:s[1]+=dt
+            top=q[-1];st=c['states'][top[0]]
+            for x in st.get('transitions',[]):
+                to,cond=next(iter(x.items()))
+                if value(cond,self.e):
+                    q.append([to,0.,0.,max(1e-6,st.get('blend_transition',0.))]);break
+            else:
+                if len(q)>1:
+                    top[2]=min(1.,top[2]+dt/top[3])
+                    if top[2]>=1:del q[:-1]
+        return self
+    def pose(self):
+        """Every controller dissolves its states by value of each angle, then all of them add up."""
+        all_=sample([(built()['head'],self.t,self.e['VAR']['gaze']),(built()['extra'],self.t,1.)],self.e)
+        for k,q in self.now.items():
+            sum_=None
+            for s in q:
+                p=sample([(built()[n],s[1],x) for n,x in playing(controllers()[k]['states'][s[0]],self.e)],self.e)
+                if sum_ is None:sum_=p;continue
+                w=s[2]
+                for b in set(sum_)|set(p):
+                    o=sum_.setdefault(b,{'rotation':np.zeros(3),'position':np.zeros(3),'scale':np.ones(3)});n=p.get(b)
+                    for c in o:
+                        d=(n[c] if n else (1. if c=='scale' else 0.))-o[c]
+                        o[c]=o[c]+d*w
+            for b,x in (sum_ or {}).items():
+                o=all_.setdefault(b,{'rotation':np.zeros(3),'position':np.zeros(3),'scale':np.ones(3)});o['rotation']=o['rotation']+x['rotation'];o['position']=o['position']+x['position'];o['scale']=o['scale']*x['scale']
+        return all_
+def static(name,t=0.,pose='none',gait='idle',since=None,weight=1.,**props):
+    """Pose of one form in a settled state."""
+    import moves
+    e=env(t,form=SLOT[name],pose=moves.poses.index(pose),gait=moves.gaits.index(gait),**props);c=built();out=[(c['head'],t,e['VAR']['gaze']),(c['extra'],t,1.)]
+    for k,s,w in (('gait',gait,1.),('pose',pose,weight),('quick',pose,weight)):
+        st=controllers()['controller.animation.echo.'+k]['states'].get(s)
+        if st:out+=[(c[n],t if k=='gait' or since is None else since,x*w) for n,x in playing(st,e)]
+    return sample(out,e)
 def frame(name,t=0.,pose='none',gait='idle',size=(150,190),scale=3.2,weight=1.,since=None,**kw):
     """One picture of a model in the given pose, t seconds after it started."""
-    clips=built();geo,tex=load(name);pr={k:kw.pop(k) for k in ('pace','look','turn','duck','hit') if k in kw}
-    e=env(t,form=SLOT[name],**pr);kind='_human' if name in ('double','fracture','faceless') else '_beast'
-    g=gait+kind if gait+kind in clips else gait
-    layers=[(clips[k],t,1) for k in (g,'head','extra')]+[(clips[pose],t if since is None else since,weight)]
-    return draw(mesh(geo,tex,sample(layers,e)),size,scale=scale,**kw)
+    geo,tex=load(name);pr={k:kw.pop(k) for k in ('pace','look','turn','duck','hit') if k in kw}
+    return draw(mesh(geo,tex,static(name,t,pose,gait,since,weight,**pr)),size,scale=scale,**kw)
 def lowest(name,clip,t,pace=20):
     import moves
     geo,tex=load(name);kind='_human' if name in ('double','fracture','faceless') else '_beast'
-    gait=clip in moves.gaits;first=[] if gait else ['idle'+kind]
-    layers=[(moves.clips[k],t,1) for k in first+['head',clip]]
+    gait=clip.split('_')[0] in moves.gaits;first=[] if gait else ['idle'+kind]
+    layers=[(moves.clips[k],t,1) for k in first+(['head'] if clip!='walk_beast' else [])+[clip]]
     f=mesh(geo,tex,sample(layers,env(t,form=SLOT[name],pace=pace if gait else 0)))
     return float(min(min(q[0][1],q[1][1],q[2][1],(q[1]+q[2]-q[0])[1]) for q,_ in f))

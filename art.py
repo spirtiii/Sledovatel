@@ -1,5 +1,5 @@
 """Generate original pixel atlases, jointed Bedrock models, entity files and manifests. Animations live in moves.py."""
-import json, random
+import json, random, re
 from pathlib import Path
 from PIL import Image,ImageDraw
 import moves, view
@@ -7,7 +7,10 @@ import moves, view
 rng=random.Random(44)
 def save(file, data):
     p=Path(file);p.parent.mkdir(parents=True,exist_ok=True)
-    p.write_text(json.dumps(data,ensure_ascii=False,indent=2))
+    s=json.dumps(data,ensure_ascii=False,indent=2)
+    # Thousands of keyframes: a list or a key on one line, not on five.
+    if 'animations' in str(file):s=re.sub(r'\[\s+([^\[\]{}]*?)\s+\]',lambda m:'['+re.sub(r'\s*\n\s*',' ',m[1])+']',s);s=re.sub(r'\n +',lambda m:'\n'+' '*((len(m[0])-1)//2),s)
+    p.write_text(s)
 V=[0,6,0]
 rp='5d2f6ce4-19bc-4670-90cb-1126f717b35b'
 bp='fcae049d-bd29-4cb7-b7cb-a665d93f1219'
@@ -26,24 +29,7 @@ slots=names[:4]+['double']*7+names[4:]
 props={'echo:form':len(slots)-1,'echo:pose':len(moves.poses)-1,'echo:gait':len(moves.gaits)-1,'echo:pace':80,'echo:look':120,'echo:turn':180,'echo:duck':1,'echo:hit':1}
 default={'echo:look':60,'echo:turn':90}
 save('BP/entities/witness.json',{'format_version':'1.21.100','minecraft:entity':{'description':{'identifier':'echo:witness','is_spawnable':False,'is_summonable':True,'properties':{k:{'type':'int','range':[0,v],'default':default.get(k,0),'client_sync':True} for k,v in props.items()}},'components':{'minecraft:type_family':{'family':['echo_witness']},'minecraft:collision_box':{'height':1.65,'width':.53},'minecraft:physics':{'has_gravity':False,'has_collision':False},'minecraft:pushable':{'is_pushable':False,'is_pushable_by_piston':False},'minecraft:damage_sensor':{'triggers':[{'cause':'all','deals_damage':'no'}]},'minecraft:fire_immune':{},'minecraft:persistent':{},'minecraft:knockback_resistance':{'value':1}}}})
-P=lambda k:f"query.property('echo:{k}')"
-ease=lambda k,to,speed:f"variable.{k} = math.lerp(variable.{k}, {to}, math.min(1.0, query.delta_time * {speed}));"
-save('RP/entity/witness.entity.json',{'format_version':'1.10.0','minecraft:client_entity':{'description':{'identifier':'echo:witness',
-    'materials':{'default':'entity_alphatest','glow':'entity_emissive_alpha'},
-    'textures':{k:'textures/entity/echo/'+k for k in names},'geometry':{k:'geometry.echo.'+k for k in names},
-    'animations':{**{k:'animation.echo.'+k for k in moves.clips if not k.startswith('victim_')},'gait':'controller.animation.echo.gait','pose':'controller.animation.echo.pose'},
-    'scripts':{
-        'initialize':[f'variable.{k} = 0.0;' for k in ('look','turn','duck','hit','go','phase')]+['variable.seed = math.random(0.0, 100.0);','variable.human = 1.0;','variable.beast = 0.0;','variable.hip = 12.0;'],
-        'pre_animation':[ease('look',P('look')+' - 60.0','9.0'),ease('turn',P('turn')+' - 90.0','5.0'),ease('duck',P('duck'),'10.0'),ease('hit',P('hit'),'16.0'),
-            ease('go',f"math.min(1.0, {P('pace')} / 9.0)",'6.0'),
-            # The step is counted from the real speed, so feet do not slide after a teleport.
-            f"variable.phase = variable.phase + query.delta_time * {P('pace')} * 15.0;",
-            f"variable.human = ({P('form')} == 2) || ({P('form')} == 3) || ({P('form')} == 13);",'variable.beast = 1.0 - variable.human;',
-            # Height of the hips in pixels: crouching and sitting depend on the length of the legs.
-            f"variable.hip = 12.0 + 8.0 * ({P('form')} == 0) + 3.0 * ({P('form')} == 1) + 11.0 * ({P('form')} == 12);"],
-        'animate':['gait','pose','head','extra']},
-    'render_controllers':[{'controller.render.echo':'variable.human > 0.5'},{'controller.render.echo_glow':'variable.human < 0.5'}]}}})
-q=P('form')
+q="query.property('echo:form')"
 def render(material):
     return {'arrays':{'geometries':{'Array.forms':['Geometry.'+k for k in slots]},'textures':{'Array.skins':['Texture.'+k for k in slots]}},'geometry':f'Array.forms[{q}]','textures':[f'Array.skins[{q}]'],'materials':[{'*':'Material.'+material}]}
 save('RP/render_controllers/echo.render_controllers.json',{'format_version':'1.8.0','render_controllers':{'controller.render.echo':render('default'),'controller.render.echo_glow':render('glow')}})
@@ -141,8 +127,12 @@ def skin(kind):
         for a,b,c in [(9,12,'9c7a6a'),(10,12,'a37f6e'),(13,12,'9c7a6a'),(14,12,'a37f6e'),(11,14,'9d7868'),(12,14,'9d7868'),(10,13,'b99886'),(13,13,'b99886')]:d.point((a,b),'#'+c)
 def person(kind):
     skin(kind)
+    # A mouth nobody has seen yet: it waits inside the head. The corner of the classic skin it lives in is never shown.
+    d.rectangle((24,0,31,7),'#0b0709')
+    for x in range(25,31):d.point((x,1+(x%3==0)),'#cfc3a4' if x%2 else '#a99c7f');d.point((x,6-(x%3==1)),'#b8ab8b' if x%2 else '#8f8468')
     bone('waist',(0,12,0));bone('body',(0,12,0),'waist');box(-4,12,-2,8,12,4,(16,16,0))
     bone('neck',(0,24,0),'body');bone('head',(0,24,0),'neck',(0,0,-17) if kind=='fracture' else (0,0,0));box(-4,24,-4,8,8,8,(0,0,0))
+    bone('maw',(0,26,-3.4),'head');bones[-1]['cubes'].append({'origin':[-3.5,23.8,-3.6],'size':[7,4.4,.3],'uv':{'north':{'uv':[25,1],'uv_size':[6,6]},**{k:{'uv':[27,3],'uv_size':[1,1]} for k in ('south','east','west','up','down')}}})
     for i,k in SIDES:
         arm=(40,16) if i<0 else (32,48);leg=(0,16) if i<0 else (16,48)
         bone('arm_'+k,(i*5,22,0),'body');box(i*6-2,18,-2,4,6,4,(*arm,0))
@@ -241,6 +231,25 @@ for name in names:
     person(name) if name in human else {'watcher':watcher,'crawler':crawler,'hollow':hollow,'porter':porter}[name]()
     save('RP/models/entity/'+name+'.geo.json',{'format_version':'1.12.0','minecraft:geometry':[{'description':{'identifier':'geometry.echo.'+name,'texture_width':s,'texture_height':s,'visible_bounds_width':7,'visible_bounds_height':7,'visible_bounds_offset':[0,1.7,0]},'bones':bones}]})
     im.save('RP/textures/entity/echo/'+name+'.png')
+# Hands and feet need finished skeletons, the list of clips needs finished movements.
+moves.perform()
+P=lambda k:f"query.property('echo:{k}')"
+ease=lambda k,to,speed:f"variable.{k} = math.lerp(variable.{k}, {to}, math.min(1.0, query.delta_time * {speed}));"
+save('RP/entity/witness.entity.json',{'format_version':'1.10.0','minecraft:client_entity':{'description':{'identifier':'echo:witness',
+    'materials':{'default':'entity_alphatest','glow':'entity_emissive_alpha'},
+    'textures':{k:'textures/entity/echo/'+k for k in names},'geometry':{k:'geometry.echo.'+k for k in names},
+    'animations':{**{k:'animation.echo.'+k for k in moves.clips if not k.startswith('victim_')},**{k:'controller.animation.echo.'+k for k in ('gait','pose','quick')}},
+    'scripts':{
+        'initialize':[f'variable.{k} = 0.0;' for k in ('look','turn','duck','hit','go','phase')]+['variable.free = 1.0;','variable.gaze = 1.0;','variable.aloft = 0.0;','variable.seed = math.random(0.0, 100.0);','variable.human = 1.0;','variable.beast = 0.0;','variable.watcher = 0.0;','variable.crawler = 0.0;','variable.hollow = 0.0;','variable.porter = 0.0;','variable.hip = 12.0;'],
+        'pre_animation':[ease('look',P('look')+' - 60.0','9.0'),ease('turn',P('turn')+' - 90.0','5.0'),ease('duck',P('duck'),'10.0'),ease('hit',P('hit'),'16.0'),
+            ease('go',f"math.min(1.0, {P('pace')} / 9.0)",'6.0'),
+            # The step is counted from the real speed, so feet do not slide after a teleport.
+            f"variable.phase = variable.phase + query.delta_time * {P('pace')} * 15.0;",
+            f"variable.human = ({P('form')} == 2) || ({P('form')} == 3) || ({P('form')} == 13);",'variable.beast = 1.0 - variable.human;',*moves.which,*moves.moods,
+            # Height of the hips in pixels: crouching and sitting depend on the length of the legs.
+            f"variable.hip = 12.0 + 8.0 * ({P('form')} == 0) + 3.0 * ({P('form')} == 1) + 11.0 * ({P('form')} == 12);"],
+        'animate':['gait','pose','quick',{'head':'variable.gaze'},'extra']},
+    'render_controllers':[{'controller.render.echo':'variable.human > 0.5'},{'controller.render.echo_glow':'variable.human < 0.5'}]}}})
 form_of={k:slots.index(k) for k in names}
 moves.ground(lambda f,clip,t:view.lowest(names[list(form_of.values()).index(f)],clip,t),list(form_of.values()))
 moves.write(save)

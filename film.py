@@ -1,0 +1,429 @@
+"""Films without the game: the same geometry, clips and controllers, drawn by three.js in a headless Chromium.
+
+    python3 film.py play record.json out.mp4     a session written down on the server, seen by the player
+    python3 film.py moves|grips|door|poses [dir] the animations of 0.6
+    python3 film.py sheet out.png crush,neck     storyboard of some poses
+
+Needs Node with Playwright, Chromium and ffmpeg. three.js is taken from npm into a temporary folder. Nothing of this goes into the pack.
+"""
+import base64, colorsys, functools, io, json, math, os, random, re, shutil, subprocess, sys, tempfile
+import numpy as np
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+import view, moves
+
+FPS = 30
+b64 = lambda a: base64.b64encode(np.asarray(a, np.float32).tobytes()).decode()
+def png(im):
+    f = io.BytesIO();im.save(f, "PNG");return "data:image/png;base64," + base64.b64encode(f.getvalue()).decode()
+
+# ── bodies ───────────────────────────────────────────────────────────────
+def player():
+    """The body of the player: bones and pivots of the vanilla geometry.humanoid.custom, own clothes."""
+    def limb(x, y, z, w, h, l, U, V, inf=0):
+        n = {'north': (l, l), 'east': (0, l), 'south': (2 * l + w, l), 'west': (w + l, l), 'up': (l, 0), 'down': (l + w, 0)}
+        s = {'north': (w, h), 'east': (l, h), 'south': (w, h), 'west': (l, h), 'up': (w, l), 'down': (w, l)}
+        return {'origin': [x, y, z], 'size': [w, h, l], 'uv': {k: {'uv': [U + n[k][0], V + n[k][1]], 'uv_size': list(s[k])} for k in n}, 'inflate': inf}
+    b = lambda name, pivot, parent=None, *c: {'name': name, 'pivot': pivot, 'cubes': list(c), **({'parent': parent} if parent else {})}
+    geo = {'bones': [b('root', [0, 0, 0]), b('waist', [0, 12, 0], 'root'), b('body', [0, 24, 0], 'waist', limb(-4, 12, -2, 8, 12, 4, 16, 16)),
+        b('head', [0, 24, 0], 'body', limb(-4, 24, -4, 8, 8, 8, 0, 0)), b('leftarm', [5, 22, 0], 'body', limb(4, 12, -2, 4, 12, 4, 32, 48, -.01)), b('rightarm', [-5, 22, 0], 'body', limb(-8, 12, -2, 4, 12, 4, 40, 16, -.01)),
+        b('leftleg', [1.9, 12, 0], 'root', limb(-.1, 0, -2, 4, 12, 4, 16, 48, -.02)), b('rightleg', [-1.9, 12, 0], 'root', limb(-3.9, 0, -2, 4, 12, 4, 0, 16, -.03))]}
+    im = np.array(Image.open('RP/textures/entity/echo/double.png').convert('RGBA'))
+    for y in range(64):
+        for x in range(64):
+            r, g, c, a = im[y, x] / 255.;h, s, v = colorsys.rgb_to_hsv(r, g, c)
+            # Another shirt, so that the two are easy to tell apart.
+            if 16 <= y and s > .12 and .45 < h < .7:im[y, x, :3] = np.array(colorsys.hsv_to_rgb(.09, .62, min(1, v * 1.5))) * 255
+    return geo, Image.fromarray(im)
+@functools.lru_cache(None)
+def model(name):
+    """Faces of every bone and the picture split into colour and glow."""
+    geo, tex = player() if name == 'player' else view.load(name)
+    t = np.array(tex.convert('RGBA'));H, W = t.shape[:2];a = t[..., 3]
+    glow = np.zeros_like(t);glow[..., 3] = 255;lamp = (a > 0) & (a < 250);glow[lamp, :3] = t[lamp, :3];t[a > 0, 3] = 255
+    out = []
+    for b in geo['bones']:
+        pos, nor, uv = [], [], []
+        for q, _ in view.mesh({'bones': [{**{k: v for k, v in b.items() if k != 'parent'}, 'rotation': [0, 0, 0]}]}, tex, {}):
+            p, r, s = q;pts = [p, s, s + r - p, r];n = np.cross(s - p, r - p);l = np.linalg.norm(n)
+            pos += pts;nor += [n / l if l > 1e-9 else [0, 1, 0]] * 4
+        for c in b.get('cubes', []):
+            for f in c['uv'].values():
+                (u, v), (w, h) = f['uv'], f['uv_size'];e = .02
+                uv += [[(u + e) / W, 1 - (v + e) / H], [(u + e) / W, 1 - (v + h - e) / H], [(u + w - e) / W, 1 - (v + h - e) / H], [(u + w - e) / W, 1 - (v + e) / H]]
+        out.append({'pos': b64(pos), 'nor': b64(nor), 'uv': b64(uv)})
+    return geo, out, png(Image.fromarray(t)), png(Image.fromarray(glow))
+def place(geo, pose, p, yaw, scale=1.):
+    """Bone matrices in the world. The model looks at -Z, an entity with yaw 0 looks at +Z."""
+    M = view.move(p) @ view.lin(view.rot([0, yaw - 180, 0])) @ view.lin(np.eye(3) * scale / 16);w = view.skeleton(geo, pose)
+    return [round(float(x), 5) for b in geo['bones'] for x in (M @ w[b['name']])[:3].ravel()]
+def victim(anim, since):
+    c = view.built().get('victim_' + anim) if anim else None
+    if not c:return {}
+    L = c.get('animation_length', 1e9);t = since % L if c['loop'] is True else min(since, L);e = view.env(since)
+    return view.sample([(c, t, 1.)], e)
+
+# ── blocks ───────────────────────────────────────────────────────────────
+rgb = lambda h: tuple(bytes.fromhex(h))
+WOOD = {'oak': 'a8834f', 'spruce': '6f5030', 'birch': 'c6b27c', 'dark_oak': '452c16', 'jungle': 'a5764f', 'acacia': 'ab5e35', 'mangrove': '77322f', 'cherry': 'dfb0a6', 'pale_oak': 'e0d8d2', 'crimson': '68304a', 'warped': '2c6c66', 'bamboo': 'c2aa50'}
+DYE = {'white': 'e6e6e6', 'light_gray': '8f8f88', 'gray': '3f4448', 'black': '17171b', 'brown': '724829', 'red': 'a02722', 'orange': 'ee7613', 'yellow': 'f5c62c', 'lime': '70b51f', 'green': '546d1c', 'cyan': '158991', 'light_blue': '3cb3da', 'blue': '35399d', 'purple': '7b2aad', 'magenta': 'bf4bb4', 'pink': 'ee90ae'}
+PLAIN = {'stone': '7c7c7c', 'smooth_stone': '9c9c9c', 'andesite': '868687', 'diorite': 'b8b8b9', 'granite': '95674f', 'tuff': '6b6c64', 'deepslate': '4c4c50', 'dirt': '80593c', 'coarse_dirt': '6f4e35', 'podzol': '6b4a26', 'mud': '3b393c', 'gravel': '7f7b7a', 'sand': 'd9cd9d', 'red_sand': 'bd6520', 'sandstone': 'd6c99a', 'clay': '9da3b0', 'snow': 'f2f8f8', 'ice': '90b3f7', 'obsidian': '150f22', 'bedrock': '555555', 'netherrack': '632b2a', 'terracotta': '975d43', 'moss_block': '59702c', 'hay_block': 'b8951a', 'iron_block': 'd8d8d8', 'gold_block': 'f5cd3c', 'diamond_block': '62e8dc', 'redstone_block': 'a81a07', 'calcite': 'dfe0dc', 'dripstone_block': '856a5b', 'farmland': '5b3a22', 'grass_path': '95794a'}
+LAMP = {'torch': 14, 'soul_torch': 10, 'lantern': 15, 'soul_lantern': 10, 'glowstone': 15, 'sea_lantern': 15, 'lava': 15, 'flowing_lava': 15, 'fire': 15, 'campfire': 15, 'lit_furnace': 13, 'lit_pumpkin': 15, 'redstone_torch': 7, 'candle': 6, 'shroomlight': 15, 'lit_redstone_lamp': 15}
+THIN = re.compile(r'torch$|lantern$|candle|rail$|^(air|short_grass|tall_grass|grass|fern|large_fern|dead_?bush|web|vine|glow_lichen|ladder|lever|light_block.*|redstone_wire|cave_vines.*|pointed_dripstone|snow_layer|campfire|fire)$|flower|tulip|poppy|dandelion|orchid|allium|daisy|sapling|mushroom$|carpet|button|pressure_plate|sign|glass|door|fence|_wall$|bed$|chest$|slab|stairs|leaves|pane|water|chain|pot|skull|head$|wheat|carrots|potatoes|beetroot|reeds|cactus|cake|bell|anvil|lectern|bars')
+tiles = {}
+def tile(name):
+    """A picture of 16 x 16 pixels painted here: noise, planks, stones. Not a texture of the game."""
+    if name in tiles:return name
+    rng = random.Random(name);n, _, side = name.partition('/');im = Image.new('RGBA', (16, 16));d = ImageDraw.Draw(im)
+    def noise(c, k=9, big=5):
+        spots = [(rng.random() * 16, rng.random() * 16, rng.choice((-1, 1)) * rng.random() * big) for _ in range(9)]
+        for y in range(16):
+            for x in range(16):
+                v = rng.gauss(0, k) + sum(a * 2 for X, Y, a in spots if min(abs(x - X), 16 - abs(x - X)) + min(abs(y - Y), 16 - abs(y - Y)) < 4)
+                im.putpixel((x, y), (*[max(0, min(255, int(q + v))) for q in c], 255))
+    dark = lambda c, k: tuple(int(q * k) for q in c)
+    wood = next((c for w, c in sorted(WOOD.items(), key=lambda x: -len(x[0])) if n.startswith((w + '_', 'stripped_' + w))), None)
+    dye = next((c for w, c in sorted(DYE.items(), key=lambda x: -len(x[0])) if n.startswith(w + '_')), None)
+    c = rgb(wood or 'a8834f')
+    def stones(base, mortar, rows):
+        noise(base, 7)
+        for r in range(rows):
+            y = r * 16 // rows;o = rng.randrange(3) + r % 2 * 4
+            for q in range(3 if rows < 4 else 2):
+                x = (o + q * (5 if rows < 4 else 8)) % 16;d.line((x, y, x, y + 16 // rows - 1), (*mortar, 255))
+            d.line((0, y, 15, y), (*mortar, 255))
+    if re.search('planks|crafting|chest|barrel|stairs|slab|fence|sign|bookshelf|lectern|composter|ladder|trapdoor|_door', n) and (wood or not re.search('stone|brick|deepslate|quartz|sand|andesite|granite|diorite', n)):
+        noise(c, 5, 3)
+        for y in range(3, 16, 4):
+            d.line((0, y, 15, y), (*dark(c, .62), 255));x = rng.randrange(16);d.line((x, y - 3, x, y - 1), (*dark(c, .7), 255))
+        if 'bookshelf' in n and side not in ('top', 'bottom'):
+            for y in (2, 9):
+                d.rectangle((1, y, 14, y + 5), (*dark(c, .3), 255));x = 1
+                while x < 14:
+                    w = rng.choice((1, 2));d.rectangle((x, y + rng.randrange(2), min(14, x + w - 1), y + 5), (*rgb(rng.choice(('7a2a24', '2f4a6b', '4b6b33', '8a6a2b', '5a3a63', 'c0b08a'))), 255));x += w
+        if 'crafting' in n and side == 'top':
+            for q in (3, 7, 11):d.line((q, 2, q, 13), (*dark(c, .45), 255));d.line((2, q, 13, q), (*dark(c, .45), 255))
+        if 'chest' in n:
+            d.rectangle((0, 0, 15, 15), None, (*dark(c, .35), 255))
+            if side == 'front':d.line((0, 6, 15, 6), (*dark(c, .3), 255));d.rectangle((7, 5, 8, 8), (190, 190, 190, 255))
+        if n.endswith('_door') and 'trap' not in n:
+            d.rectangle((0, 0, 15, 15), None, (*dark(c, .5), 255));d.line((8, 0, 8, 15), (*dark(c, .6), 255))
+            if side == 'upper':
+                for a in (2, 10):d.rectangle((a, 3, a + 3, 8), (150, 175, 180, 255), (*dark(c, .42), 255))
+            else:d.rectangle((12, 1, 13, 2), (60, 55, 50, 255))
+        if 'ladder' in n:
+            q = im.copy();im.paste((0, 0, 0, 0), (0, 0, 16, 16))
+            for a in ((2, 0, 3, 16), (12, 0, 13, 16), (1, 2, 15, 4), (1, 6, 15, 8), (1, 10, 15, 12), (1, 14, 15, 16)):im.paste(q.crop(a), a[:2])
+    elif re.search('log|wood$|stem$', n):
+        bark = dark(c, .62) if 'birch' not in n else (214, 214, 206);noise(bark if side not in ('top', 'bottom') else c, 6, 3)
+        if side in ('top', 'bottom'):
+            for q in (1, 4, 6):d.rectangle((q, q, 15 - q, 15 - q), None, (*dark(c, .75), 255))
+        elif 'birch' in n:
+            for _ in range(9):x, y = rng.randrange(14), rng.randrange(16);d.line((x, y, x + rng.randrange(1, 4), y), (44, 42, 38, 255))
+        else:
+            for x in range(0, 16, 3):d.line((x + rng.randrange(2), 0, x + rng.randrange(2), 15), (*dark(bark, .72), 255))
+    elif 'cobble' in n:
+        noise((122, 122, 122) if 'deepslate' not in n else (76, 76, 80), 6)
+        for _ in range(9):x, y = rng.randrange(-1, 14), rng.randrange(-1, 14);k = rng.randrange(-16, 20);s = 118 + k if 'deepslate' not in n else 74 + k;d.rounded_rectangle((x, y, x + rng.randrange(3, 6), y + rng.randrange(2, 5)), 1, (s, s, s, 255), (70, 70, 70, 255) if 'deepslate' not in n else (44, 44, 48, 255))
+        if 'mossy' in n:
+            for _ in range(40):im.putpixel((rng.randrange(16), rng.randrange(16)), (92, 112, 52, 255))
+    elif 'brick' in n:
+        if 'stone' in n or 'deepslate' in n:q = (120, 120, 120) if 'deepslate' not in n else (70, 70, 74);stones(q, dark(q, .6), 2)
+        else:stones((150, 88, 72), (182, 170, 158), 4)
+    elif n.endswith('ore'):
+        tile('deepslate' if 'deepslate' in n else 'stone');im.paste(tiles['deepslate' if 'deepslate' in n else 'stone'])
+        q = next((v for k, v in {'coal': '222222', 'iron': 'd8af93', 'gold': 'f8e14b', 'diamond': '5decf5', 'redstone': 'c40c04', 'lapis': '2a55b5', 'emerald': '17dd62', 'copper': 'c36c4e'}.items() if k in n), 'cccccc')
+        for _ in range(6):x, y = rng.randrange(1, 13), rng.randrange(1, 13);d.rectangle((x, y, x + rng.randrange(1, 3), y + 1), (*rgb(q), 255))
+    elif n in ('grass_block', 'grass') and side != 'bottom' and not (n == 'grass'):
+        g = (92, 128, 58)
+        if side == 'top':noise(g, 9)
+        else:
+            noise(rgb(PLAIN['dirt']), 9)
+            for x in range(16):d.line((x, 0, x, rng.choice((2, 3, 3, 4))), (*[int(q + rng.gauss(0, 8)) for q in g], 255))
+    elif 'leaves' in n:
+        g = (58, 92, 40) if 'cherry' not in n else (226, 160, 190);noise(g, 14, 9)
+        for _ in range(46):im.putpixel((rng.randrange(16), rng.randrange(16)), (0, 0, 0, 0))
+    elif 'glass' in n:
+        q = rgb(dye) if dye else (190, 215, 220);im.paste((*q, 46), (0, 0, 16, 16));d.rectangle((0, 0, 15, 15), None, (*q, 190))
+        for a in ((3, 6, 6, 3), (4, 8, 8, 4)):d.line(a, (255, 255, 255, 120))
+    elif 'water' in n:noise((44, 82, 160), 6);im.putalpha(150)
+    elif 'lava' in n or n == 'fire' or n == 'campfire':noise((232, 110, 24), 26, 12)
+    elif re.search('grass|fern|bush|flower|tulip|poppy|dandelion|orchid|allium|daisy|sapling|mushroom|wheat|carrots|potatoes|beetroot|reeds|vine|lichen|web', n):
+        g = (220, 220, 220) if 'web' in n else (150, 140, 60) if 'dead' in n else (86, 122, 52)
+        for _ in range(11 if 'tall' not in n else 15):
+            x = rng.randrange(1, 15);h = rng.randrange(6, 15);d.line((x, 15, x + rng.randrange(-3, 4), 15 - h), (*[max(0, int(q + rng.gauss(0, 14))) for q in g], 255))
+        if re.search('flower|tulip|poppy|dandelion|orchid|allium|daisy|mushroom', n):q = {'poppy': 'c22a20', 'dandelion': 'f5d32b', 'brown_mushroom': '9a7659', 'red_mushroom': 'c22a20'}.get(n, 'd8c0e8');d.ellipse((5, 2, 10, 7), (*rgb(q), 255))
+    elif 'torch' in n or 'candle' in n:
+        noise((112, 84, 48), 6);d.rectangle((0, 0, 15, 5), (255, 214, 110, 255) if 'soul' not in n else (110, 230, 235, 255));d.rectangle((0, 2, 15, 3), (255, 246, 200, 255))
+    elif 'lantern' in n or n in ('glowstone', 'shroomlight') or 'lamp' in n:
+        noise((226, 178, 96) if 'sea' not in n else (190, 220, 212), 16, 10)
+        if n in ('lantern', 'soul_lantern'):d.rectangle((0, 0, 15, 3), (58, 62, 74, 255));d.rectangle((0, 13, 15, 15), (58, 62, 74, 255))
+    elif 'furnace' in n or 'smoker' in n or 'stonecutter' in n:
+        noise((112, 112, 112), 6);d.rectangle((0, 0, 15, 15), None, (74, 74, 74, 255))
+        if side == 'front':d.rectangle((3, 8, 12, 14), (255, 150, 40, 255) if n.startswith('lit') else (30, 30, 32, 255));d.rectangle((4, 2, 11, 5), (52, 52, 54, 255))
+    elif n == 'bed':
+        noise((222, 222, 222) if side == 'pillow' else rgb(dye or 'a02722') if side != 'wood' else rgb(WOOD['oak']), 5, 2)
+    elif dye:
+        noise(tuple(int(q * (.9 if 'concrete' not in n else 1)) for q in rgb(dye)), 6 if 'concrete' not in n else 2, 2)
+    else:
+        noise(rgb(next((v for k, v in sorted(PLAIN.items(), key=lambda x: -len(x[0])) if n == k or k in n), '8a8580')), 8 if 'smooth' not in n else 4)
+        if n in ('deepslate', 'tuff', 'stone', 'dripstone_block'):
+            for _ in range(5):x, y = rng.randrange(13), rng.randrange(16);q = im.getpixel((x, y));d.line((x, y, x + rng.randrange(2, 6), y), (*dark(q[:3], .86), 255))
+    tiles[name] = im
+    return name
+FACES = {'up': (0, 1, 0), 'down': (0, -1, 0), 'north': (0, 0, -1), 'south': (0, 0, 1), 'west': (-1, 0, 0), 'east': (1, 0, 0)}
+WAY = {'south': (0, 1), 'west': (-1, 0), 'north': (0, -1), 'east': (1, 0)}
+def shape(name, st, near):
+    """Boxes of a block in sixteenths with the picture for each side; near tells which neighbours are solid."""
+    full = (0, 0, 0, 16, 16, 16);all6 = lambda t: {k: t for k in FACES};side = lambda t, a, b=None: {**all6(t), 'up': a, 'down': b or a}
+    way = st.get('minecraft:cardinal_direction') or {0: 'south', 1: 'west', 2: 'north', 3: 'east'}.get(st.get('direction')) or {2: 'north', 3: 'south', 4: 'west', 5: 'east'}.get(st.get('facing_direction'))
+    if name.endswith('_door') and 'trap' not in name or name in ('wooden_door', 'iron_door'):
+        # Without states the leaf stands in line with the walls beside it.
+        if way:
+            d = {'south': 'z0', 'north': 'z1', 'east': 'x0', 'west': 'x1'}[{'east': 'south', 'south': 'west', 'west': 'north', 'north': 'east'}[way] if 'direction' in st and 'minecraft:cardinal_direction' not in st else way]
+        else:d = 'z0' if near((1, 0, 0)) or near((-1, 0, 0)) else 'x0'
+        if st.get('open_bit') or st.get('open'):d = {'z0': 'x0', 'z1': 'x1', 'x0': 'z1', 'x1': 'z0'}[d] if not st.get('door_hinge_bit') else {'z0': 'x1', 'z1': 'x0', 'x0': 'z0', 'x1': 'z1'}[d]
+        upper = st.get('upper_block_bit', near((0, -1, 0), True) == name)
+        return [({'z0': (0, 0, 0, 16, 16, 3), 'z1': (0, 0, 13, 16, 16, 16), 'x0': (0, 0, 0, 3, 16, 16), 'x1': (13, 0, 0, 16, 16, 16)}[d], all6(tile((name if '_' in name and name != 'wooden_door' else 'oak_door') + ('/upper' if upper else '/lower'))))]
+    if name.endswith('bed') and 'rock' not in name:
+        head = st.get('head_piece_bit');w = WAY[way or 'south'];x, z = w
+        if head is None:head = not near((0, 0, 1), True) == name
+        pil = (2, 9, 2, 14, 10.5, 9) if z < 0 else (2, 9, 7, 14, 10.5, 14) if z > 0 else (2, 9, 2, 9, 10.5, 14) if x < 0 else (7, 9, 2, 14, 10.5, 14)
+        q = tile((name if name != 'bed' else 'red_bed').replace('_bed', '_wool'))
+        return [((0, 3, 0, 16, 9, 16), {**all6(q), 'down': tile('oak_planks')}), ((0, 0, 0, 3, 3, 3), all6(tile('oak_planks'))), ((13, 0, 13, 16, 3, 16), all6(tile('oak_planks')))] + ([(pil, all6(tile('white_wool')))] if head else [])
+    if name.endswith('chest'):
+        return [((1, 0, 1, 15, 14, 15), {**all6(tile('spruce_chest')), (way or 'south'): tile('spruce_chest/front')})]
+    if 'torch' in name:
+        f = st.get('torch_facing_direction', 'top');x, z = {'west': (-5, 0), 'east': (5, 0), 'north': (0, -5), 'south': (0, 5)}.get(f, (0, 0));y = 3 if (x or z) else 0
+        return [((7 + x, y, 7 + z, 9 + x, y + 10, 9 + z), all6(tile(name)))]
+    if name in ('lantern', 'soul_lantern'):y = 3 if st.get('hanging') else 0;return [((5, y, 5, 11, y + 7, 11), all6(tile(name)))]
+    if 'candle' in name:return [((7, 0, 7, 9, 6, 9), all6(tile('torch')))]
+    if re.search('fence_gate', name):return [((0, 5, 7, 16, 14, 9) if near((1, 0, 0)) or near((-1, 0, 0)) else (7, 5, 0, 9, 14, 16), all6(tile(name.replace('_fence_gate', '_planks'))))]
+    if name.endswith(('fence', '_wall', 'pane', 'bars')):
+        t = all6(tile(name.replace('_fence', '_planks').replace('_wall', '').replace('_pane', '')));k, h = ((6, 16) if 'fence' in name else (5, 16) if 'wall' in name else (7, 16));o = [] if 'pane' in name or 'bars' in name else [((k, 0, k, 16 - k, h, 16 - k), t)]
+        for (x, z) in WAY.values():
+            q = near((x, 0, z), True)
+            if near((x, 0, z)) or q and q.endswith(('fence', '_wall', 'pane', 'bars', 'gate', '_door')):o.append(((7 if x == 0 else 0 if x < 0 else 8, 4 if 'fence' in name else 0, 7 if z == 0 else 0 if z < 0 else 8, 9 if x == 0 else 8 if x < 0 else 16, 15, 9 if z == 0 else 8 if z < 0 else 16), t))
+        return o or [((7, 0, 0, 9, 16, 16), t)]
+    if 'slab' in name and 'double' not in name:
+        t = all6(tile(name.replace('_slab', '_planks') if any(name.startswith(w) for w in WOOD) else name.replace('_slab', '')));up = st.get('minecraft:vertical_half', st.get('vertical_half')) == 'top' or st.get('top_slot_bit');return [((0, 8 if up else 0, 0, 16, 16 if up else 8, 16), t)]
+    if 'stairs' in name:
+        t = all6(tile(name.replace('_stairs', '_planks') if any(name.startswith(w) for w in WOOD) else name.replace('_stairs', '')));u = st.get('upside_down_bit');w = st.get('weirdo_direction', 2)
+        return [((0, 8 if u else 0, 0, 16, 16 if u else 8, 16), t), ({0: (8, 0, 0, 16, 16, 16), 1: (0, 0, 0, 8, 16, 16), 2: (0, 0, 8, 16, 16, 16), 3: (0, 0, 0, 16, 16, 8)}[w][:1] + ((0,) if u else (8,)) + {0: (8, 0, 0, 16, 16, 16), 1: (0, 0, 0, 8, 16, 16), 2: (0, 0, 8, 16, 16, 16), 3: (0, 0, 0, 16, 16, 8)}[w][2:4] + ((8,) if u else (16,)) + {0: (8, 0, 0, 16, 16, 16), 1: (0, 0, 0, 8, 16, 16), 2: (0, 0, 8, 16, 16, 16), 3: (0, 0, 0, 16, 16, 8)}[w][5:], t)]
+    if 'carpet' in name:return [((0, 0, 0, 16, 1, 16), all6(tile(name.replace('carpet', 'wool'))))]
+    if name == 'snow_layer':return [((0, 0, 0, 16, 2 + 2 * st.get('height', 0), 16), all6(tile('snow')))]
+    if 'pressure_plate' in name:return [((1, 0, 1, 15, 1, 15), all6(tile('oak_planks' if 'stone' not in name else 'stone')))]
+    if 'button' in name or name == 'lever':return [((6, 6, 14, 10, 10, 16), all6(tile('oak_planks')))]
+    if 'trapdoor' in name:return [((0, 0, 0, 16, 3, 16), all6(tile(name)))]
+    if name.endswith('sign'):return [((0, 5, 7, 16, 14, 9), all6(tile('oak_planks'))), ((7, 0, 7, 9, 5, 9), all6(tile('oak_log')))]
+    if name in ('ladder', 'vine', 'glow_lichen'):
+        w = WAY[way or 'south'];return [((0, 0, 0, 16, 16, 1) if w == (0, 1) else (0, 0, 15, 16, 16, 16) if w == (0, -1) else (0, 0, 0, 1, 16, 16) if w == (1, 0) else (15, 0, 0, 16, 16, 16), all6(tile(name)))]
+    if 'grass_block' == name:return [(full, side(tile('grass_block/side'), tile('grass_block/top'), tile('dirt')))]
+    if re.search('log|stem$', name):
+        ax = st.get('pillar_axis', 'y');e = {'y': ('up', 'down'), 'x': ('west', 'east'), 'z': ('north', 'south')}[ax];return [(full, {k: tile(name + ('/top' if k in e else '')) for k in FACES})]
+    if 'furnace' in name or name == 'smoker':return [(full, {**all6(tile(name)), (way or 'south'): tile(name + '/front')})]
+    if name in ('crafting_table', 'bookshelf', 'barrel'):return [(full, side(tile(name), tile(name + '/top')))]
+    if 'water' in name or 'lava' in name:h = 16 if near((0, 1, 0), True) == name else 14;return [((0, 0, 0, 16, h, 16), all6(tile(name)))]
+    return [(full, all6(tile(name)))]
+CROSS = re.compile(r'^(short_grass|tall_grass|grass|fern|large_fern|dead_?bush|web|fire|campfire|wheat|carrots|potatoes|beetroot|reeds|brown_mushroom|red_mushroom)$|flower|tulip|poppy|dandelion|orchid|allium|daisy|sapling')
+class World:
+    """Blocks, their light and their faces. Light is spread as in the game: by one level a block, softened at the corners."""
+    def __init__(self, blocks=()):
+        self.b = {};self.st = {};self.put(blocks)
+    def put(self, blocks):
+        for x, y, z, n, *s in blocks:
+            k = (int(x), int(y), int(z));n = n.replace('minecraft:', '')
+            if n in ('air', 'cave_air') or n.startswith('light_block'):self.b.pop(k, None);self.st.pop(k, None)
+            else:self.b[k] = n;self.st[k] = s[0] if s and isinstance(s[0], dict) else {}
+        return self
+    def light(self):
+        ks = np.array(list(self.b) or [(0, 0, 0)]);self.lo = lo = ks.min(0) - 3;size = ks.max(0) - lo + 4
+        solid = np.zeros(size, bool);torch = np.zeros(size);leaf = np.zeros(size, bool)
+        for k, n in self.b.items():
+            i = tuple(np.array(k) - lo)
+            if not THIN.search(n):solid[i] = 1
+            elif 'leaves' in n:leaf[i] = 1
+            if n in LAMP or n.endswith('candle'):torch[i] = LAMP.get(n, 6);solid[i] = 0
+        sky = np.where(np.cumsum((solid | leaf)[:, ::-1], 1)[:, ::-1] > 0, 0., 15.)
+        def spread(L):
+            for _ in range(15):
+                N = L.copy()
+                for ax in range(3):
+                    for s in (1, -1):N = np.maximum(N, np.roll(L, s, ax) - 1)
+                L = np.where(solid, 0, N)
+            return L
+        self.solid, self.torch, self.sky = solid, spread(torch), spread(sky);self.torch[solid & (torch > 0)] = 15
+        return self
+    def value(self, p):
+        """Torch and sky at a point, 0..1."""
+        i = tuple(np.clip(np.floor(np.array(p)).astype(int) - self.lo, 0, np.array(self.solid.shape) - 1));return self.torch[i], self.sky[i]
+    warm = staticmethod(lambda l: (l / 15) ** 2.1)
+    def mesh(self):
+        self.light();out = {};lo = self.lo;solid, torch, sky = self.solid, self.torch, self.sky
+        def add(t, kind, pts, n, uv, light):
+            o = out.setdefault((t, kind), ([], [], [], []));o[0].extend(pts);o[1].extend([n] * 4);o[2].extend(uv);o[3].extend(light)
+        for (x, y, z), name in self.b.items():
+            c = np.array((x, y, z)) - lo;own = name in LAMP or 'candle' in name
+            near = lambda d, who=False: self.b.get((x + d[0], y + d[1], z + d[2])) if who else bool(solid[tuple(c + d)])
+            kind = 'clear' if re.search('glass|water', name) else 'thin' if re.search('leaves|ladder|vine|lichen|pane|bars', name) else 'solid'
+            if CROSS.search(name):
+                l = self.shade(c, None) if name not in ('fire', 'campfire') else [1.6, 1.1, .5, 0, 1]
+                for a, b in (((.1, .1), (.9, .9)), ((.1, .9), (.9, .1))):
+                    add(tile(name), 'thin', [[x + a[0], y + 1, z + a[1]], [x + a[0], y, z + a[1]], [x + b[0], y, z + b[1]], [x + b[0], y + 1, z + b[1]]], [0, 1, 0], [[0, 1], [0, 0], [1, 0], [1, 1]], [l] * 4)
+                continue
+            for box, tex in shape(name, self.st[(x, y, z)], near):
+                a, b = np.array(box[:3]) / 16, np.array(box[3:]) / 16
+                for k, n in FACES.items():
+                    ax = [i for i in range(3) if n[i]][0];edge = (b if n[ax] > 0 else a)[ax] in (0, 1)
+                    if edge and (near(n) and not own or kind != 'solid' and self.b.get((x + n[0], y + n[1], z + n[2])) == name):continue
+                    # Corners counter-clockwise from the outside, starting at the top left.
+                    if ax == 1:q = [(a[0], a[2]), (a[0], b[2]), (b[0], b[2]), (b[0], a[2])];pts = [[u, (b if n[1] > 0 else a)[1], v] for u, v in (q if n[1] > 0 else q[::-1])];uv = [[p[0], 1 - p[2]] for p in pts]
+                    elif ax == 2:s = n[2] > 0;L, Q = (a[0], b[0]) if s else (b[0], a[0]);Z = (b if s else a)[2];pts = [[L, b[1], Z], [L, a[1], Z], [Q, a[1], Z], [Q, b[1], Z]];uv = [[p[0] if s else 1 - p[0], p[1]] for p in pts]
+                    else:s = n[0] > 0;L, Q = (b[2], a[2]) if s else (a[2], b[2]);X = (b if s else a)[0];pts = [[X, b[1], L], [X, a[1], L], [X, a[1], Q], [X, b[1], Q]];uv = [[1 - p[2] if s else p[2], p[1]] for p in pts]
+                    light = [[1.7, 1.45, .95, 0, 1]] * 4 if own else [self.shade(c, n, p, edge) for p in pts]
+                    add(tex[k], kind, [[x + p[0], y + p[1], z + p[2]] for p in pts], list(n), uv, light)
+        return [{'tex': t, 'kind': k, 'pos': b64(o[0]), 'nor': b64(o[1]), 'uv': b64(o[2]), 'baked': b64(np.array(o[3])[:, :4]), 'ao': b64(np.array(o[3])[:, 4])} for (t, k), o in out.items()]
+    def shade(self, c, n, p=None, edge=True):
+        """Light of one corner: the four cells which meet there, and the shadow of the solid ones."""
+        if n is None or not edge:
+            t, s = self.torch[tuple(c)], self.sky[tuple(c)]
+            if n and not t and not s:q = tuple(c + n);t, s = self.torch[q], self.sky[q]
+            w = self.warm(t);k = 1 if n is None or n[1] > 0 else .8;return [w * 1.25 * k, w * .86 * k, w * .5 * k, (s / 15) ** 1.6 * k, 1]
+        ax = [i for i in range(3) if n[i]][0];o = [i for i in range(3) if i != ax];base = c + n;T = K = 0.;dark = cnt = 0;sg = [1 if p[i] > .5 else -1 for i in o]
+        for i in (0, 1):
+            for j in (0, 1):
+                q = base.copy();q[o[0]] += sg[0] * i;q[o[1]] += sg[1] * j;q = tuple(q)
+                if self.solid[q]:dark += 1
+                else:T += self.torch[q];K += self.sky[q];cnt += 1
+        w = self.warm(T / max(1, cnt));s = (K / max(1, cnt) / 15) ** 1.6;ao = 1 - .19 * dark;k = {1: 1, -1: .58}.get(n[1], .82 if n[2] else .7);w *= ao * k
+        return [w * 1.25, w * .86, w * .5, s * ao * k, ao]
+
+# ── drawing ──────────────────────────────────────────────────────────────
+driver = r"""
+const fs=require('fs');const {chromium}=require('playwright');
+(async()=>{const [job,out,exe,three,code,part,parts]=process.argv.slice(1);
+const b=await chromium.launch({...(exe?{executablePath:exe}:{}),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const p=await b.newPage();p.on('pageerror',e=>{console.error(String(e));process.exit(1)});p.on('console',m=>{if(m.type()==='error')console.error(m.text())});
+await p.setContent('<body></body>');await p.addScriptTag({content:'(()=>{const exports={},module={exports};'+fs.readFileSync(three,'utf8')+';window.THREE=exports})()'});await p.addScriptTag({content:fs.readFileSync(code,'utf8')});
+const j=JSON.parse(fs.readFileSync(job,'utf8'));const frames=j.frames;const used={};frames.forEach((f,i)=>{if(i%parts==part)used[f.world]=1});delete j.frames;j.meshes=Object.fromEntries(Object.entries(j.meshes).filter(([k])=>used[k]));
+await p.evaluate(o=>setup(o),j);
+for(let i=+part;i<frames.length;i+=+parts){const s=await p.evaluate(f=>draw(f),frames[i]);fs.writeFileSync(out+'/'+String(i).padStart(5,'0')+'.jpg',Buffer.from(s,'base64'))}
+await b.close()})().catch(e=>{console.error(e);process.exit(1)});
+"""
+def three():
+    """three.js from npm, kept outside the project."""
+    at = Path(os.environ.get('THREE_DIR') or Path(tempfile.gettempdir()) / 'echo-film');f = at / 'node_modules/three/build/three.cjs'
+    if not f.exists():
+        at.mkdir(parents=True, exist_ok=True);subprocess.run(['npm', 'install', '--prefix', str(at), '--no-save', 'three@0.170.0'], check=True, stdout=subprocess.DEVNULL)
+    return f
+def render(frames, W=1280, H=720, workers=3, **o):
+    """Draw prepared frames, get the folder with pictures."""
+    names = sorted({b['model'] for f in frames for b in f['bodies']});tex = {}
+    for n in names:_, _, a, g = model(n);tex[n] = {'src': a};tex[n + ':glow'] = {'src': g}
+    worlds = {id(f['world']): f['world'] for f in frames};mesh = {str(k): w if isinstance(w, list) else w.mesh() for k, w in worlds.items()}
+    for ps in mesh.values():
+        for p in ps:tex.setdefault(p['tex'], {'src': png(tiles[p['tex']]), 'soft': True})
+    tmp = Path(tempfile.mkdtemp(prefix='film-'));job = tmp / 'job.json'
+    job.write_text(json.dumps({'W': W, 'H': H, 'textures': tex, 'meshes': mesh, 'models': {n: model(n)[1] for n in names}, 'frames': [{**f, 'world': str(id(f['world']))} for f in frames], **o}))
+    root = subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True).stdout.strip();exe = next((p for p in (os.environ.get('CHROME', ''), '/opt/pw-browsers/chromium') if p and Path(p).exists()), '')
+    n = min(workers, len(frames));ps = [subprocess.Popen(['node', '-e', driver, str(job), str(tmp), exe, str(three()), str(Path(__file__).with_name('film.js')), str(i), str(n)], env={**os.environ, 'NODE_PATH': root}) for i in range(n)]
+    if any([p.wait() for p in ps]):raise SystemExit('film.py: Chromium failed')
+    return tmp
+def movie(frames, out, W=1280, H=720, crf=23, **o):
+    tmp = render(frames, W, H, **o)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(tmp / '%05d.jpg'), '-c:v', 'libx264', '-preset', 'slow', '-crf', str(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(out)], check=True)
+    shutil.rmtree(tmp);print(out, round(Path(out).stat().st_size / 1e6, 1), 'MB', round(len(frames) / FPS, 1), 's')
+
+# ── a session written down on the server ─────────────────────────────────
+wrap = lambda d: (d + 180) % 360 - 180
+mix = lambda a, b, k: a + (b - a) * k
+class Reel:
+    """Turns a record (20 frames a second) into pictures of FPS: positions between ticks, poses through the controllers."""
+    def __init__(self, rec, **look):
+        self.rec = rec;self.look = look;self.world = World(rec['blocks']);self.mesh = self.world.mesh();self.cast = {};self.seen = {}
+    def dye(self, dark):
+        """Colour of the sky light and of the air."""
+        d = min(1, max(0, dark));sky = [mix(1.05, .035, d ** .6), mix(1.08, .05, d ** .6), mix(1.12, .085, d ** .6)];air = [int(mix(a, b, d ** .7)) for a, b in ((150, 6), (178, 9), (205, 14))]
+        return sky, '#%02x%02x%02x' % tuple(air), mix(.012, .055, d)
+    def shots(self):
+        rec = self.rec;src = rec['frames'];rate = rec.get('fps', 20);n = int(len(src) / rate * FPS);out = [];done = -1;clock = 0.
+        for i in range(n):
+            x = i * rate / FPS;a = int(x);k = x - a;A = src[a];B = src[min(len(src) - 1, a + 1)]
+            changed = False
+            while done < a:
+                done += 1
+                if src[done].get('set'):self.world.put(src[done]['set']);changed = True
+            if changed:self.mesh = self.world.mesh()
+            sky, air, thick = self.dye(mix(A.get('dark', 1), B.get('dark', 1), k));ca, cb = A['cam'], B['cam']
+            jump = math.dist(ca['p'], cb['p']) > 3;q = 0 if jump else k
+            p = [mix(u, v, q) for u, v in zip(ca['p'], cb['p'])];yaw = math.radians(ca['yaw'] + wrap(cb['yaw'] - ca['yaw']) * q);pit = math.radians(mix(ca['pitch'], cb['pitch'], q))
+            to = [p[0] - math.sin(yaw) * math.cos(pit), p[1] - math.sin(pit), p[2] + math.cos(yaw) * math.cos(pit)]
+            bodies = [];next_ = {b['id']: b for b in B.get('bodies', [])};here = set()
+            for b in A.get('bodies', []):
+                c = next_.get(b['id'], b);far = math.dist(b['p'], c['p']) > 4;kk = 0 if far else k;here.add(b['id'])
+                props = {'form': b.get('form', 0), 'pose': moves.poses.index(b.get('pose', 'none')), 'gait': moves.gaits.index(b.get('gait', 'idle')), **{f: b.get(f, d) for f, d in (('pace', 0), ('look', 60), ('turn', 90), ('duck', 0), ('hit', 0))}}
+                act = self.cast.get(b['id'])
+                if not act or act.P['form'] != props['form']:act = self.cast[b['id']] = view.Actor(seed=3. + len(self.cast) * 1.7, **props)
+                else:act.step(1 / FPS, **props)
+                pos = [mix(u, v, kk) for u, v in zip(b['p'], c['p'])];name = view.NAME.get(b.get('form', 0), 'double')
+                bodies.append(self.body(name, act.pose(), pos, b['yaw'] + wrap(c['yaw'] - b['yaw']) * kk, sky))
+            for g in set(self.cast) - here:del self.cast[g]
+            v = A.get('victim')
+            if v:
+                w = B.get('victim') or v;bodies.append(self.body('player', victim(v.get('anim'), v.get('since', 0) + k / rate), [mix(s, t, k) for s, t in zip(v['p'], w['p'])], v['yaw'], sky, .9375))
+            lamp = A.get('flash', self.look.get('flash', 1.));f = {'world': self.mesh, 'cam': {'p': p, 'to': to, 'fov': mix(ca.get('fov', 70), cb.get('fov', 70), q)}, 'bodies': bodies, 'sky': sky,
+                'light': {'flash': 26. * lamp * (.25 + .75 * A.get('dark', 1)), 'key': 0, 'fill': 0}, 'fog': {'color': air, 'density': self.look.get('fog', thick)}, 'fade': mix(A.get('fade', 0), B.get('fade', 0), k), 'vignette': .55, 'exposure': 1.15}
+            f.update({k_: A[k_] for k_ in ('text', 'title', 'sound') if A.get(k_)});f.update({k_: A[k_] for k_ in ('light', 'labels', 'exposure', 'vignette') if k_ in A})
+            out.append(f)
+        return out
+    def body(self, name, pose, p, yaw, sky, scale=1.):
+        t, s = self.world.value([p[0], p[1] + .9, p[2]]);w = self.world.warm(t);k = (s / 15) ** 1.6 * .8
+        return {'model': name, 'm': place(model(name)[0], pose, p, yaw, scale), 'amb': [w * 1.1 + sky[0] * k + .012, w * .78 + sky[1] * k + .013, w * .46 + sky[2] * k + .018]}
+
+# ── storyboards ──────────────────────────────────────────────────────────
+STAGE = {'cling': 'ceiling', 'cling_stare': 'ceiling', 'ceiling': 'ceiling', 'drop': 'ceiling', 'peek_down': 'ceiling', 'wall': 'wall', 'climb': 'wall', 'climb_over': 'ledge', 'burst': 'plain', 'mount': 'bed', 'lean': 'lean'}
+# Where the player is for each grip: distance ahead in blocks, does he look the same way, height of the floor under him.
+PAIR = {'crush': ('crush', 1, 0, 0), 'grab': ('', 1, 0, 0), 'neck': ('neck', .75, 1, 0), 'maul': ('maul', 1, 0, 0), 'pull': ('drag', -1.25, 1, 0), 'mount': ('sleep', 0, 0, 0), 'lean': ('sleep', 1, 2, .5625)}
+@functools.lru_cache(None)
+def stage(kind):
+    b = [[x, -1, z, 'stone'] for x in range(-4, 5) for z in range(-4, 5)]
+    if kind == 'ceiling':b = [[x, 1, z, 'deepslate'] for x in range(-3, 4) for z in range(-3, 4)] + [[x, -3, z, 'stone'] for x in range(-4, 5) for z in range(-4, 5)]
+    if kind == 'wall':b = [[x, y, 1, 'cobblestone'] for x in range(-2, 3) for y in range(-2, 5)] + [[x, -2, z, 'stone'] for x in range(-4, 5) for z in range(-4, 1)]
+    if kind == 'ledge':b += [[x, y, 1 + q, 'cobblestone'] for x in range(-2, 3) for y in range(0, 1) for q in range(3)]
+    if kind == 'bed':b = [[x, -1, z, 'stone'] for x in range(-4, 5) for z in range(-4, 5)] + [[0, -1, 0, 'white_wool'], [0, -1, -1, 'white_wool'], [0, -1, 1, 'white_wool']]
+    if kind == 'lean':b += [[0, 0, 1, 'red_bed', {'head_piece_bit': True, 'direction': 1}], [1, 0, 1, 'red_bed', {'head_piece_bit': False, 'direction': 1}]]
+    return World(b).mesh()
+def still(name, pose='none', gait='idle', t=0., az=25., el=8., zoom=1., victim_=True, at=None, **kw):
+    """One picture for a storyboard: the entity stands at the origin and looks along +Z. az is the side from which we look at its face."""
+    act = pose if pose != 'none' else gait;st = STAGE.get(act, 'plain');off = (-.5, 0, -.5);p = [0., 2.6 * max(0, 1 - (t / .42) ** 1.6) - 2 if act == 'drop' else 0., 0.]
+    if act == 'climb_over':p = [0., min(1, t / .8), min(1, t / .8)]
+    if act == 'pull':kw.setdefault('pace', 24);t = t / 1.2
+    if act in ('wall', 'climb'):kw.setdefault('turn', 172)
+    bodies = [{'model': name, 'm': place(model(name)[0], view.static(name, t, pose, gait, **kw), p, 0), 'amb': [.34, .36, .42]}]
+    if act in PAIR and victim_:
+        v, d, same, h = PAIR[act];yaw = [180, 0, 90][same] if act != 'mount' else 180;q = [0, h, d]
+        if act == 'lean':q = [.7, h, d];yaw = 90 + 180
+        bodies.append({'model': 'player', 'm': place(model('player')[0], victim(v, t), q, yaw, .9375), 'amb': [.34, .36, .42]})
+    a, e = math.radians(az), math.radians(el);tall = {'watcher': 1.35, 'porter': 1.55, 'crawler': 1.1}.get(name, .95);c = at or {'ceiling': (0, .1, .1), 'wall': (0, tall, .2), 'mount': (0, .7, .3)}.get(act if act == 'mount' else st, (0, tall * .85, .45 if act in PAIR else 0));R = (2.5 + 1.5 * tall) / zoom
+    if st == 'wall':a += math.pi
+    cam = [c[0] + R * math.sin(a) * math.cos(e), c[1] + R * math.sin(e), c[2] + R * math.cos(a) * math.cos(e)]
+    m = stage(st)
+    return {'world': shifted(st), 'cam': {'p': cam, 'to': list(c), 'fov': 42}, 'bodies': bodies, 'sky': [.42, .45, .52] if st == 'ceiling' else [.2, .22, .27], 'light': {'flash': 0, 'key': 2.6, 'from': [cam[0] - 2.5, cam[1] + (3.5 if st != 'ceiling' else -1.), cam[2] + 1.], 'to': list(c), 'color': '#fff2dc', 'fill': .25, 'wide': .6}, 'fog': {'color': '#161d26', 'density': .02}, 'exposure': 1.2}
+@functools.lru_cache(None)
+def shifted(kind):
+    """The stage moved by half a block: the entity stands in the middle of its cell."""
+    out = []
+    for p in stage(kind):
+        a = np.frombuffer(base64.b64decode(p['pos']), np.float32).reshape(-1, 3) - [.5, 0, .5];out.append({**p, 'pos': b64(a)})
+    return out
+def sheet(cells, out, cols=8, size=(260, 260), names=True):
+    """cells: dictionaries for still() with an optional caption."""
+    caps = [c.pop('cap', '') for c in cells];W, H = size;tmp = render([still(**c) for c in cells], W, H, shadow=512);rows = -(-len(cells) // cols)
+    im = Image.new('RGB', (cols * W, rows * H));d = ImageDraw.Draw(im);f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 13)
+    for i, c in enumerate(caps):
+        x, y = i % cols * W, i // cols * H;im.paste(Image.open(tmp / f'{i:05d}.jpg'), (x, y));d.text((x + 6, y + 5), c, font=f, fill='#f4bf71', stroke_width=2, stroke_fill='black')
+    shutil.rmtree(tmp);im.save(out, quality=90);return im
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    if a[0] == 'play':movie(Reel(json.loads(Path(a[1]).read_text())).shots(), a[2])
