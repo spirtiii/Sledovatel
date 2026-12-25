@@ -4,7 +4,7 @@ import base64, json, zipfile, io, sys
 
 RELEASE = "0.6"
 # Stable, personal, Chat Beta and personal Chat Beta. The page with the skin adds one to its own edition.
-STABLE, BETA = [0,6,4], [0,6,6]
+STABLE, BETA = [0,6,8], [0,6,10]
 FIXED = (2026,1,1,0,0,0)
 
 def zipped(files):

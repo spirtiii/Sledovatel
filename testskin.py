@@ -38,7 +38,7 @@ for f in [out / f"Echo-0.6{suffix}.mcaddon", Path("personal.mcaddon")]:
     with zipfile.ZipFile(f) as z:
         assert not z.testzip()
         assert sorted(z.namelist()) == ["Echo_BP.mcpack", "Echo_RP.mcpack"], z.namelist()
-        version = [0, 6, 4 + (2 if suffix else 0) + (f.name == "personal.mcaddon")]
+        version = [0, 6, 8 + (2 if suffix else 0) + (f.name == "personal.mcaddon")]
         for k in ("BP", "RP"):
             with zipfile.ZipFile(io.BytesIO(z.read(f"Echo_{k}.mcpack"))) as sub:
                 assert not sub.testzip()

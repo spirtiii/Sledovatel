@@ -11,7 +11,7 @@ def save(file, data):
     # Thousands of keyframes: a list or a key on one line, not on five.
     if 'animations' in str(file):s=re.sub(r'\[\s+([^\[\]{}]*?)\s+\]',lambda m:'['+re.sub(r'\s*\n\s*',' ',m[1])+']',s);s=re.sub(r'\n +',lambda m:'\n'+' '*((len(m[0])-1)//2),s)
     p.write_text(s)
-V=[0,6,4]
+V=[0,6,8]
 rp='5d2f6ce4-19bc-4670-90cb-1126f717b35b'
 bp='fcae049d-bd29-4cb7-b7cb-a665d93f1219'
 for b in (True,False):
@@ -35,7 +35,7 @@ def render(material):
 save('RP/render_controllers/echo.render_controllers.json',{'format_version':'1.8.0','render_controllers':{'controller.render.echo':render('default'),'controller.render.echo_glow':render('glow')}})
 
 Path('RP/textures/entity/echo').mkdir(exist_ok=True,parents=True)
-colors={'bark':'cdbfa6','coat':'2d2b32','timber':'3f3230','black':'0c0b11','boot':'5b3a26','metal':'8d6b43','window':'ffbf4a','moss':'2f4a40','grey':'8d8a93','snow':'e6e2d6','dark':'464350','eyes':'f7f3e8','pale':'b9b0a8','skin':'9b9088','nail':'d9cdb4','door':'8a5f38','rail':'5f3f28','blood':'5a2024','cloth':'3a3440','lining':'541f26','dead':'aba299','rot':'2a2326','gum':'6b1f26','hair':'0d0b0f','tooth':'cfc199','ball':'d8d0bf'}
+colors={'bark':'cdbfa6','coat':'2d2b32','timber':'3f3230','black':'0c0b11','boot':'5b3a26','metal':'8d6b43','window':'ffbf4a','moss':'2f4a40','grey':'8d8a93','snow':'e6e2d6','dark':'464350','eyes':'f7f3e8','pale':'b9b0a8','skin':'9b9088','nail':'d9cdb4','door':'8a5f38','rail':'5f3f28','blood':'5a2024','cloth':'3a3440','lining':'541f26','dead':'aba299','rot':'2a2326','gum':'6b1f26','hair':'2c6e2c','tooth':'cfc199','ball':'d8d0bf'}
 glow={'window':40,'eyes':20}
 def color(h):return tuple(bytes.fromhex(h))
 def shade(c,n):return tuple(max(0,min(255,int(v+n))) for v in c)
@@ -75,11 +75,11 @@ def patch(x,y,w,h,t,dark=0):
         for a in range(w):
             if rng.random()<.6:
                 b=rng.randrange(h)
-                for k in range(rng.randrange(1,6)):dot(a,b+k,rng.choice(['8a2f35','4a1218','3a0d12'] if t=='gum' else ['1d1a22','060507','17141a']))
+                for k in range(rng.randrange(1,6)):dot(a,b+k,rng.choice(['8a2f35','4a1218','3a0d12'] if t=='gum' else ['17451b','0e2c12','5a9440']))
     if t in ('pale','skin'):
         for _ in range(w*h//26):dot(rng.randrange(w),rng.randrange(h),rng.choice(['8b7f7b','a59a92','7d6f72']))
 # Faces drawn by hand, two pixels to one: letters are colours, o shines in the dark.
-INK={'.':'b9b0a5',',':'9f958c',';':'72665f',':':'51464a','#':'060407','o':'eyes','w':'d8d0bf','v':'a9635f','r':'5c1218','R':'3a090e','t':'d2c49c','T':'9c8d68','g':'6b1f26','h':'0d0b0f'}
+INK={'.':'b9b0a5',',':'9f958c',';':'72665f',':':'51464a','#':'060407','o':'eyes','w':'d8d0bf','v':'a9635f','r':'5c1218','R':'3a090e','t':'d2c49c','T':'9c8d68','g':'6b1f26','h':'205a22'}
 ART={
 # Skin of a man, pulled over something longer. The smile goes up to the ears.
 'watcher':'''hhhhhhhhhhhhhhhh hh;hh;,,,h;hhhhh h;,,.,..,,.;,hhh h,,.,....,.,,,hh h,.,;,..,,;,.,,h h,,;:;,,,;::;,,h ,,:####;:####:,, ,:######;######: ,:##o###;###o##: ,:######;######:
