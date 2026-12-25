@@ -2,9 +2,10 @@ import { Player, Entity, Vector3 as V, world } from "@minecraft/server";
 import { Scene, Place } from "./events.js";
 import { Diary, predict, roads } from "./memory.js";
 import { add, dist, floor, stand, mid } from "./house.js";
-import { face, sight, go, halt, spot, prop, pose, posing, relocate } from "./motion.js";
-import type { Pose } from "./poses.js";
+import { face, sight, go, halt, spot, prop, pose, posing, relocate, style } from "./motion.js";
+import type { Gait, Pose } from "./poses.js";
 import { behindView } from "./stalking.js";
+import { whip } from "./cinema.js";
 
 // The hundred short scenes of 0.4. Their order is saved in worlds, the acting is new.
 export type Moment = { place: Place; until: number };
@@ -59,16 +60,18 @@ export function anchor(p: Player, m: Diary, s: Scene) {
 }
 // What the body does while it waits, by the kind of scene.
 const idle: Partial<Record<Scene["trick"], Pose[]>> = {
-  freeze: ["stiff", "reach", "broken"],
-  blink: ["tilt", "stare", "flicker"],
-  approach: ["beckon", "reach"],
-  vanish: ["shush", "wave", "stare"],
-  stare: ["stare", "tilt", "owl"],
-  swap: ["spasm", "wring", "rock"],
-  behind: ["look_down", "reach"],
-  still: ["stiff", "jaw", "corner"],
+  freeze: ["stiff", "reach", "broken", "twitch"],
+  blink: ["tilt", "stare", "flicker", "smile"],
+  approach: ["beckon", "reach", "sway"],
+  vanish: ["shush", "wave", "stare", "smile"],
+  stare: ["stare", "tilt", "owl", "smile"],
+  swap: ["spasm", "wring", "rock", "twitch"],
+  behind: ["look_down", "reach", "smile"],
+  still: ["stiff", "jaw", "corner", "sway"],
   drift: ["listen", "scan"],
 };
+// How the body moves, by the kind of scene. Everything not named here simply walks.
+const manner: Partial<Record<Scene["trick"], Gait>> = { rush: "rush", flee: "rush", freeze: "stalk", behind: "stalk", orbit: "stalk" };
 // Result strings leave health, chat, and end-of-scene cleanup to the caller.
 export function perform(p: Player, e: Entity | undefined, act: Act, now: number) {
   const s = act.card,
@@ -89,6 +92,9 @@ export function perform(p: Player, e: Entity | undefined, act: Act, now: number)
   const looked = dot > 0.76 && sight(p.dimension, eye, target);
   const first = looked && !act.seen;
   act.seen = act.seen || looked;
+  if (n === 1 && manner[k]) style(e, manner[k]);
+  // He turns to every glance. The head comes round before the body does.
+  if (first && !["echo", "flee", "still", "freeze"].includes(k)) whip(e, p.location);
   let dest: V | undefined,
     speed = 0.48;
   if (k === "freeze" && !looked) {
@@ -118,7 +124,8 @@ export function perform(p: Player, e: Entity | undefined, act: Act, now: number)
     dest = act.where;
     speed = 0.72;
   }
-  if (k === "echo") {
+  if (posing(e) === "whip") halt(e);
+  else if (k === "echo") {
     const r = p.getRotation();
     e.setRotation({ x: 0, y: r.y });
     prop(e, "duck", +p.isSneaking);
