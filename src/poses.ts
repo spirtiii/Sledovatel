@@ -105,7 +105,7 @@ export const once: Partial<Record<Pose, number>> = {
   open: 2.6,
   unfold: 3,
   leap: 0.8,
-  land: 0.6,
+  land: 1.3,
   drop: 0.5,
   climb_over: 1,
   burst: 1.2,
