@@ -40,7 +40,7 @@ async function dump(d) {
     if (y === 46) y = G - 1;
     for (let x = -46; x <= 72; x++) for (let z = -44; z <= 32; z++) {
       let b; try { b = d.getBlock({ x, y, z }); } catch {}
-      if (b && !b.isAir && (y !== G - 1 || b.typeId !== "minecraft:grass_block")) rows.push(x + "," + y + "," + z + "," + b.typeId.slice(10));
+      if (b && !b.isAir) rows.push(x + "," + y + "," + z + "," + b.typeId.slice(10));
     }
     await wait(1);
     if (rows.length > 60 || y > 78) while (rows.length) console.warn("DUMP " + rows.splice(0, 70).join(";"));

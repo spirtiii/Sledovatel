@@ -670,7 +670,7 @@ def journal(log, dump, only=None, near=36):
 if __name__ == '__main__':
     a = sys.argv[1:]
     if len(a) == 3 and a[0] == 'play':movie(Reel(json.loads(Path(a[1]).read_text())).shots(), a[2])
-    elif len(a) in (4, 5) and a[0] == 'log':movie(Reel(journal(a[1], a[2], *a[4:]), dark=.82, exposure=1.5).shots(), a[3])
+    elif len(a) in (4, 5) and a[0] == 'log':movie(Reel(journal(a[1], a[2], *a[4:]), dark=.7, exposure=2.1).shots(), a[3])
     elif len(a) == 3 and a[0] == 'sheet':board(a[2], a[1])
     elif a and a[0] in FILMS:
         f, name = FILMS[a[0]];d = Path(a[1] if len(a) > 1 else '.');d.mkdir(parents=True, exist_ok=True);f(d / name)

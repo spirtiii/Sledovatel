@@ -71,6 +71,8 @@ class Rig:
         if hasattr(self,'_c'):return self._c
         self._c={}
         for b in self.geo['bones']:
+            # Hair goes wherever it falls.
+            if b['name']=='hair':continue
             pts=[]
             for c in b['cubes']:
                 i=c.get('inflate',0);o=np.array(c['origin'],float)-i;s=np.array(c['size'],float)+2*i;q=(np.array([[x,y,z] for x in (0,1) for y in (0,1) for z in (0,1)])*s+o)*F

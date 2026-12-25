@@ -54,7 +54,7 @@ async function build() {
   for (const [x, z] of [[-9, 9], [9, 9], [0, 13]]) { fill(x, G, z, x, G + 2, z, "dark_oak_fence"); set(x, G + 3, z, "lantern"); }
   // Roads between the halls.
   const road = (x, z, i, k) => { fill(Math.min(x, i), G - 1, Math.min(z, k), Math.max(x, i), G - 1, Math.max(z, k), "gravel"); };
-  road(-2, -26, 2, -5); road(-34, 2, -13, 5); road(13, 2, 60, 5); road(-32, -28, 30, -25); road(29, 5, 33, 30); road(54, 5, 58, 28); road(-42, 6, -30, 12);
+  road(-2, -26, 2, -5); road(-34, 2, -13, 5); road(13, 2, 60, 5); road(-32, -28, 30, -25); road(29, 5, 33, 30); road(54, 5, 58, 28); road(-42, 6, -30, 12); road(7, -8, 33, -3); road(24, -5, 28, 2);
   // Exhibits behind bars.
   fill(-42, G - 1, -7, -12, G - 1, 3, "polished_blackstone_bricks"); fill(-42, G, -7, -12, G + 4, -7, "deepslate_bricks"); fill(-42, G + 5, -7, -12, G + 5, -3, "dark_oak_slab");
   forms.forEach((_, i) => {
@@ -105,6 +105,10 @@ async function build() {
   }
   ["Смотритель", "Первый", "Второй", "Ты"].forEach((t, i) => { const x = -12 + i * 4; fill(x, G - 1, 19, x, G - 1, 20, i < 3 ? "coarse_dirt" : "air"); set(x, G, 18, "mossy_cobblestone"); sign(x, G, 19, t); });
   fill(0, G - 2, 19, 0, G - 2, 20, "dirt");
+  // The track: a pit, a step, a tower to climb and a hall with a ceiling.
+  fill(12, G - 1, -18, 41, G - 1, -14, "smooth_stone"); fill(18, G - 3, -18, 19, G - 1, -14, "air"); fill(18, G - 4, -18, 19, G - 4, -14, "red_concrete"); fill(23, G, -18, 23, G, -14, "stone_bricks");
+  fill(27, G, -18, 29, G + 5, -14, "stone_bricks"); fill(27, G + 1, -14, 29, G + 4, -14, "cracked_stone_bricks"); fill(34, G + 6, -19, 41, G + 6, -13, "dark_oak_planks"); fill(41, G, -19, 41, G + 5, -14, "stone_bricks"); fill(34, G, -19, 41, G + 5, -19, "stone_bricks");
+  fill(12, G, -19, 33, G, -19, "cobblestone_wall"); for (const x of [14, 21, 25, 31]) { set(x, G + 1, -19, "lantern"); } set(37, G + 5, -18, "lantern", { hanging: true }); set(33, G + 1, -19, "lantern");
   // The place where he catches.
   for (let x = 48; x <= 65; x++) for (let z = 8; z <= 27; z++) if (Math.hypot(x - 56.5, z - 17.5) < 9.4) set(x, G - 1, z, rnd() < 0.5 ? "deepslate_bricks" : "cracked_deepslate_bricks");
   for (const [x, z] of [[49, 14], [64, 14], [50, 24], [63, 24]]) { fill(x, G, z, x, G + 2, z, "dark_oak_fence"); set(x, G + 3, z, "soul_lantern"); }

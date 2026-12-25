@@ -1,4 +1,5 @@
 import { Player, system, world } from "@minecraft/server";
+import { ceiling, climbOver, cling, creep, drop, leap, mount, scale } from "./acrobat.js";
 import { sting } from "./atmosphere.js";
 import { haunt, mirror, watch } from "./actor.js";
 import { events, find, start } from "./director.js";
@@ -8,10 +9,10 @@ import { leaf, pageItem, pages } from "./lore.js";
 import { rules } from "./rules.js";
 import { seize } from "./cinema.js";
 import { add, block, bounds, dist } from "./house.js";
-import { form, gait, id, pose } from "./motion.js";
+import { face, form, gait, id, pose } from "./motion.js";
 import { gaits, poses } from "./poses.js";
 import { rest, save, spawn, state, today } from "./run.js";
-import { back, scene } from "./stagecraft.js";
+import { back, scene, walkTo } from "./stagecraft.js";
 import { openLine } from "./talk.js";
 // The show map. All of this sleeps in an ordinary world: it wakes up only where the builder of maps.py
 // has left a mark. Every scene here is the same code that runs in survival, only called by a button.
@@ -153,8 +154,47 @@ const grab = (kind) => (p, r) => {
         if (!p.isValid)
             return;
         const e = spawn(p, r, kind === "crush" ? 13 : kind === "neck" ? 3 : kind === "maul" ? 1 : 11, back(p, 1.6), "event", 30);
-        r.play = { id: "tour", g: seize(scene(p, r), e, kind, { lethal: false }), wake: r.now, end: r.now + 90 };
+        r.play = { id: "tour", g: (function* () { yield* seize(scene(p, r), e, kind, { lethal: false }); })(), wake: r.now, end: r.now + 90 };
     }, 10);
+};
+// Everything he can do with his legs and arms, on one track in front of the spectator.
+const lane = (x, y = 0) => v(x + 0.5, G + y, -15.5);
+function* course(p, r, n) {
+    const e = spawn(p, r, n, lane(13), "event", 60), air = (ticks) => Math.ceil(ticks / 4) + 1;
+    yield 4;
+    yield* walkTo(e, lane(26), 1.25, 120);
+    for (let i = 0; i < 120 && scale(e, lane(26, 5), 0.8) === "go"; i++)
+        yield 1;
+    yield air(climbOver(e, lane(27, 6)));
+    yield* walkTo(e, lane(29, 6), 0.6, 40, 0.3);
+    pose(e, "look_down");
+    yield 6;
+    yield air(leap(e, lane(32), 0.9)) + 7;
+    pose(e, "whip");
+    yield 2;
+    face(e, p.location, true);
+    yield 6;
+    yield* walkTo(e, lane(39), 0.5, 80);
+    yield* mount(e, 0.8);
+    const top = ceiling(p.dimension, lane(35)) ?? lane(35, 5);
+    for (let i = 0; i < 120 && creep(e, top, 0.6) === "go"; i++)
+        yield 1;
+    cling(e, top, true);
+    yield 10;
+    yield air(drop(e, lane(35))) + 7;
+    face(e, p.location, true);
+    pose(e, "rage");
+    yield 9;
+}
+const track = (n) => (p, r) => {
+    rest(r);
+    p.teleport(v(27.5, G, -5), { rotation: { x: -6, y: 180 } });
+    system.runTimeout(() => {
+        if (!p.isValid)
+            return;
+        r.mode = "event";
+        r.play = { id: "tour", g: course(p, r, n), wake: r.now, end: r.now + 400 };
+    }, 12);
 };
 // One after another, in the order in which thirty days would bring them.
 function letter(p, r) {
@@ -197,6 +237,20 @@ export const zones = [
     },
 ];
 zones.push({
+    id: "track",
+    title: "Бег, стена, потолок",
+    about: "Смотри, как он двигается",
+    at: v(27.5, G, -5),
+    yaw: 180,
+    // To the side: nothing stands between the spectator and the track.
+    panel: v(9, G + 1, -6),
+    rows: [
+        ["Незнакомец бежит", track(3)],
+        ["Ползущий", track(1)],
+        ["Наблюдатель", track(0)],
+        ["Безликий", track(13)],
+    ],
+}, {
     id: "house",
     title: "Дом ночью",
     about: "Стук, кровать, окно",
@@ -300,7 +354,7 @@ const go = (z) => (p, r) => {
 export function board() {
     const out = [];
     zones.slice(1).forEach((z, i) => {
-        out.push({ at: v(-9 + i * 2, G + 1, 0), title: z.title, run: go(z) });
+        out.push({ at: v(-10 + i * 2, G + 1, 0), title: z.title, run: go(z) });
         if (z.panel)
             z.rows.forEach(([title, run], j) => out.push({ at: add(z.panel, j * 2), title, run }));
         out.push({ at: z.panel ? add(z.panel, z.rows.length * 2 + 1) : add({ x: Math.floor(z.at.x), y: G + 1, z: Math.floor(z.at.z) }, 12, 0, -3), title: "Площадь", run: go(zones[0]), home: true });

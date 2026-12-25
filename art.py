@@ -35,7 +35,7 @@ def render(material):
 save('RP/render_controllers/echo.render_controllers.json',{'format_version':'1.8.0','render_controllers':{'controller.render.echo':render('default'),'controller.render.echo_glow':render('glow')}})
 
 Path('RP/textures/entity/echo').mkdir(exist_ok=True,parents=True)
-colors={'bark':'cdbfa6','coat':'2d2b32','timber':'3f3230','black':'0c0b11','boot':'5b3a26','metal':'8d6b43','window':'ffbf4a','moss':'2f4a40','grey':'8d8a93','snow':'e6e2d6','dark':'464350','eyes':'ffe3a0','pale':'b9b0a8','skin':'9b9088','nail':'d9cdb4','door':'8a5f38','rail':'5f3f28','blood':'5a2024','cloth':'3a3440','lining':'541f26'}
+colors={'bark':'cdbfa6','coat':'2d2b32','timber':'3f3230','black':'0c0b11','boot':'5b3a26','metal':'8d6b43','window':'ffbf4a','moss':'2f4a40','grey':'8d8a93','snow':'e6e2d6','dark':'464350','eyes':'f7f3e8','pale':'b9b0a8','skin':'9b9088','nail':'d9cdb4','door':'8a5f38','rail':'5f3f28','blood':'5a2024','cloth':'3a3440','lining':'541f26','dead':'aba299','rot':'2a2326','gum':'6b1f26','hair':'0d0b0f','tooth':'cfc199','ball':'d8d0bf'}
 glow={'window':40,'eyes':20}
 def color(h):return tuple(bytes.fromhex(h))
 def shade(c,n):return tuple(max(0,min(255,int(v+n))) for v in c)
@@ -63,8 +63,39 @@ def patch(x,y,w,h,t,dark=0):
         for a in range(1,w,3):
             for b in range(h):
                 if rng.random()<.8:dot(a,b,'33231a' if t=='timber' else '43290f' if t=='door' else '3a2413')
+    if t=='dead':
+        # Veins, bruises and dirt under a skin which has been wet for a long time.
+        for _ in range(max(1,w*h//34)):
+            a,b=rng.randrange(w),rng.randrange(h);c=rng.choice(['8d8790','877b7d','94807e'])
+            for _ in range(rng.randrange(2,6)):dot(a,b,c);b+=1;a+=rng.choice((-1,0,0,1))
+        for _ in range(w*h//30):dot(rng.randrange(w),rng.randrange(h),rng.choice(['7a6b68','93857d','6d5b5a','bdb4a8']))
+    if t=='rot':
+        for _ in range(w*h//9):dot(rng.randrange(w),rng.randrange(h),rng.choice(['171215','3d3033','4a3536','120e10']))
+    if t in ('gum','hair') and h>2:
+        for a in range(w):
+            if rng.random()<.6:
+                b=rng.randrange(h)
+                for k in range(rng.randrange(1,6)):dot(a,b+k,rng.choice(['8a2f35','4a1218','3a0d12'] if t=='gum' else ['1d1a22','060507','17141a']))
     if t in ('pale','skin'):
         for _ in range(w*h//26):dot(rng.randrange(w),rng.randrange(h),rng.choice(['8b7f7b','a59a92','7d6f72']))
+# Faces drawn by hand, two pixels to one: letters are colours, o shines in the dark.
+INK={'.':'b9b0a5',',':'9f958c',';':'72665f',':':'51464a','#':'060407','o':'eyes','w':'d8d0bf','v':'a9635f','r':'5c1218','R':'3a090e','t':'d2c49c','T':'9c8d68','g':'6b1f26','h':'0d0b0f'}
+ART={
+# Skin of a man, pulled over something longer. The smile goes up to the ears.
+'watcher':'''hhhhhhhhhhhhhhhh hh;hh;,,,h;hhhhh h;,,.,..,,.;,hhh h,,.,....,.,,,hh h,.,;,..,,;,.,,h h,,;:;,,,;::;,,h ,,:####;:####:,, ,:######;######: ,:##o###;###o##: ,:######;######:
+,;:####:,:####:, ,,:r##;,.,;##:,, ,.,r#;,.,,;#:,.. .,,r;,.;;.,:;,,. #,.r,.:##:.,;.,# R#,;,,,##,,,,,## g##:,,;,,;,;:##g :g##g:;;;;:g##g: ,:g#t#tt#t#t#g:, ,,:#ttTttTtt#:,,''',
+'watcher_jaw':''':#tTttTttTt##: ,:#tt#tt#tt#:, .,:gg#gg#gg:,. .,,::rr::::,,. ..,,,r,,,;,,.. ;..,,r,..,..,; ;;,..,,..,,,;; ;::;;,;;;,;::;''',
+# One eye has come out too far, the other one has gone in.
+'crawler':'''hhhhhhhhhhhhhhhh hhhhhhhhhhhhhhhh hhhhhhhhhhhhhhhh hhhhhhhhhhhhhhhh h;:::::;;,,;;,hh ;:######:;::::,h :##wwvw##;####:, :#wwwwww#:####:; :#vww#ow#,##o#:, :#wwwwvw#:####:; :##wwww##,:##:,, ,::r##:;,,;r;,,, #,;r;;,,#,,r,,,# ##,r,,,:#,,r,,## R##::,;,,;,::##R g##tTtt#tTtt##gg''',
+'crawler_jaw':''':#tt#tTt#tt##: ,:##g##g##g#:, .,:gggggggg:,. ,.,:rr;:::,,., ;,,,r,,,;,,,,; ;:;;,;;;,;::;;''',
+# The one inside the mouth. He looks out.
+'swallowed':'''RRR##########RRR RR##:;;,,;:###RR R##;,,....,,;##R ##;,.,,..,,.,;## #:,;::;,,;::;,:# #;:####;:####:;# #;##o###,##o##;# #;:####;:####:;# #:;:rr;,;:r::;:# #:,;r;,;;,r;,,:# ##,,r,:##:r,,,## ##:,;,,,,,,;,:## ###;:######:;### R###:tTttTt:###R RR##:######:##RR RRR##::;;::##RRR''',
+# Somebody he has carried in his chest since the first circle.
+'chest':'''###::::### #:;,,,,;:# :;,,..,,;: :,::,,::,: :,##;;##,: :;;r,,;;;: #:,,::,,:# #:;####;:# ##:####:## ###::::###''',
+'behind':'''################ ####:;;;;;;:#### ##:;,,,..,,,;:## #:;,,......,,;:# #;,;:::;,;:::;;# #;:#####:#####:# #:##www##www##:# #:#ww#ow#wo#w#:# #:##www##www##:# #;:#####:#####:# #;;:##r;,;##::;# #:;,;r;,,,;r;,:# ##;,,r,;;,,r,;## ##:,,,:##:,,,:## #R#;,,;;;;,,;#R# #gR#:;;,,;;:#Rg# :g##tTttTttT##g: :;g#tt#tt#tt#g;: #:g##########g:# #:;gT#tT#tT#g;:# ##:;gttTttTg;:## ###:;;gggg;;:### ####:;;,,;;:#### ################''',
+'leaf':'''dDDDDDDDDDDDDDDd DdddddddddddddpD Dd#####dd#####pD Dd#####dd#####pD Dd##o##dd##o##pD Dd#####dd#####pD Dd#####dd#####pD DdddddddddddddpD DppdddDpddddpdDD DdDpdDpdDddpDddD DdpDdpdDpdpDddpD DdddDdddpDdDdddD Ddddddddddddd##D DdpddDdddpddd#MD Dddddddddddddd#D DdDDDDDddDDDDDdD DdDppppddDpppppD DdDpdddddDpddddD DdDpddRddDpdddpD DdDprdRddDpdddpD DdDprdRrdDpRddpD DdDprdRrdDpRdrpD DdDrrrRrddrRrrdD Ddddrdrrdddrdrd#''',
+}
+INK.update({'d':'7a4c2e','D':'43290f','p':'94603b','M':'8d6b43'})
 def bone(name,point,parent='root',rot=(0,0,0)):
     b={'name':name,'pivot':list(point),'cubes':[]}
     if any(rot):b['rotation']=list(rot)
@@ -75,7 +106,11 @@ def paint(w,h,t,dark=0):
     if u+w>128:u=0;v+=row;row=0
     if v+h>128:raise ValueError(name+': atlas is full')
     at=(u,v);u+=w;row=max(row,h)
-    patch(*at,w,h,t,dark)
+    if t in ART:
+        for y,line in enumerate(ART[t].split()):
+            for x,k in enumerate(line):
+                c=INK[k];n=0 if k in '#o' else rng.randint(-6,6);im.putpixel((at[0]+x,at[1]+y),(*shade(color(colors.get(c,c)),n),glow.get(c,255)))
+    else:patch(*at,w,h,t,dark)
     return at
 def box(x,y,z,w,h,l,t,front=None,r=None,inflate=0,at=None):
     """t is a material, or (U, V, cut) for a classic skin limb starting cut pixels below its top."""
@@ -90,6 +125,7 @@ def box(x,y,z,w,h,l,t,front=None,r=None,inflate=0,at=None):
             xx+=U;yy+=VV
         else:
             face=front if side=='north' and front else t
+            if face in ART:q=ART[face].split();a,c=len(q[0]),len(q)
             key=(face,a,c,side in ('south','up'))
             # Same small faces share pixels, so the atlas of a detailed model still fits.
             if a*c<=40 and key in shared:xx,yy=shared[key]
@@ -108,30 +144,51 @@ def put(face,pixels,alpha=255):
 SIDES=[(-1,'r'),(1,'l')]  # Bedrock keeps the right hand on negative X.
 
 def skin(kind):
-    for x,y,w,h,t in [(0,0,32,16,'3d2a27'),(16,16,24,16,'4c6172'),(40,16,16,16,'4c6172'),(32,48,16,16,'4c6172'),(0,16,16,16,'34363b'),(16,48,16,16,'34363b')]:patch(x,y,w,h,t)
-    patch(8,10,8,6,'b57c5c')
-    for i in [8,9,13,15]:d.line((i,9,i,10+i%3),'#3b2523')
+    for x,y,w,h,t in [(0,0,32,16,'2c1f1e'),(16,16,24,16,'42545f'),(40,16,16,16,'42545f'),(32,48,16,16,'42545f'),(0,16,16,16,'2c2d33'),(16,48,16,16,'2c2d33')]:patch(x,y,w,h,t)
+    patch(8,10,8,6,'a98a78')
+    for i in [8,9,13,15]:d.line((i,9,i,10+i%3),'#2a1b1a')
+    # Almost a man. Only there is nothing in his eyes, and he does not close his mouth quite the way people do.
     for i in [9,13]:
-        d.line((i,12,i+1,12),'#e6ddc8');d.point((i+(i==9),12),'#26343a')
-    d.line((11,14,12,14),'#774235')
-    for x,y in [(40,16),(32,48)]:patch(x,y+12,16,4,'b57c5c');patch(x+8,y,4,4,'b57c5c')
-    for x,y in [(0,16),(16,48)]:patch(x,y+14,16,2,'332a26')
-    d.line((26,20,29,20),'#a5705a');d.line((27,21,28,21),'#a5705a')
+        d.line((i,12,i+1,12),'#0c090c');d.line((i,13,i+1,13),'#93766a');d.point((i,11),'#9a7d6f')
+    d.line((10,14,13,14),'#7a564b');d.point((9,14),'#96786a')
+    for x,y in [(40,16),(32,48)]:patch(x,y+12,16,4,'a98a78');patch(x+8,y,4,4,'8f7365');d.line((x,y+15,x+15,y+15),'#8f7365')
+    for x,y in [(0,16),(16,48)]:patch(x,y+14,16,2,'231d1b')
+    d.line((26,20,29,20),'#94786a');d.line((27,21,28,21),'#94786a')
+    # Dirt of the place he came out of.
+    for _ in range(70):
+        x,y=rng.choice([(rng.randrange(20,28),rng.randrange(26,32)),(rng.randrange(0,16),rng.randrange(24,30)),(rng.randrange(16,32),rng.randrange(56,62))]);d.point((x,y),'#'+rng.choice(['231f1d','332a24','1b1a1e']))
     if kind=='fracture':
-        d.rectangle((8,11,15,12),'#120c12')
-        for x in [10,13]:d.point((x,12),'#ffce58')
-        for x,y in [(14,13),(14,14),(13,14),(13,15),(12,13),(11,14)]:d.point((x,y),'#2c1c21')
-        for i in range(9):d.line((29+i%3,20+i,31+i%2,20+i),'#352b2a')
+        # The edges of the split and two eyes which look past each other.
+        for y in range(8,16):
+            for x,c in [(11,'4a1218'),(12,'5c1218')]:
+                if y%3:d.point((x,y),'#'+c)
+        for x,y in [(10,13),(13,14),(10,10)]:d.point((x,y),'#6b2a2a')
+        d.line((9,12,10,12),'#0a070b');d.line((13,11,14,11),'#0a070b');d.line((13,12,14,12),'#7f6457');d.point((9,12),'#f7f3e8');d.point((14,11),'#f7f3e8')
+        for i in range(9):d.line((29+i%3,20+i,31+i%2,20+i),'#241719')
     if kind=='faceless':
-        patch(8,10,8,6,'b08e7c')
-        for a,b,c in [(9,12,'9c7a6a'),(10,12,'a37f6e'),(13,12,'9c7a6a'),(14,12,'a37f6e'),(11,14,'9d7868'),(12,14,'9d7868'),(10,13,'b99886'),(13,13,'b99886')]:d.point((a,b),'#'+c)
+        patch(8,8,8,8,'ab9284')
+        # Something is pressed against the skin from inside and shouts.
+        for a,b,c in [(9,11,'7a6156'),(10,11,'695148'),(13,11,'695148'),(14,11,'7a6156'),(9,12,'8b7165'),(10,12,'7a6156'),(13,12,'7a6156'),(14,12,'8b7165'),(9,10,'b9a193'),(10,10,'b9a193'),(13,10,'b9a193'),(14,10,'b9a193'),(10,13,'b9a193'),(13,13,'b9a193'),(11,13,'7a6156'),(12,13,'7a6156'),(11,14,'5a433c'),(12,14,'5a433c'),(11,15,'695148'),(12,15,'695148'),(10,14,'8b7165'),(13,14,'8b7165'),(10,15,'927a6d'),(13,15,'927a6d')]:d.point((a,b),'#'+c)
 def person(kind):
     skin(kind)
     # A mouth nobody has seen yet: it waits inside the head. The corner of the classic skin it lives in is never shown.
     d.rectangle((24,0,31,7),'#0b0709')
     for x in range(25,31):d.point((x,1+(x%3==0)),'#cfc3a4' if x%2 else '#a99c7f');d.point((x,6-(x%3==1)),'#b8ab8b' if x%2 else '#8f8468')
+    d.line((24,0,31,0),'#4a1218');d.line((24,7,31,7),'#4a1218')
     bone('waist',(0,12,0));bone('body',(0,12,0),'waist');box(-4,12,-2,8,12,4,(16,16,0))
-    bone('neck',(0,24,0),'body');bone('head',(0,24,0),'neck',(0,0,-17) if kind=='fracture' else (0,0,0));box(-4,24,-4,8,8,8,(0,0,0))
+    bone('neck',(0,24,0),'body');bone('head',(0,24,0),'neck',(0,0,-17) if kind=='fracture' else (0,0,0))
+    corner=lambda x,y,w,h:{k:{'uv':[x,y],'uv_size':[w,h]} for k in ('north','south','east','west','up','down')}
+    def raw(o,s,uv,r=None,at=None):bones[-1]['cubes'].append({'origin':o,'size':s,'uv':uv,**({'pivot':at,'rotation':r} if r else {})})
+    if kind=='fracture':
+        # The skull has come apart along the nose. There are teeth where nobody has teeth.
+        for i,_ in SIDES:
+            j=0 if i<0 else 4;inner='west' if i<0 else 'east'
+            uv={'north':{'uv':[8+j,8],'uv_size':[4,8]},'south':{'uv':[28-j,8],'uv_size':[4,8]},'east':{'uv':[0,8],'uv_size':[8,8]},'west':{'uv':[16,8],'uv_size':[8,8]},'up':{'uv':[8+j,0],'uv_size':[4,8]},'down':{'uv':[16+j,0],'uv_size':[4,8]}}
+            uv['west' if i<0 else 'east']={'uv':[24,0],'uv_size':[8,8]}
+            turn=[-2*i,0,i*(8 if i<0 else 15)];pin=[0,24,0];raw([min(0,i*4),24,-4],[4,8,8],uv,turn,pin)
+            for q in range(6):raw([min(0,-i*(1+q%2*.35)),25.1+q*1.1,-3.9+q%3*.3],[1+q%2*.35,.6,.7],corner(25,1,1,1),turn,pin)
+        raw([-1.6,24.2,-1.6],[3.2,6.2,4.6],corner(26,3,3,2))
+    else:box(-4,24,-4,8,8,8,(0,0,0))
     bone('maw',(0,25.6,-3.4),'head');bones[-1]['cubes'].append({'origin':[-3.5,24.1,-3.6],'size':[7,3,.3],'uv':{'north':{'uv':[25,1],'uv_size':[6,6]},**{k:{'uv':[27,3],'uv_size':[1,1]} for k in ('south','east','west','up','down')}}})
     for i,k in SIDES:
         arm=(40,16) if i<0 else (32,48);leg=(0,16) if i<0 else (16,48)
@@ -149,62 +206,100 @@ def limb(i,k,x,top,upper,lower,thick,cloth,flesh,claws=4,reach=4):
     y-=lower;bone('hand_'+k,(i*(x+t/2),y,0),'fore_'+k)
     box(i*(x+t/2)-1.5,y-2,-1.5,3,2,3,flesh)
     for j in range(claws):
-        a=(j-(claws-1)/2)*.95
-        box(i*(x+t/2)-.4,y-2-reach-(j in (1,2))*1.2,a-.4,.8,reach+(j in (1,2))*1.2,.8,'nail' if j%2 else flesh,r=[0,0,i*(3+j)])
+        # Two joints: the second one is black and bent inwards.
+        a=(j-(claws-1)/2)*.95;l=reach+(j in (1,2))*1.2;m=l*.52;q=i*(3+j);X=i*(x+t/2)
+        box(X-.45,y-2-m,a-.45,.9,m,.9,flesh,r=[0,0,q],at=[X,y-2,a])
+        box(X-.35+q*.018*m,y-2-l,a-.35,.7,l-m+.2,.7,'rot',r=[8,0,-q*.5],at=[X+q*.018*m,y-2-m,a])
 def legs(x,hip,thigh,thick,cloth,flesh,foot='boot'):
     for i,k in SIDES:
         t=thick;bone('leg_'+k,(i*x,hip,0));box(i*x-t/2,hip-thigh,-t/2,t,thigh+1,t,cloth)
         y=hip-thigh;bone('shin_'+k,(i*x,y,0),'leg_'+k);s=t-.8
         box(i*x-s/2,1,-s/2,s,y-.5,s,flesh)
-        box(i*x-2,0,-3.5,4,2,5.5,foot)
+        if foot!='bare':box(i*x-2,0,-3.5,4,2,5.5,foot);continue
+        box(i*x-1.5,0,-2.1,3,1.7,4,'dead')
+        for j in range(3):box(i*x-1.5+j*1.05,0,-3.3-(j==1)*.3,.85,1,1.6,'rot' if j%2 else 'dead')
 def ribs(y,n,w,z,t='pale'):
     for j in range(n):box(-w/2,y+j*2.4,z,w,1,1,t,r=[0,0,3 if j%2 else -4])
+def cage(y,n,w,z,gap,t='tooth'):
+    """Ribs which stand out of the body, open in the middle."""
+    for j in range(n):
+        k=w/2-abs(j-n*.4)*.28
+        for i,_ in SIDES:
+            box(min(i*gap,i*k),y+j*2.1,z-.5,k-gap,.9,.9,t,r=[0,0,i*(9-j)],at=[i*k,y+j*2.1,z])
+            box(i*k-.45,y+j*2.1,z-.5,.9,.9,2.6,t,r=[-8,0,0],at=[i*k,y+j*2.1,z])
+def hair(strands,z,t='hair'):
+    for x,y,l,w,q in strands:
+        box(x,y-l,z,w,l,.6,t,r=[0,0,q],at=[x+w/2,y,z])
+        # Long hair may go through a floor, a face may not: it gets a bone of its own.
+        if t=='hair':wig.append(bones[-1]['cubes'].pop())
 def watcher():
+    """Somebody very tall has put on the face of a man. It is too small for him."""
     bone('waist',(0,20,0));bone('body',(0,20,0),'waist',(6,0,0))
-    box(-4,19,-2.5,8,18,5,'coat');box(-6,33,-3,12,5,6,'coat')
-    for i in range(7):box(-5+i*1.5,14-i%3,-2.8 if i%2 else 1.6,1.6,8+i%3*2,1.2,'coat' if i!=3 else 'lining')
-    box(-1.2,21,-2.9,2.4,14,.6,'black');ribs(23,5,5,-3.1)
+    box(-3,19,-1.6,6,8,3.6,'dead');box(-4.6,26,-1,9.2,11,3.6,'coat');box(-6,34,-3,12,4,6,'coat');box(-5.4,19,-1.4,1.6,16,4.4,'coat');box(3.8,19,-1.4,1.6,16,4.4,'coat')
+    box(-3.8,25.6,-1.6,7.6,9,.8,'gum');box(-2.3,28.2,-2.2,4.6,5,.8,'black','chest');cage(24.6,5,9.2,-2.3,1.1)
+    for i in range(8):box(-5+i*1.35,14.6-i%3*1.2,-2.2 if i%2 else 1.4,1.5,7+i%3*1.4,.9,'coat' if i!=3 else 'lining')
     # The lit window he carries on his back.
     box(-3.5,24,2.4,7,8,1,'rail')
     for a in (-2.8,.3):
         for b in (25,28.3):box(a,b,3.1,2.5,2.6,.6,'window')
-    bone('neck',(0,37,-1),'body',(14,0,0));box(-1.5,36,-2,3,6,3,'black')
+    for j in range(3):box(-.7,32.6+j*1.7,2.6,1.4,1.2,1.9-j*.3,'tooth')
+    bone('neck',(0,37,-1),'body',(14,0,0));box(-1.3,36,-2,2.6,7,2.6,'dead')
+    for i,_ in SIDES:box(i*1.4-.3,36,-2.6,.6,6,.6,'gum')
     bone('head',(0,41,-2),'neck',(-16,0,-11))
-    f=box(-5,42,-6.5,10,9,8,'black','bark');box(-5.5,50,-7,11,3,9,'bark');box(-5.5,41,-7,1.4,11,2,'bark');box(4.1,41,-7,1.4,11,2,'bark')
-    put(f['north'],[(x,3,'black') for x in range(1,9)]+[(x,4,'black') for x in range(1,9)]+[(2,4,'eyes'),(7,4,'eyes'),(5,5,'black'),(5,6,'463c38'),(4,7,'463c38')])
-    for a,b,c,r in [(-5,52,6,-28),(-1,53,8,-6),(3,52,7,24),(5,51,4,48)]:box(a,b,-3,1,c,1,'timber',r=[0,0,r],at=[a,b,-3])
-    bone('jaw',(0,42.4,0),'head');f=box(-4,39.6,-6.4,8,3,7,'black','bark')
-    for a in range(-3,4,2):box(a-.35,42.2,-6.2,.7,1.6,.7,'nail')
-    for i,k in SIDES:limb(i,k,5,36,11,11,3.4,'coat','skin')
-    legs(2.4,20,10,3.2,'cloth','timber')
+    box(-4,43,-6.5,8,10,7.5,'dead','watcher');box(-3.4,41.4,-5.8,6.8,2,6,'gum');box(-4.3,51,-6.1,8.6,2.8,8,'hair');box(-4.2,42,-1,8.4,10,2.6,'hair')
+    # The edge of the face: it is held by threads.
+    for i,_ in SIDES:
+        box(i*4.05-.25,43,-6.7,.5,8.5,1.2,'gum')
+        for j in range(3):box(i*(3.7-j*.5)-.15,40.6,-6.45+j*.2,.3,3,.3,'gum',r=[0,0,i*(6-j*5)])
+        box(i*4.3-.25,38.5,-4.9,.5,13,1.7,'hair',r=[2,0,0],at=[i*4.3,51,-4]);box(i*4.35-.25,41,-2.6,.5,10.5,1.9,'hair')
+    for j in range(8):box(-3.1+j*.8,41.9+.35*(j in (0,3,7))-.3*(j in (2,5)),-6.45,.66,1.5,.6,'tooth')
+    hair([(-4.5,52.5,15,1.1,4),(3.5,52.5,13,1,-4),(-3.4,53,6.5,.8,9),(2.5,53,9,.7,-7),(-4.8,51,19,.9,1)],-6.95);hair([(-4,50,17,2.2,3),(-1.2,50,21,2.4,-2),(1.8,50,16,2.2,-4)],1.7)
+    for a,b,c,r in [(-3,53,6,-30),(-1,53.5,9,-7),(2.4,53,8,22),(3.6,52,4,50)]:box(a,b,-3,.8,c,.8,'timber',r=[0,0,r],at=[a,b,-3])
+    box(-3.4,58.6,-3,.6,3.4,.6,'timber',r=[0,0,30],at=[-3,58.6,-3]);box(4.6,57,-3,.6,3,.6,'timber',r=[0,0,-22],at=[4.6,57,-3])
+    bone('jaw',(0,42.4,0),'head');box(-3.5,38.4,-6.4,7,4,6.4,'dead','watcher_jaw')
+    for j in range(7):box(-2.75+j*.8,41.8-.3*(j in (1,4)),-6.1,.62,1.5,.6,'tooth')
+    hair([(-2.6,38.6,3.4,.5,3),(1.7,38.6,4.6,.5,-3)],-5.6,'gum')
+    for i,k in SIDES:limb(i,k,5,36,11,11,3,'coat','dead',4,5)
+    legs(2.4,20,10,3,'cloth','dead','bare')
 def crawler():
+    """Drowned. Everything between the ribs and the hips has fallen in."""
     bone('waist',(0,15,0));bone('body',(0,15,0),'waist')
-    box(-3.5,14,-2,7,8,4,'skin');box(-5,21,-2.5,10,10,5,'skin');ribs(16,6,8,-2.8,'pale')
-    for j in range(7):box(-.8,14.5+j*2.3,2-.2*(j%2),1.6,1.5,1.6+j%2*.6,'nail')
-    for i in range(5):box(-4.6+i*2,9-i%2*2,1.4 if i%2 else -2.2,1.8,7+i%3*2,.8,'cloth')
-    bone('neck',(0,30.5,0),'body');box(-1.5,29.5,-1.5,3,5,3,'skin')
-    bone('head',(0,34,0),'neck');f=box(-4,33,-5,8,8,7,'black','pale');box(-4.4,38.6,-5.4,8.8,3,7.8,'black')
-    put(f['north'],[(x,2,'black') for x in (1,2,5,6)]+[(x,3,'black') for x in (1,2,5,6)]+[(1,3,'eyes'),(6,3,'eyes'),(1,4,'blood'),(6,4,'blood'),(1,5,'blood')])
-    for a in range(-4,5,2):box(a-.6,31-abs(a)%3,-5.6+abs(a)*.3,1.2,9,.6,'black',r=[0,0,a*1.5],at=[a,40,-5])
-    for i in range(5):box(-4+i*1.8,28-i%2*3,1.6,1.4,12+i%2*3,.7,'black')
-    bone('jaw',(0,34.2,-.5),'head');box(-3.4,31.2,-5.2,6.8,3,5.4,'black','pale')
-    for a in range(-3,4):box(a-.3,33.4,-5.1,.6,1.5,.6,'nail');
-    for i,k in SIDES:limb(i,k,4.4,29.5,11,10,2.8,'skin','skin',4,4.4)
-    legs(2.4,15,8,2.8,'skin','skin','skin')
+    box(-3.6,13.4,-1.8,7.2,2.6,3.8,'dead');box(-1.7,15.5,-.4,3.4,6.5,2.4,'dead');box(-1.3,16,-.9,2.6,5.6,.7,'gum');box(-4.6,21,-1.6,9.2,8,4,'dead');box(-5,27.6,-2.4,10,3.4,4.8,'dead')
+    cage(19.6,5,9.4,-2,.9,'dead')
+    for j in range(8):box(-.6,14+j*2.1,1.8,1.2,1.3,1.8+j%2*.9,'tooth',r=[-18,0,0])
+    for i in range(5):box(-4.2+i*1.8,8-i%2*2,1.4 if i%2 else -2,1.6,7+i%3*2,.7,'cloth')
+    bone('neck',(0,30.5,0),'body');box(-1.3,29.5,-1.3,2.6,5,2.6,'dead')
+    for i,_ in SIDES:box(i*1.3-.25,29.6,-1.7,.5,4.6,.5,'gum')
+    bone('head',(0,34,0),'neck');box(-4,33,-5,8,8,7,'dead','crawler');box(-4.4,39,-5.4,8.8,2.6,7.8,'hair');box(-4.4,31,-.5,8.8,9,2.9,'hair')
+    # The eye itself.
+    box(-3,35.9,-5.7,2.9,2.5,1.2,'ball');box(-1.9,36.6,-5.9,1.1,1.1,.4,'black');box(-1.55,36.95,-6,.4,.4,.3,'eyes')
+    for j in range(8):box(-3.2+j*.84,32.2-.35*(j%3==1),-5,.66,1.5,.6,'tooth')
+    hair([(-4.7,40.5,15,1,2),(-.2,40.8,9,.7,-3),(1.1,40.8,17,1.1,3),(2.6,40.6,13,1.2,-2),(3.8,40.2,19,.9,-3)],-5.75);hair([(-4.2,38,15,1.9,2),(-2,38,20,2,-1),(.4,38,17,1.8,2),(2.4,38,21,1.8,-3)],2)
+    bone('jaw',(0,34.2,-.5),'head');box(-3.4,30.6,-5.1,6.8,3,5.2,'dead','crawler_jaw')
+    for j in range(7):box(-2.75+j*.8,32.9-.4*(j in (2,5)),-4.9,.62,1.6,.6,'tooth')
+    for i,k in SIDES:limb(i,k,4.4,29.5,11,10,2.6,'dead','dead',4,4.4)
+    legs(2.4,15,8,2.6,'dead','dead','bare')
 def hollow():
+    """The head is a mouth. The one who was the first is still looking out of it."""
     bone('waist',(0,12,0));bone('body',(0,12,0),'waist')
-    box(-3.5,11,-2,7,11,4,'coat');box(-5.5,19,-2.4,11,3,5,'timber');box(-1,20,-1,2,6,2,'black')
+    box(-3.5,11,-2,7,11,4,'coat');box(-5.5,19,-2.4,11,3,5,'dead');box(-1,20,-1,2,6,2,'gum');cage(12.6,3,6.6,-2.2,.7)
     for i in range(6):box(-3.8+i*1.4,6+i%3,-2.3 if i%2 else 1.4,1.3,7,.9,'coat')
     bone('neck',(0,24,-1),'body');bone('head',(0,25,-1),'neck',(0,0,10))
-    box(-6,24,-3,12,11,6,'black');box(-6.5,32,-6,13,6,10,'bark');box(-6.5,24,-6,2,9,10,'bark');box(4.5,24,-6,2,9,10,'bark')
-    for a,_ in SIDES:
-        box(a*2.6-1.2,29.2,-4,2.4,2,1,'window')
-        for j in (1,3,4.2):box(a*j-.5,30.6-j*.2,-5.8,1,2,1,'nail')
-    for a,b,c,r in [(-6,37,7,-30),(5,37,8,34),(0,38,5,8)]:box(a,b,-1,1.2,c,1.2,'timber',r=[0,0,r],at=[a,b,-1])
-    bone('jaw',(0,25,1),'head');box(-6.5,20.5,-6,13,4,10,'bark')
-    for j in (-4.6,-3,-1,1,3,4.6):box(j-.5,24,-5.8,1,2.4-abs(j)*.2,1,'nail')
-    for i,k in SIDES:limb(i,k,4.6,21,8,7,2.8,'coat','timber',3,3)
-    legs(2,12,6,2.8,'cloth','black')
+    box(-5,23.2,-2.2,10,9,5,'gum','swallowed');box(-6.5,32.6,-6,13,5.4,10,'dead');box(-6.5,24,-6,1.8,9,10,'dead');box(4.7,24,-6,1.8,9,10,'dead')
+    box(-5,32,-6.2,10,1.3,8,'gum');box(-5.1,24,-6.2,.9,9,7,'gum');box(4.2,24,-6.2,.9,9,7,'gum')
+    # Where the eyes should be there is only skin with two seams.
+    for i,_ in SIDES:
+        box(i*3-1.4,34.9,-6.2,2.8,.6,.5,'rot',r=[0,0,i*-8])
+        for j in range(3):box(i*3-1+j*.9,34.5,-6.3,.3,1.5,.4,'black')
+    for j in range(10):box(-4.5+j,30.3+(j*7%4)*.3-abs(j-4.5)*.12,-6,.8,2.6,.8,'tooth')
+    for j in range(8):box(-3.9+j,30.7,-4.6,.7,1.8,.7,'tooth')
+    hair([(-6.8,37,14,1.1,4),(5.6,37,17,1.1,-4),(-6.9,36,9,.9,9)],-6.3);hair([(-6,37,16,2.6,2),(-3,37,20,3,-1),(.4,37,17,3,1),(3.2,37,21,2.6,-3)],4)
+    for a,b,c,r in [(-5.4,37,6,-30),(4.6,37,8,34),(0,37.6,4,8)]:box(a,b,-1,1,c,1,'timber',r=[0,0,r],at=[a,b,-1])
+    bone('jaw',(0,25,1),'head');box(-6.5,20.5,-6,13,3.6,10,'dead');box(-5.4,23.6,-6.2,10.8,1,9,'gum')
+    for j in range(10):box(-4.5+j,24,-5.9,.8,2.2-(j*5%3)*.4,.8,'tooth')
+    box(-1.6,24.2,-7.4,3.2,.9,7,'lining',r=[9,0,4]);hair([(-3.4,20.8,1.6,.5,0),(-.8,20.8,2.4,.6,0),(2.6,20.8,1.2,.5,0)],-5.8,'gum')
+    for i,k in SIDES:limb(i,k,4.6,21,8,7,2.8,'coat','dead',3,3)
+    legs(2,12,6,2.8,'cloth','dead','bare')
 def porter():
     """A tall caretaker with a door instead of a face. The leaf really opens."""
     bone('waist',(0,23,0));bone('body',(0,23,0),'waist',(9,0,0))
@@ -212,23 +307,27 @@ def porter():
     for i in range(6):box(-4.6+i*1.6,13-i%2*2,-2.7 if i%2 else 1.8,1.7,11,1,'coat')
     for j in range(5):box(-.5,24+j*3,-3,1,1,.6,'metal')
     bone('keys',(4.6,24,-2),'body');box(3.6,20,-3,2,4,.5,'metal');box(4.8,18.5,-3.1,1,5,.5,'metal');box(3,19.4,-2.9,1,4,.5,'metal')
-    bone('neck',(0,40,-1),'body',(22,0,0));box(-1.6,39,-2.4,3.2,7,3.2,'skin')
+    bone('neck',(0,40,-1),'body',(22,0,0));box(-1.6,39,-2.4,3.2,7,3.2,'dead')
+    for i,_ in SIDES:box(i*1.5-.3,39,-2.9,.6,6,.6,'gum')
     bone('head',(0,45,-2),'neck',(-26,0,0))
     box(-4.5,44,-3,9,15,4,'black');box(-5.5,43,-4.4,1.4,17,5,'rail');box(4.1,43,-4.4,1.4,17,5,'rail');box(-5.5,59,-4.4,11,1.6,5,'rail')
     # What waits behind the door.
-    box(-2.6,53,-3.2,1.4,1.4,.5,'eyes');box(1.2,53,-3.2,1.4,1.4,.5,'eyes')
-    for a in range(-3,4):box(a-.35,49-abs(a)*.3,-3.4,.7,1.8,.6,'nail');box(a-.35,46.4+abs(a)*.3,-3.4,.7,1.8,.6,'nail')
-    bone('leaf',(4.1,44,-4.4),'head');f=box(-4.1,43.6,-4.6,8.2,15.4,1,'door')
-    put(f['north'],[(x,y,'43290f') for y in (2,6,8,13) for x in range(1,7)]+[(x,y,'43290f') for x in (1,6) for y in list(range(2,7))+list(range(8,14))]+[(6,7,'metal')])
-    box(-3.4,50.6,-5.3,1.1,1.1,1,'metal')
+    box(-4,45,-3.3,8,13,.4,'black','behind')
+    for a in range(-3,4):box(a-.35,49.6-abs(a)*.15,-3.9,.7,1.6,.7,'tooth');box(a-.35,46.9+abs(a)*.2,-3.9,.7,1.5,.7,'tooth')
+    # Somebody holds the door from the other side. What runs from under it is not water.
+    for j in range(4):
+        y=50.4+j*1.15;box(-5.1,y,-5.6-j%2*.1,2.9+(j in (1,2))*.7,.85,.8,'dead',r=[0,0,j*4-6]);box(-2.4+(j in (1,2))*.7,y-.02+(j*4-6)*.045,-5.75-j%2*.1,1,.6,.6,'rot',r=[0,0,j*4-6])
+    hair([(-3.6,44,3.4,.7,0),(-1.9,44,6,.6,0),(.4,44,2.6,.8,0),(1.6,44,7.4,.5,0),(3.1,44,4,.6,0)],-4.5,'lining')
+    bone('leaf',(4.1,44,-4.4),'head');box(-4.1,43.6,-4.6,8.2,15.4,1,'door','leaf');box(-3.4,50.6,-5.1,1.1,1.1,.8,'metal')
     bone('jaw',(0,46,-1),'head')
-    for i,k in SIDES:limb(i,k,6,39,14,14,3.2,'coat','skin',4,5)
-    legs(2.6,23,11,3.4,'cloth','cloth')
+    for i,k in SIDES:limb(i,k,6,39,14,14,3,'coat','dead',4,5)
+    legs(2.6,23,11,3.2,'cloth','cloth','rot')
 for name in names:
-    u=v=row=0;bones=[];shared={};s=64 if name in human else 128
+    u=v=row=0;bones=[];wig=[];shared={};s=64 if name in human else 128
     im=Image.new('RGBA',(s,s));d=ImageDraw.Draw(im)
     bone('root',(0,0,0),parent=None)
     person(name) if name in human else {'watcher':watcher,'crawler':crawler,'hollow':hollow,'porter':porter}[name]()
+    if wig:bone('hair',next(b['pivot'] for b in bones if b['name']=='head'),'head');bones[-1]['cubes']=wig
     save('RP/models/entity/'+name+'.geo.json',{'format_version':'1.12.0','minecraft:geometry':[{'description':{'identifier':'geometry.echo.'+name,'texture_width':s,'texture_height':s,'visible_bounds_width':7,'visible_bounds_height':7,'visible_bounds_offset':[0,1.7,0]},'bones':bones}]})
     im.save('RP/textures/entity/echo/'+name+'.png')
 # Hands and feet need finished skeletons, the list of clips needs finished movements.

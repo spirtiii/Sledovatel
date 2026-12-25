@@ -54,7 +54,7 @@ async function scenario(name, c) {
     await wait(20);
     await press(title, zone);
     await wait(30);
-    for (let i = 0; i < 400 && r.mode !== "idle"; i += 6) { const e = actor(); if (e) await at(e.getHeadLocation?.() ?? e.location, 6); else await wait(6); }
+    for (let i = 0; i < 900 && r.mode !== "idle"; i += 6) { const e = actor(); if (e) await at(e.getHeadLocation?.() ?? e.location, 6); else await wait(6); }
     await idle(100); await wait(40);
   }
 }

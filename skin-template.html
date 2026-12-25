@@ -39,17 +39,26 @@ el('file').onchange=async()=>{
  for(const [x,y,w,h,ox,oy] of [[0,0,32,16,32,0],[16,16,24,16,16,32],[0,16,16,16,0,32],[40,16,16,16,40,32],[16,48,16,16,0,48],[32,48,16,16,48,48]]){
   base.drawImage(ctx.canvas,x,y,w,h,x,y,w,h);base.drawImage(ctx.canvas,ox,oy,w,h,x,y,w,h)
  }
+ // The mouth lives in a corner of the skin nobody ever sees.
+ const dot=(x,y,c)=>{base.fillStyle=c;base.fillRect(x,y,1,1)};
+ base.fillStyle='#0b0709';base.fillRect(24,0,8,8);base.fillStyle='#4a1218';base.fillRect(24,0,8,1);base.fillRect(24,7,8,1);
+ for(let x=25;x<31;x++){dot(x,x%3?1:2,x%2?'#cfc3a4':'#a99c7f');dot(x,x%3==1?5:6,x%2?'#b8ab8b':'#8f8468')}
  function ready(id){el(id).getContext('2d').drawImage(base.canvas,8,8,8,8,0,0,8,8);return unpack(base.canvas.toDataURL().split(',')[1])}
  normal=ready('good');
  // The same head without a face: the most common tone of the lower half with a little noise.
  const face=base.getImageData(8,10,8,6),seen={};
  for(let i=0;i<face.data.length;i+=4){const c=[...face.data.slice(i,i+3)],k=c.map(v=>v>>4).join();(seen[k]=seen[k]||[]).push(c)}
  const tone=Object.values(seen).sort((a,b)=>b.length-a.length)[0][0];
- for(let y=0;y<6;y++)for(let x=0;x<8;x++){const n=((x*7+y*13)%5-2)*3-(y>1&&(x==1||x==2||x==5||x==6)&&y<4?9:0);base.fillStyle='rgb('+tone.map(v=>Math.max(0,Math.min(255,v+n))).join()+')';base.fillRect(8+x,10+y,1,1)}
+ // Eyes and an open mouth, pressed against the skin from inside.
+ const under={'1,1':-48,'1,2':-66,'1,5':-66,'1,6':-48,'2,1':-30,'2,2':-48,'2,5':-48,'2,6':-30,'0,1':12,'0,2':12,'0,5':12,'0,6':12,'3,2':12,'3,5':12,'3,3':-48,'3,4':-48,'4,3':-82,'4,4':-82,'5,3':-66,'5,4':-66,'4,2':-30,'4,5':-30,'5,2':-22,'5,5':-22};
+ for(let y=0;y<6;y++)for(let x=0;x<8;x++){const n=((x*7+y*13)%5-2)*2+(under[y+','+x]||0);base.fillStyle='rgb('+tone.map(v=>Math.max(0,Math.min(255,v+n))).join()+')';base.fillRect(8+x,10+y,1,1)}
  blank=ready('none');base.putImageData(face,8,10);
- base.fillStyle='#130d16';base.fillRect(8,11,8,2);
- for(const [x,y] of [[14,13],[13,14],[13,15],[29,20],[30,21],[29,22],[30,23]])base.fillRect(x,y,1,1);
- base.fillStyle='#ffc15b';base.fillRect(10,12,1,1);base.fillRect(13,12,1,1);
+ // The head has come apart along the nose.
+ for(let y=8;y<16;y++)if(y%3){dot(11,y,'#4a1218');dot(12,y,'#5c1218')}
+ for(const [x,y] of [[10,13],[13,14],[10,10]])dot(x,y,'#6b2a2a');
+ for(const [x,y] of [[10,12],[13,11]])dot(x,y,'#0a070b');
+ for(const [x,y] of [[9,12],[14,11]])dot(x,y,'#f7f3e8');
+ for(const [x,y] of [[29,20],[30,21],[29,22],[30,23]])dot(x,y,'#130d16');
  broken=ready('bad');el('go').disabled=false;el('status').textContent='Лица готовы. Теперь скачай аддон.';
  }catch{el('status').textContent='Проверь формат. Нужен PNG размером 64 × 64 или 128 × 128.'}
 };
