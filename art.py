@@ -132,7 +132,7 @@ def person(kind):
     for x in range(25,31):d.point((x,1+(x%3==0)),'#cfc3a4' if x%2 else '#a99c7f');d.point((x,6-(x%3==1)),'#b8ab8b' if x%2 else '#8f8468')
     bone('waist',(0,12,0));bone('body',(0,12,0),'waist');box(-4,12,-2,8,12,4,(16,16,0))
     bone('neck',(0,24,0),'body');bone('head',(0,24,0),'neck',(0,0,-17) if kind=='fracture' else (0,0,0));box(-4,24,-4,8,8,8,(0,0,0))
-    bone('maw',(0,26,-3.4),'head');bones[-1]['cubes'].append({'origin':[-3.5,23.8,-3.6],'size':[7,4.4,.3],'uv':{'north':{'uv':[25,1],'uv_size':[6,6]},**{k:{'uv':[27,3],'uv_size':[1,1]} for k in ('south','east','west','up','down')}}})
+    bone('maw',(0,25.6,-3.4),'head');bones[-1]['cubes'].append({'origin':[-3.5,24.1,-3.6],'size':[7,3,.3],'uv':{'north':{'uv':[25,1],'uv_size':[6,6]},**{k:{'uv':[27,3],'uv_size':[1,1]} for k in ('south','east','west','up','down')}}})
     for i,k in SIDES:
         arm=(40,16) if i<0 else (32,48);leg=(0,16) if i<0 else (16,48)
         bone('arm_'+k,(i*5,22,0),'body');box(i*6-2,18,-2,4,6,4,(*arm,0))

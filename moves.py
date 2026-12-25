@@ -148,11 +148,11 @@ pose('flicker',root=at(position=[jump(14,3.5),jump(11,.8),jump(13,2.5)],scale=[f
 
 # A human face has no jaw: where the others open the mouth, a black slit comes out of it.
 for k in ('scream','lunge','laugh','jaw','spasm'):
-    x=clips[k]['bones']['jaw']['rotation'];wide={'scream':.75,'laugh':.8,'jaw':.7}.get(k,.6);slit=lambda v,n=wide:[n,max(.03,round(v/55,3)),1]
+    x=clips[k]['bones']['jaw']['rotation'];wide={'scream':.75,'laugh':.8,'jaw':.7}.get(k,.6);slit=lambda v,n=wide:[n,round(min(1.15,max(.05,v/48)),3),1]
     if isinstance(x,dict):
         ks=[(float(t),v['post'][0]) for t,v in x.items()]
-        clips[k]['bones']['maw']={'position':K(*[(t,[0,0,-.55 if v else 0]) for t,v in ks]),'scale':K(*[(t,slit(v)) for t,v in ks])}
-    else:clips[k]['bones']['maw']={'position':[0,0,-.55],'scale':[wide,f'math.max(0.03, ({x[0]}) * 0.018)',1]}
+        clips[k]['bones']['maw']={'position':K(*[(t,[0,-.1 if v else 0,-.55 if v else 0]) for t,v in ks]),'scale':K(*[(t,slit(v)) for t,v in ks])}
+    else:clips[k]['bones']['maw']={'position':[0,-.1,-.55],'scale':[wide,f'math.clamp(({x[0]}) * 0.021, 0.05, 1.15)',1]}
 
 by_form=lambda t:' + '.join(f"({v}) * (query.property('echo:form') == {k})" for k,v in t.items())
 def ground(lowest,forms):
@@ -233,7 +233,7 @@ def write(save):
     slow=[('none',['none'])]+[(k,variants(k)) for k in poses[1:] if k not in sharp]
     fast=[('none',['none'])]+[(k,under(k,'(1.0 - variable.aloft)') if k in ('cling','cling_stare') else variants(k)) for k in poses[1:] if k in sharp]
     save('RP/animation_controllers/echo.animation_controllers.json',{'format_version':'1.10.0','animation_controllers':{
-        'controller.animation.echo.gait':blend(gait,'gait',gaits,{'crawl':.45,'climb':.3,'sneak':.35,'rush':.14,'jump':.14,'wall':BACK,'ceiling':BACK,'stalk':.4,'idle':OVER}),
+        'controller.animation.echo.gait':blend(gait,'gait',gaits,{'crawl':.45,'climb':.3,'sneak':.35,'rush':.3,'jump':.14,'wall':BACK,'ceiling':BACK,'stalk':.4,'idle':OVER}),
         'controller.animation.echo.pose':blend(slow,'pose',poses,{'tilt':.6,'bridge':.7,'squat':.4,'hang':.6,'owl':.16,'stretch':.5,'smile':.5}),
         # The time is that of leaving a state, so sharp poses have a controller of their own with a short way in.
         'controller.animation.echo.quick':blend(fast,'pose',poses,{'none':BACK,'snap':.5,'lunge':.12,'scream':.1,'flicker':.05,'spasm':.12,

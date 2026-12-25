@@ -149,6 +149,9 @@ def playing(state,e):
         k,w=(a,1.) if isinstance(a,str) else next(iter(a.items()))
         w=value(w,e)
         if w>0:yield k,w
+def moves_():
+    import moves
+    return moves
 class Actor:
     """One Witness as the client shows it: variables ease, controllers dissolve one state into another."""
     def __init__(self,seed=3.,**props):
@@ -157,6 +160,12 @@ class Actor:
             if 'random' not in l:run([l],self.e)
         self.now={k:[[c['initial_state'],0.,1.]] for k,c in controllers().items()}
         self.step(1.);self.t=0.;self.now={k:[[c['initial_state'],0.,1.]] for k,c in controllers().items()}
+    def settle(self):
+        """As if he has been doing this for a while: no dissolving out of the empty state."""
+        for k,c in controllers().items():
+            what=(moves_().gaits,self.P['gait']) if k.endswith('gait') else (moves_().poses,self.P['pose']);n=what[0][int(what[1])];self.now[k]=[[n if n in c['states'] else c['initial_state'],0.,1.]]
+        for _ in range(40):run(entity()['scripts']['pre_animation'],self.e)
+        return self
     def step(self,dt,**props):
         self.P.update(props);self.t+=dt;self.e['Q'].update(life_time=self.t,delta_time=dt);run(entity()['scripts']['pre_animation'],self.e)
         for k,c in controllers().items():

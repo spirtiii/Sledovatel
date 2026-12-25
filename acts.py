@@ -6,6 +6,7 @@ Where the others have to be, in blocks:
   neck          the victim stands 0.75 in front with its back to him
   maul          the victim stands 1.0 in front, face to face
   pull          the victim lies 1.25 behind and looks the same way as he does (victim_drag)
+  victim_sleep  the entity is under the small of the back: the head is 0.7 behind it, the feet are 0.95 ahead
   mount         the same point as the victim (victim_sleep), looking the opposite way
   lean          the head of the lying victim is 1.0 in front and the bed is 0.56 high
   cling, cling_stare, peek_down, ceiling   the entity is exactly 1 block below the surface he holds on to
@@ -401,7 +402,7 @@ def smile(b,t):
     """Added to whatever he does: only the face moves, and very slowly."""
     r=b.r;k=S(t,(0,0.),(.6,.06),(3.,.78),(3.5,.8),(3.62,1.),(5,1.));late=E(t,3.45,3.6)
     b.set('neck',[8*E(t,.4,3),0,0]);b.set('head',[6*E(t,.4,3)-7*late,0,7*E(t,1,3)+11*late])
-    if r.human:b.set('maw',None,[0,.8,-.55],[max(.05,1.12*k),.09+.13*k+.34*late,1])
+    if r.human:b.set('maw',None,[0,-.1,-.55],[max(.05,1.1*k),.1+.24*k+.5*late,1])
     elif r.key=='porter':b.set('leaf',[0,-30*k-34*late,0]);b.set('jaw',[14*k,0,0])
     else:b.set('jaw',[25*k+17*late,0,0])
 @act('twitch',7.,True,hz=30)
@@ -493,7 +494,7 @@ def v_held(b,t):
 def v_sleep(b,t):
     """Awake, on the back, and only the fingers obey."""
     w=6.2832*t/5;f=max(0,wob(t,.35,3,30))**2;s=math.sin(t*6.2832*9)*f;g=math.sin(t*6.2832*8+1)*max(0,wob(t,.3,7,30))**2
-    b.set('root',[-90,0,0],[0,2.3,-28]);b.set('waist',[.9*math.sin(w),0,0]);b.set('head',[13+.8*math.sin(w-.6),0,1.5]);b.set('rightarm',[-3+2.6*s,0,7+1.6*s]);b.set('leftarm',[-3+2.6*g,0,-7-1.6*g]);b.set('rightleg',[0,0,3.5]);b.set('leftleg',[0,0,-3.5])
+    b.set('root',[-90,0,0],[0,2.3,-16]);b.set('waist',[.9*math.sin(w),0,0]);b.set('head',[13+.8*math.sin(w-.6),0,1.5]);b.set('rightarm',[-3+2.6*s,0,7+1.6*s]);b.set('leftarm',[-3+2.6*g,0,-7-1.6*g]);b.set('rightleg',[0,0,3.5]);b.set('leftleg',[0,0,-3.5])
 @doll('fall',1.6,hz=24)
 def v_fall(b,t):
     """The knees go first, then everything to the side."""
@@ -503,7 +504,7 @@ def v_fall(b,t):
 # ── baking ───────────────────────────────────────────────────────────────
 speed=lambda k:f'variable.phase * {k/360:.6f}'
 # What is on the screen just before. The angles of both have to be written in the same way.
-AFTER={'cling_stare':('cling',0),'ceiling':('cling',0),'drop':('cling',0),'crush':('grab',.7),'maul':('grab',.7),'neck':('grab',.7),'rush':('stalk',0)}
+AFTER={'cling_stare':('cling',0),'ceiling':('cling',0),'drop':('cling',0),'crush':('grab',.7),'maul':('grab',.7),'neck':('grab',.7),'grab':('rush',.25)}
 def one(job):
     """One movement on one body."""
     i,key,once=job

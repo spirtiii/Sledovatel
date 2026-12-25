@@ -195,7 +195,7 @@ class Body:
     def mouth(self,open_,wide=1.,smile=0.):
         """Jaw of a beast, leaf of the porter, a black slit on a human face. open_ is 0..1."""
         if self.r.human:
-            if open_>.02 or smile>.02:self.set('maw',None,[0,.6*smile,-.55],[max(.05,wide*(.55+.45*smile)),max(.03,open_),1])
+            if open_>.02 or smile>.02:self.set('maw',None,[0,-.1,-.55],[max(.05,wide*(.6+.45*smile)),max(.05,min(1.15,1.3*open_)),1])
         elif self.r.key=='porter':self.set('leaf',[0,-122*min(1,open_*1.4),0])
         if not self.r.human:self.set('jaw',[62*open_,0,0])
         return self

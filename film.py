@@ -6,7 +6,7 @@
 
 Needs Node with Playwright, Chromium and ffmpeg. three.js is taken from npm into a temporary folder. Nothing of this goes into the pack.
 """
-import base64, colorsys, functools, io, json, math, os, random, re, shutil, subprocess, sys, tempfile
+import base64, colorsys, functools, io, itertools, json, math, os, random, re, shutil, subprocess, sys, tempfile
 import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -135,7 +135,7 @@ def tile(name):
         q = next((v for k, v in {'coal': '222222', 'iron': 'd8af93', 'gold': 'f8e14b', 'diamond': '5decf5', 'redstone': 'c40c04', 'lapis': '2a55b5', 'emerald': '17dd62', 'copper': 'c36c4e'}.items() if k in n), 'cccccc')
         for _ in range(6):x, y = rng.randrange(1, 13), rng.randrange(1, 13);d.rectangle((x, y, x + rng.randrange(1, 3), y + 1), (*rgb(q), 255))
     elif n in ('grass_block', 'grass') and side != 'bottom' and not (n == 'grass'):
-        g = (92, 128, 58)
+        g = (86, 108, 62)
         if side == 'top':noise(g, 9)
         else:
             noise(rgb(PLAIN['dirt']), 9)
@@ -363,16 +363,18 @@ class Reel:
                 c = next_.get(b['id'], b);far = math.dist(b['p'], c['p']) > 4;kk = 0 if far else k;here.add(b['id'])
                 props = {'form': b.get('form', 0), 'pose': moves.poses.index(b.get('pose', 'none')), 'gait': moves.gaits.index(b.get('gait', 'idle')), **{f: b.get(f, d) for f, d in (('pace', 0), ('look', 60), ('turn', 90), ('duck', 0), ('hit', 0))}}
                 act = self.cast.get(b['id'])
-                if not act or act.P['form'] != props['form']:act = self.cast[b['id']] = view.Actor(seed=3. + len(self.cast) * 1.7, **props)
+                if not act or act.P['form'] != props['form']:act = self.cast[b['id']] = view.Actor(seed=3. + len(self.cast) * 1.7, **props).settle()
                 else:act.step(1 / FPS, **props)
                 pos = [mix(u, v, kk) for u, v in zip(b['p'], c['p'])];name = view.NAME.get(b.get('form', 0), 'double')
                 bodies.append(self.body(name, act.pose(), pos, b['yaw'] + wrap(c['yaw'] - b['yaw']) * kk, sky))
             for g in set(self.cast) - here:del self.cast[g]
-            v = A.get('victim')
-            if v:
-                w = B.get('victim') or v;bodies.append(self.body('player', victim(v.get('anim'), v.get('since', 0) + k / rate), [mix(s, t, k) for s, t in zip(v['p'], w['p'])], v['yaw'], sky, .9375))
+            many = lambda x:[] if not x else x if isinstance(x, list) else [x]
+            for v, w in itertools.zip_longest(many(A.get('victim')), many(B.get('victim'))):
+                if not v:continue
+                if not w or math.dist(v['p'], w['p']) > 4:w = v
+                bodies.append(self.body('player', victim(v.get('anim'), v.get('since', 0) + k / rate), [mix(s, t, k) for s, t in zip(v['p'], w['p'])], v['yaw'] + wrap(w['yaw'] - v['yaw']) * k, sky, .9375))
             lamp = A.get('flash', self.look.get('flash', 1.));f = {'world': self.mesh, 'cam': {'p': p, 'to': to, 'fov': mix(ca.get('fov', 70), cb.get('fov', 70), q)}, 'bodies': bodies, 'sky': sky,
-                'light': {'flash': 26. * lamp * (.25 + .75 * A.get('dark', 1)), 'key': 0, 'fill': 0}, 'fog': {'color': air, 'density': self.look.get('fog', thick)}, 'fade': mix(A.get('fade', 0), B.get('fade', 0), k), 'vignette': .55, 'exposure': 1.15}
+                'light': {'flash': 26. * lamp * (.25 + .75 * A.get('dark', 1)), 'key': 0, 'fill': 0}, 'fog': {'color': air, 'density': A.get('fog', self.look.get('fog', thick))}, 'fade': mix(A.get('fade', 0), B.get('fade', 0), k), 'vignette': .55, 'exposure': 1.15}
             f.update({k_: A[k_] for k_ in ('text', 'title', 'sound') if A.get(k_)});f.update({k_: A[k_] for k_ in ('light', 'labels', 'exposure', 'vignette') if k_ in A})
             out.append(f)
         return out
@@ -424,6 +426,177 @@ def sheet(cells, out, cols=8, size=(260, 260), names=True):
         x, y = i % cols * W, i // cols * H;im.paste(Image.open(tmp / f'{i:05d}.jpg'), (x, y));d.text((x + 6, y + 5), c, font=f, fill='#f4bf71', stroke_width=2, stroke_fill='black')
     shutil.rmtree(tmp);im.save(out, quality=90);return im
 
+# ── films made here ──────────────────────────────────────────────────────
+ahead = lambda yaw, d, side=0.:(-math.sin(math.radians(yaw)) * d + math.cos(math.radians(yaw)) * side, math.cos(math.radians(yaw)) * d + math.sin(math.radians(yaw)) * side)
+ease = lambda k:k * k * (3 - 2 * k)
+class Script:
+    """Writes a record of the same kind as the one from the server: who stands where, what they play, where the camera is."""
+    def __init__(self, blocks, dark=.6, **base):
+        self.blocks = blocks;self.base = {'dark': dark, **base};self.frames = [];self.b = {};self.v = {};self.eye = None;self.change = []
+    def put(self, id, form, p, yaw=0, **props):self.b[id] = {'id': id, 'form': view.SLOT.get(form, form), 'p': list(p), 'yaw': yaw, 'gait': 'idle', 'pose': 'none', 'pace': 0, 'look': 60, 'turn': 90, **props}
+    def victim(self, id, anim, p, yaw):self.v[id] = {'anim': anim, 'since': 0., 'p': list(p), 'yaw': yaw}
+    def leave(self, *ids):
+        for i in ids:self.b.pop(i, None);self.v.pop(i, None)
+    def set(self, *blocks):self.change += [list(b) for b in blocks]
+    def cam(self, p, to, fov=55):self.eye = (list(p), list(to), fov)
+    def run(self, sec, to=None, go={}, turn={}, arc={}, do={}, linear=True, fade=None, **words):
+        """sec seconds: the camera glides to to=(eye, point), bodies walk to go[id], jump arc[id] high."""
+        n = max(1, round(sec * 20))
+        for i, x in do.items():self.b[i].update(x)
+        who = {**self.b, **self.v};start = {i: (list(who[i]['p']), who[i]['yaw']) for i in who};e0 = self.eye;e1 = (*to, *([e0[2]] if len(to) < 3 else [])) if to else e0
+        for q in range(n):
+            k = (q + 1) / n;s = k if linear else ease(k);c = ease(k) if to else 0.
+            for i, x in who.items():
+                p, y = start[i]
+                if i in go:x['p'] = [mix(a, b, s) for a, b in zip(p, go[i])]
+                if i in arc:x['p'] = [x['p'][0], mix(p[1], go.get(i, p)[1], s) + arc[i] * 4 * k * (1 - k), x['p'][2]]
+                if i in turn:x['yaw'] = y + wrap(turn[i] - y) * s
+            p = [mix(a, b, c) for a, b in zip(e0[0], e1[0])];t = [mix(a, b, c) for a, b in zip(e0[1], e1[1])];d = np.subtract(t, p);h = math.hypot(d[0], d[2])
+            f = {**self.base, 'cam': {'p': p, 'yaw': math.degrees(math.atan2(-d[0], d[2])), 'pitch': math.degrees(math.atan2(-d[1], h)), 'fov': mix(e0[2], e1[2], c)}, 'bodies': [{**b, 'p': list(b['p'])} for b in self.b.values()], 'victim': [{**v, 'p': list(v['p'])} for v in self.v.values()], **{a: b for a, b in words.items() if b}}
+            if fade:f['fade'] = mix(*fade, k)
+            if self.change:f['set'] = self.change;self.change = []
+            self.frames.append(f)
+            for v in self.v.values():v['since'] += .05
+        self.eye = e1
+    def film(self, out, **o):movie(Reel({'fps': 20, 'blocks': self.blocks, 'frames': self.frames}).shots(), out, **o)
+def box(x, y, z, name, st=None):
+    """Blocks of a parallelepiped: ranges are pairs, both ends included."""
+    r = lambda q:range(q[0], q[1] + 1) if isinstance(q, tuple) else (q,)
+    return [[a, b, c, name] + ([st] if st else []) for a in r(x) for b in r(y) for c in r(z)]
+C = .5
+def film_moves(out):
+    hall = box((-3, 8), -1, (-2, 44), 'deepslate_tiles') + box(-4, (-1, 5), (-2, 44), 'stone_bricks') + [[-3, 2, z, 'torch', {'torch_facing_direction': 'west'}] for z in range(1, 44, 5)] + box((-1, 1), 0, 24, 'cobblestone')
+    s = Script(hall, .55, flash=.35)
+    def chase(who, form, gait, pace, z, sec, text, far=5.6, high=1.5, title='Движение'):
+        d = pace / 10 * sec;s.b = {};s.put(who, form, (C, 0, z), 0, gait=gait, pace=pace);s.cam((C + far, high, z + 1.6), (C, high * .82, z + .3), 48);s.run(sec, ((C + far, high, z + d + 1.6), (C, high * .82, z + d + .3)), {who: (C, 0, z + d)}, title=title, text=text)
+    # The camera glides softly, the runner does not: take it apart into short pieces with the same speed.
+    def track(form, gait, pace, z, sec, text, far, high):
+        s.b = {};s.put('a', form, (C, 0, z), 0, gait=gait, pace=pace);v = pace / 10
+        for i in range(round(sec * 20)):
+            q = z + v * i / 20;s.cam((C + far, high, q + 1.5), (C, high * .84, q + .35), 48);s.run(.05, go={'a': (C, 0, q + v / 20)}, title='Движение', text=text)
+    track('double', 'run', 42, 1, 2., 'Бег. Почти как у игрока', 4.8, 1.5);track('watcher', 'run', 46, 1, 2., 'Бег высокого: корпус висит вперёд, руки отстают', 6.6, 2.1)
+    track('double', 'rush', 60, 1, 1.8, 'Рывок на игрока', 4.8, 1.5);track('watcher', 'rush', 62, 1, 2., 'Рывок: руки тянутся, голова дёргается', 6.6, 2.);track('crawler', 'rush', 62, 1, 2., 'Рывок на четвереньках', 5.6, 1.2)
+    # From the eyes of the one he runs at.
+    s.b = {};s.put('a', 'watcher', (C, 0, 3), 0, gait='rush', pace=66);s.cam((C, 1.6, 15.6), (C, 1.7, 3), 70);s.run(1.62, ((C + .1, 1.55, 15.6), (C, 2.3, 12)), {'a': (C, 0, 13.7)}, title='Движение', text='Рывок. Глазами игрока');s.run(.2, fade=(1, 1))
+    # Over a block.
+    s.b = {};s.put('a', 'double', (C, 0, 18.4), 0, gait='run', pace=44)
+    def follow(sec, z1, **k):
+        z0 = s.b['a']['p'][2];y0 = s.b['a']['p'][1];n = round(sec * 20);arc = k.pop('arc', 0)
+        for i in range(n):
+            q = mix(z0, z1, (i + 1) / n);h = (i + 1) / n;s.cam((C + 5.2, 1.7, q + .8), (C, 1.3, q + .2), 50);s.run(.05, go={'a': (C, arc * 4 * h * (1 - h), q)}, title='Движение', text='Прыжок через препятствие: складывается и тянет ноги к земле')
+    follow(.95, 22.6);s.b['a'].update(gait='jump');follow(.8, 26.4, arc=1.55);s.b['a'].update(gait='run');follow(.8, 29.9)
+    # Wall.
+    wall = box((-5, 5), -1, (-7, 0), 'grass_block') + box((-5, 5), (0, 5), (1, 5), 'cobblestone') + [[-2, 3, 0, 'torch', {'torch_facing_direction': 'south'}], [3, 2, 0, 'torch', {'torch_facing_direction': 'south'}]]
+    w = Script(wall, .7, flash=.6);w.put('a', 'crawler', (C, 0, C), 0, gait='wall', pace=17, turn=90);w.cam((-1.6, 1.4, -4.6), (C, 1.7, 1), 55)
+    w.run(1.5, ((-1.2, 1.5, -4.4), (C, 3.4, 1)), {'a': (C, 2.6, C)}, title='Движение', text='По стене');w.run(.9, ((-1., 1.5, -4.3), (C, 4., 1)), do={'a': dict(turn=176, look=80, pace=0)}, title='Движение', text='По стене. Голова смотрит на вас, куда бы вы ни встали');w.run(1.2, ((-.6, 2.4, -4.8), (C, 5.4, 1)), {'a': (C, 5., C)}, do={'a': dict(pace=19)}, title='Движение', text='По стене')
+    w.run(.8, ((-1.8, 5.4, -5.), (C, 6.2, 1)), {'a': (C, 6., 1.5)}, do={'a': dict(gait='idle', pose='climb_over', pace=0, turn=90, look=60)}, title='Движение', text='Перелезает через край');w.run(.35, title='Движение', text='Перелезает через край');w.run(1.1, turn={'a': 160}, do={'a': dict(pose='none', look=88)}, title='Движение', text='Перелезает через край')
+    # Ceiling.
+    room = box((-4, 4), -1, (-3, 12), 'dark_oak_planks') + box((-4, 4), 4, (-3, 12), 'spruce_planks') + box(-5, (0, 3), (-3, 12), 'stone_bricks') + box(5, (0, 3), (-3, 12), 'stone_bricks') + box((-4, 4), (0, 3), 13, 'stone_bricks') + [[-4, 2, 9, 'torch', {'torch_facing_direction': 'west'}], [4, 2, 3, 'torch', {'torch_facing_direction': 'east'}]]
+    r = Script(room, .85, flash=.8);r.put('a', 'watcher', (C, 3, 10.5), 180, gait='ceiling', pace=17);r.cam((-.6, 1.3, -.5), (C, 2.8, 8), 68);say = dict(title='Движение')
+    r.run(3.2, ((-.4, 1.3, -.7), (C, 2.9, 4.5)), {'a': (C, 3, 4.6)}, text='По потолку', **say);r.run(1., do={'a': dict(gait='idle', pace=0, pose='cling')}, text='Замирает', **say)
+    r.run(4.3, ((-.2, 1.4, .1), (C, 2.6, 3.8)), do={'a': dict(pose='cling_stare', look=94, turn=90)}, text='Находит вас', **say);r.run(.42, ((-.2, 1.4, -.3), (C, 1.4, 4)), {'a': (C, 0, 4.5)}, do={'a': dict(pose='drop')}, text='Падает', linear=False, **say)
+    r.run(1.15, ((-.1, 1.5, -.6), (C, 1.4, 4)), do={'a': dict(pose='land', look=60)}, text='Приземлился', **say);r.run(.72, ((C, 1.5, -.9), (C, 2.1, 1)), {'a': (C, 0, .5)}, do={'a': dict(pose='none', gait='rush', pace=62)}, text='Рывок', **say);r.run(.6, fade=(1, 1), do={'a': dict(gait='idle', pace=0)})
+    together([s, w, r], out)
+def together(parts, out, **o):
+    shots = []
+    for s in parts:shots += Reel({'fps': 20, 'blocks': s.blocks, 'frames': s.frames}).shots()
+    movie(shots, out, **o)
+def cellar():
+    return box((-6, 7), -1, (-6, 14), 'spruce_planks') + box((-6, 7), (0, 4), 15, 'stone_bricks') + box(-7, (0, 4), (-6, 14), 'stone_bricks') + box(8, (0, 4), (-6, 14), 'stone_bricks') + [[-6, 2, 4, 'torch', {'torch_facing_direction': 'west'}], [-6, 2, 11, 'torch', {'torch_facing_direction': 'west'}], [2, 2, 14, 'torch', {'torch_facing_direction': 'north'}], [7, 2, 7, 'torch', {'torch_facing_direction': 'east'}]]
+def film_grips(out):
+    parts = []
+    def scene(text, title='Захваты'):
+        s = Script(cellar(), .62, flash=.5);parts.append(s);return s, dict(title=title, text=text)
+    # Rush, grab, crush: one movement.
+    s, say = scene('Бег, захват, раздавленная голова');s.put('a', 'watcher', (C, 0, -5), 0, gait='rush', pace=62);s.victim('v', None, (C, 0, 4.), 180);s.cam((5.4, 1.8, 3.6), (C, 1.4, .2), 52)
+    s.run(1.28, ((4.6, 1.8, 3.9), (C, 1.6, 3.2)), {'a': (C, 0, 3.)}, **say);s.run(.7, ((4.1, 1.8, 3.9), (C, 1.7, 3.5)), do={'a': dict(gait='idle', pace=0, pose='grab')}, **say);s.victim('v', 'crush', (C, 0, 4.), 180);s.run(3., ((3.4, 1.7, 5.3), (C, 1.6, 3.6)), do={'a': dict(pose='crush')}, **say);s.run(1.1, ((3.4, 1.4, 5.8), (C, 1.3, 4.2)), do={'a': dict(pose='none', look=80)}, **say)
+    s, say = scene('То же вплотную');s.put('a', 'double', (C, 0, -1.6), 0, gait='rush', pace=60);s.victim('v', None, (C, 0, 3.), 180);s.cam((-2.6, 1.7, 4.4), (C, 1.4, 1), 50);s.run(.6, ((-2.1, 1.7, 4.3), (C, 1.5, 2.4)), {'a': (C, 0, 2.)}, **say)
+    s.run(.7, do={'a': dict(gait='idle', pace=0, pose='grab')}, **say);s.victim('v', 'crush', (C, 0, 3.), 180);s.run(3., ((-1.6, 1.75, 3.5), (C, 1.5, 2.5)), do={'a': dict(pose='crush')}, **say);s.run(.6, **say)
+    # From behind.
+    s, say = scene('Сзади: сворачивает шею');s.put('a', 'porter', (C, 0, -1.), 0, gait='stalk', pace=13);s.victim('v', None, (C, 0, 4.), 0);s.cam((-3.2, 1.9, 6.6), (C, 1.7, 2.4), 55)
+    s.run(3.25, ((-2.6, 1.9, 6.4), (C, 1.8, 3.4)), {'a': (C, 0, 3.25)}, **say);s.victim('v', 'neck', (C, 0, 4.), 0);s.run(2.4, ((-1.9, 1.8, 6.2), (C, 1.8, 3.6)), do={'a': dict(gait='idle', pace=0, pose='neck')}, **say);s.run(1., ((-2.2, 1.6, 6.6), (C, 1.3, 4.2)), do={'a': dict(pose='none', look=70)}, **say)
+    # Jump, down, blows.
+    s, say = scene('Прыжок, сбивает с ног и бьёт');s.put('a', 'crawler', (C, 0, -5.), 0, gait='rush', pace=62);s.victim('v', None, (C, 0, 4.), 180);s.cam((5., 1.5, 3.4), (C, 1.1, -1), 55)
+    s.run(.85, ((4.6, 1.5, 3.5), (C, 1.2, 1.6)), {'a': (C, 0, .3)}, **say);s.run(.45, ((4.4, 1.5, 3.6), (C, 1.2, 2.8)), {'a': (C, 0, 3.)}, arc={'a': .7}, do={'a': dict(gait='idle', pace=0, pose='leap')}, **say);s.victim('v', 'maul', (C, 0, 4.), 180);s.run(2.6, ((3.4, 1.3, 5.2), (C, .7, 4.2)), do={'a': dict(pose='maul')}, **say);s.run(1.2, do={'a': dict(pose='maul')}, **say)
+    # Away.
+    s, say = scene('Уносит');s.put('a', 'watcher', (C, 0, 1.), 0, gait='stalk', pace=13, pose='pull');s.victim('v', 'drag', (C, 0, -.25), 0);s.cam((4.4, 1.6, 1.4), (C, 1., .6), 55);s.run(4.6, ((3.8, 1.4, 5.), (C, 1.1, 6.2)), {'a': (C, 0, 7.), 'v': (C, 0, 5.75)}, **say)
+    s.run(1.6, ((3.8, 1.4, 5.), (C, 1.1, 8.2)), {'a': (C, 0, 9.1), 'v': (C, 0, 7.85)}, fade=(0, 1), **say)
+    together(parts, out)
+def film_door(out):
+    D_ = {'direction': 1};shut = [[0, 0, 7, 'oak_door', {**D_, 'upper_block_bit': False, 'open_bit': False}], [0, 1, 7, 'oak_door', {**D_, 'upper_block_bit': True, 'open_bit': False}]];open_ = [[0, 0, 7, 'air'], [0, 1, 7, 'air']]
+    house = box((-4, 4), -1, (-3, 6), 'oak_planks') + box((-4, 4), -1, (7, 13), 'grass_block') + box((-4, 4), 3, (-3, 7), 'spruce_planks') + [b for b in box((-4, 4), (0, 2), 7, 'cobblestone') if not (b[0] == 0 and b[1] < 2)] + box(-5, (0, 2), (-3, 7), 'oak_planks') + box(5, (0, 2), (-3, 7), 'oak_planks') + box((-4, 4), (0, 2), -4, 'oak_planks') + shut + [[-4, 1, 5, 'torch', {'torch_facing_direction': 'west'}], [-4, 1, 0, 'torch', {'torch_facing_direction': 'west'}], [4, 0, 6, 'chest', {'minecraft:cardinal_direction': 'north'}], [4, 0, 5, 'bookshelf'], [4, 1, 5, 'bookshelf'], [3, 0, 6, 'crafting_table']]
+    house += [[-2, 0, -2, 'red_bed', {'head_piece_bit': True, 'direction': 2}], [-2, 0, -1, 'red_bed', {'head_piece_bit': False, 'direction': 2}]]
+    s = Script(house, .8, flash=.4);say = dict(title='Дверь');s.put('a', 'double', (C, 0, 8.05), 180, pose='knock');s.cam((-1.5, 1.55, 2.2), (C, 1.15, 7), 58)
+    s.run(2.2, ((-1.4, 1.55, 2.6), (C, 1.15, 7)), text='Стучит', sound=['♪ стук в дверь'], **say);s.run(1.3, do={'a': dict(pose='none')}, text='Тишина', **say);s.leave('a');s.put('a', 'watcher', (C, 0, 8.1), 180, pose='burst');s.run(.3, text='', **say)
+    s.set(*open_);s.run(.35, ((-1.4, 1.55, 2.3), (C, 1.4, 6.5)), {'a': (C, 0, 7.1)}, text='Вламывается', sound=['♪ треск двери'], **say);s.run(.55, ((-1.4, 1.6, 1.6), (C, 1.8, 5.8)), {'a': (C, 0, 6.2)}, text='Вламывается', sound=['♪ треск двери'], **say);s.run(.75, ((-1.4, 1.6, .2), (-.6, 2., 3)), {'a': (-.7, 0, 2.6)}, do={'a': dict(pose='none', gait='rush', pace=52)}, text='Вламывается', **say);s.run(.3, fade=(1, 1))
+    # By the bed: from the side, then with the eyes of the one who sleeps.
+    b = Script(house, .8, flash=.35);say = dict(title='Кровать');lie = (-1.5, .5625, -.86);b.victim('v', 'sleep', lie, 0);b.put('a', 'watcher', (-.5, 0, -1.56), 90);b.cam((-2.9, 1.5, 1.7), (-1.1, 1.15, -1.3), 55)
+    b.run(1., text='Проснулся, а пошевелиться не можешь', **say);b.run(3.4, ((-2.7, 1.3, 1.), (-1.2, .95, -1.5)), do={'a': dict(pose='lean')}, text='Проснулся, а пошевелиться не можешь', **say);v = b.v.pop('v')
+    b.cam((-1.62, .8, -1.58), (-1.42, 2., -1.54), 82);b.run(3.6, ((-1.6, .78, -1.58), (-1.42, 2., -1.54)), text='Глазами спящего', **say);b.run(.25, fade=(1, 1));b.leave('a');b.v['v'] = v;v['since'] = 0
+    b.put('a', 'crawler', lie, 180, pose='mount');b.cam((1., 1.7, .3), (-1.5, .95, -1.2), 55);b.run(4.2, ((.6, 1.6, -.2), (-1.5, .95, -1.35)), text='Сидит на груди', **say);b.v.pop('v');b.cam((-1.5, .74, -1.72), (-1.5, 1.6, -1.44), 84);b.run(4.2, text='Глазами спящего', **say);b.run(.5, fade=(.2, 1))
+    # Out of a small dark place.
+    c = Script(house + [[0, 0, -3, 'oak_planks'], [2, 0, -3, 'oak_planks'], [0, 1, -3, 'oak_planks'], [1, 1, -3, 'oak_planks'], [2, 1, -3, 'oak_planks']], .8, flash=.6);say = dict(title='Кровать и дверь');c.put('a', 'crawler', (1.5, 0, -2.4), 0, pose='crawl_out');c.cam((-1.2, 1.3, 2.2), (1.4, .8, -1.8), 58);c.run(.05, **say)
+    c.run(2.35, ((-1., 1.4, 2.4), (1.4, 1.1, -1.4)), {'a': (1.5, 0, -1.3)}, linear=False, text='Вылезает из шкафа', **say);c.run(1.2, do={'a': dict(pose='twitch', look=62, turn=70)}, text='Вылезает из шкафа', **say)
+    c.leave('a');c.put('a', 'double', (1.5, 0, 1.), 180);c.cam((1.4, 1.5, 4.8), (1.5, 1.4, 1.), 50);c.run(1.3, text='Стоит к вам спиной', **say);c.run(.35, do={'a': dict(pose='whip')}, text='Сначала поворачивается голова', **say);c.b['a']['yaw'] = 0.;c.run(.35, text='Сначала поворачивается голова', **say);c.run(3.8, ((1.4, 1.6, 3.4), (1.5, 1.55, 1.)), do={'a': dict(pose='smile')}, text='Улыбка', **say);c.run(.5, fade=(0, 1), text='Улыбка', **say)
+    together([s, b, c], out)
+POSES = [('rush', 'бежит на игрока', 'double'), ('leap', 'прыжок', 'crawler'), ('land', 'приземление', 'watcher'), ('cling', 'висит под потолком', 'watcher'), ('cling_stare', 'смотрит сверху', 'double'), ('drop', 'срывается', 'crawler'), ('peek_down', 'свешивается', 'double'), ('climb_over', 'перелезает', 'double'),
+    ('burst', 'вышибает дверь', 'watcher'), ('grab', 'хватает', 'watcher'), ('crush', 'давит голову', 'double'), ('neck', 'сворачивает шею', 'double'), ('maul', 'бьёт лежачего', 'crawler'), ('pull', 'тащит', 'double'), ('reach_up', 'из-под пола', 'watcher'), ('mount', 'сидит на груди', 'double'),
+    ('lean', 'над кроватью', 'watcher'), ('twitch', 'судорога', 'watcher'), ('rage', 'ярость', 'watcher'), ('sway', 'качается', 'hollow'), ('smile', 'улыбка', 'faceless'), ('whip', 'резкий поворот', 'double'), ('crawl_out', 'вылезает', 'crawler'), ('headless', 'снимает голову', 'double')]
+def film_poses(out):
+    parts = []
+    for page in range(3):
+        W_, H_ = 4, 4;cells = POSES[page * 8:page * 8 + 8];blocks = [];s = None;todo = []
+        for i, (pose, name, form) in enumerate(cells):
+            x, y = (i % 4) * W_, (1 - i // 4) * H_
+            up = 3 if pose in ('cling', 'cling_stare', 'drop', 'peek_down') else 4
+            blocks += box((x, x + W_ - 1), y - 1, (-2, 1), 'smooth_stone') + box((x, x + W_ - 1), (y, y + 4), -3, 'deepslate_bricks')
+            if up == 3:blocks += box((x, x + W_ - 1), y + 3, (-2, 1), 'spruce_planks')
+            if pose == 'climb_over':blocks += box((x + 2, x + 3), y, (-2, 0), 'cobblestone')
+            if pose == 'lean':blocks += [[x + 1, y, 0, 'red_bed', {'head_piece_bit': True, 'direction': 3}], [x, y, 0, 'red_bed', {'head_piece_bit': False, 'direction': 3}]]
+        s = Script(blocks, .62, flash=0., fog=0., light={'flash': 0, 'key': 4.2, 'from': [3, 13, 22], 'to': [8, 4, 0], 'color': '#ffe9c8', 'fill': .3, 'wide': .7}, title='Новые позы 0.6', vignette=.25, exposure=1.3);parts.append(s)
+        labels = [];s.cam((8., 3.9, 38.), (8., 3.5, 0), 13.5);T = 7.
+        for i, (pose, name, form) in enumerate(cells):labels.append([f'{name}', 320 * (i % 4) + 160, 366 + (i // 4) * 322, 19, '#f1ecdc', 'center'])
+        s.base['labels'] = labels
+        for n in range(int(T * 20)):
+            t = n / 20;s.b = {};s.v = {}
+            for i, (pose, name, form) in enumerate(cells):
+                x, y = (i % 4) * W_ + 2., (1 - i // 4) * H_;yaw = {'crush': -62, 'neck': -62, 'maul': -70, 'grab': -62, 'pull': -75, 'mount': -90, 'lean': 90, 'climb_over': -90, 'rush': -35, 'burst': -35, 'leap': -60, 'land': -28, 'drop': -35, 'headless': -20, 'rage': -25, 'reach_up': -25, 'crawl_out': -40}.get(pose, -22)
+                long = moves.once.get(pose, 99.);rest = .55 if long < 90 else 0;cyc = long + rest + (.9 if pose == 'drop' else 0);u = t % cyc;on = u < long + (rest * .4 if long > 1 else 0);p = [x, y, .5 if pose != 'reach_up' else .8];pr = dict(pose=pose if on else 'none')
+                if pose == 'rush':pr = dict(gait='rush', pace=46)
+                if pose in ('cling', 'cling_stare', 'peek_down'):p[1] = y + 2;pr['look'] = 84
+                if pose == 'cling_stare':u = t % 6.5;pr['pose'] = pose if u < 5.4 else 'cling'
+                if pose == 'drop':
+                    pr['pose'] = 'drop' if u < .42 else 'land' if u < 1.3 else 'cling';p[1] = y + 2 * (1 - min(1, (u / .42) ** 1.6) if u < 1.3 else 1)
+                    if n < 16:pr['pose'] = 'cling';p[1] = y + 2
+                if pose == 'climb_over':
+                    q = min(1, u / .8) if on else 1.;p = [x - .5 + q, y + q, -.5]
+                if pose == 'leap':p[1] += .8 * 4 * (u / long) * (1 - u / long) if u < long else 0
+                if pose == 'pull':pr['pace'] = 14
+                if pose == 'mount':p[1] += 0.
+                if pose == 'lean':p = [x + .5, y, .5];pr['pose'] = pose
+                if pose == 'whip':
+                    yaw += 180;on = u < .7;pr['pose'] = 'whip' if u < .7 else 'none';yaw += 180 if u >= .35 and u < .95 else 0
+                s.put(str(i), form, p, yaw, **pr)
+                if pose in PAIR:
+                    v, d, same, h = PAIR[pose];dx, dz = ahead(yaw, d);q = [p[0] + dx, y + h, p[2] + dz];vy = yaw + [180, 0, 0][same]
+                    if pose == 'mount':vy = yaw + 180
+                    if pose == 'lean':q = [x - 1.2, y + h, .5];vy = 90
+                    s.v[str(i)] = {'anim': v if on or pose in ('pull', 'mount', 'lean') else None, 'since': u, 'p': q, 'yaw': vy}
+            s.run(.05)
+    together(parts, out)
+FILMS = {'moves': (film_moves, 'Движение.mp4'), 'grips': (film_grips, 'Захваты.mp4'), 'door': (film_door, 'Кровать и дверь.mp4'), 'poses': (film_poses, 'Новые позы.mp4')}
+def board(names, out):
+    """Storyboard: every pose at eight moments on a human and on a beast."""
+    cells = []
+    for k in names.split(','):
+        gait = k in moves.gaits;L = moves.once.get(k) or view.built().get(k + '_human', view.built().get(k, {})).get('animation_length') or 6.
+        for f in ('double', 'watcher'):
+            for i in range(8):t = i / 8 * 1.6 if gait else L * i / 7;cells.append({'name': f, 't': t, 'cap': f'{k} {t:.2f}', **({'gait': k, 'pace': 24} if gait else {'pose': k})})
+    sheet(cells, out)
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if a[0] == 'play':movie(Reel(json.loads(Path(a[1]).read_text())).shots(), a[2])
+    if len(a) == 3 and a[0] == 'play':movie(Reel(json.loads(Path(a[1]).read_text())).shots(), a[2])
+    elif len(a) == 3 and a[0] == 'sheet':board(a[2], a[1])
+    elif a and a[0] in FILMS:
+        f, name = FILMS[a[0]];d = Path(a[1] if len(a) > 1 else '.');d.mkdir(parents=True, exist_ok=True);f(d / name)
+    else:raise SystemExit(__doc__)

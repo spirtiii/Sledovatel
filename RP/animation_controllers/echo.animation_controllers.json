@@ -388,7 +388,7 @@
               "jump": "query.property('echo:gait') == 11"
             }
           ],
-          "blend_transition": 0.14
+          "blend_transition": 0.3
         },
         "wall": {
           "animations": [
