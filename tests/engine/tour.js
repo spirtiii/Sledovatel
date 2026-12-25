@@ -3,6 +3,7 @@ import { board, forms, G, key, zones } from "../tour.js";
 import { rest, sessions } from "../run.js";
 import { id } from "../motion.js";
 
+const quiet = ["◀ Анимация", "Анимация ▶", "Ещё раз", "Другой облик", "Все подряд", "Он строит копию", "Страница", "Правило", "Сначала", "Написать ему", "Он за спиной", "Дыхание", "Паралич", "Камешки сверху", "Падение", "Вышиб дверь", "Голова", "Погоня", "Далёкий крик", "Колыбельная"];
 // The show map: python3 tests/engine.py --beta --world download/Echo-Map.mcworld tour:0/3 tour:1/3 tour:2/3
 export default async function (arg = "0/1") {
   const p = player(0.5, G, 7.5), d = over();
@@ -28,7 +29,8 @@ export default async function (arg = "0/1") {
     await wait(28);
     const zone = zones.find((z) => z.title === s.title);
     if (zone || s.home) { const z = zone ?? zones[0]; check("  arrives", Math.hypot(p.location.x - z.at.x, p.location.z - z.at.z) < 1.5 && Math.abs(p.location.y - z.at.y) < 1, { at: p.location, from }); }
-    else if (r.play || r.mode !== "idle") { note(s.title + " → " + (r.play?.id ?? r.mode)); await until(() => r.mode === "idle", 160); }
+    else if (r.play || r.mode !== "idle") { note(s.title + " → " + (r.play?.id ?? r.mode)); await until(() => r.mode === "idle", 60); }
+    else if (!quiet.includes(s.title)) check("«" + s.title + "» starts something", false);
     if (!p.isValid) break;
   }
   rest(r);

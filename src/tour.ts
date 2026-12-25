@@ -9,7 +9,7 @@ import { leaf, pageItem, pages } from "./lore.js";
 import { rules } from "./rules.js";
 import { seize, Kill } from "./cinema.js";
 import { add, block, bounds, dist } from "./house.js";
-import { face, form, gait, id, pose } from "./motion.js";
+import { face, form, gait, id, openDoor, pose } from "./motion.js";
 import { gaits, Gait, Pose, poses } from "./poses.js";
 import { rest, Run, save, spawn, state, today } from "./run.js";
 import { back, scene, Script, walkTo } from "./stagecraft.js";
@@ -28,7 +28,7 @@ export type Zone = {
   // Where the player stands after a teleport.
   at: V;
   yaw: number;
-  // The first button of the panel. Next ones follow to the east, two blocks apart, second row is behind the first.
+  // The first button of the panel. Next ones follow to the east, two blocks apart.
   panel?: V;
   rows: Row[];
 };
@@ -123,11 +123,19 @@ export const house = { a: v(26, G - 1, 14), b: v(36, G + 4, 22) };
 export const cave = { a: v(-44, 36, 12), b: v(-14, 45, 26) };
 const inHouse = v(31.5, G, 17.5),
   inCave = v(-17.5, 38, 19.5),
-  inWood = v(56.5, G, -6.5);
+  inWood = v(56.5, G, -6.5),
+  inYard = v(-23.5, G, 24.5);
+export const pond = v(-30, G, 38);
 // The house of the map is "his" from the start: scenes at home need to know its borders.
-const own: Do = (_, r) => {
+const own: Do = (p, r) => {
   r.m.home = bounds(house.a, add(house.b, 0, -1));
   r.m.found = false;
+  openDoor(p.dimension, v(31, G, house.b.z), false);
+};
+// The same with the door left open.
+const ajar: Do = (p, r) => {
+  own(p, r);
+  openDoor(p.dimension, v(31, G, house.b.z), true);
 };
 // Puts the player where the scene looks best, then starts it like the diary does.
 export function scenery(event: string, at: V, yaw: number, prepare?: Do): Do {
@@ -137,6 +145,7 @@ export function scenery(event: string, at: V, yaw: number, prepare?: Do): Do {
     prepare?.(p, r);
     system.runTimeout(() => {
       const h = find(event);
+      if (!h) console.warn("Echo tour: no scene " + event);
       if (!p.isValid || !h) return;
       if (!start(p, r, h)) p.sendMessage("§7◇ Он не нашёл, где появиться. Нажми ещё раз.");
     }, 12);
@@ -277,8 +286,23 @@ zones.push(
       ["Три удара", scenery("door_three", inHouse, 0, own)],
       ["Четыре удара", scenery("door_four", inHouse, 0, own)],
       ["Паралич", scenery("paralysis", inHouse, 150, own)],
-      ["Лицо в окне", scenery("window_face", inHouse, 90, own)],
-      ["Стук в окно", scenery("window_knock", inHouse, 90, own)],
+      ["За ногу", scenery("bed_drag", inHouse, 150, own)],
+      ["Закрыл дверь", scenery("inside_door", inHouse, 180, ajar)],
+      ["По стене к окну", scenery("wall_face", inHouse, 90, own)],
+      ["Отражение", scenery("reflection", inHouse, 90, own)],
+    ],
+  },
+  {
+    id: "home",
+    title: "Дом, вторая часть",
+    about: "Окно, сундук, копия, прятки",
+    at: v(31.5, G, 35.5),
+    yaw: 180,
+    panel: v(26, G + 1, 32),
+    rows: [
+      ["Лицо в окне", scenery("face_window", inHouse, 90, own)],
+      ["Он за дверью", scenery("door_listener", inHouse, 180, own)],
+      ["Сундук дышит", scenery("chest_breath", inHouse, 230, own)],
       ["Он строит копию", copy],
       ["Прятки", seek],
     ],
@@ -289,8 +313,11 @@ zones.push(
     about: "Смотри на потолок",
     at: inCave,
     yaw: 90,
-    panel: v(-20, 39, 14),
-    rows: [["С потолка", scenery("ceiling_drop", inCave, 90)]],
+    panel: v(-21, 39, 14),
+    rows: [
+      ["С потолка", scenery("ceiling_drop", inCave, 90)],
+      ["Навстречу", scenery("tunnel", inCave, 90)],
+    ],
   },
   {
     id: "wood",
@@ -302,6 +329,27 @@ zones.push(
     rows: [
       ["За деревом", (p, r) => (rest(r), p.teleport(inWood, { rotation: { x: 0, y: 180 } }), system.runTimeout(() => p.isValid && watch(p, r, 0, true), 10))],
       ["Ползущий", (p, r) => (rest(r), p.teleport(inWood, { rotation: { x: 0, y: 180 } }), system.runTimeout(() => p.isValid && watch(p, r, 1, true), 10))],
+      ["С дерева", scenery("tree_leap", inWood, 180)],
+      ["Из-за угла", scenery("corner", inWood, 180)],
+      ["Он наверху", scenery("perch", inWood, 180)],
+      ["Голова в руках", scenery("head_in_hands", inWood, 180)],
+      ["Между морганиями", scenery("closer", inWood, 180)],
+    ],
+  },
+  {
+    id: "back",
+    title: "За спиной",
+    about: "Лучше не оборачивайся",
+    at: v(-24.5, G, 20.5),
+    yaw: 180,
+    panel: v(-29, G + 1, 17),
+    rows: [
+      ["Повернись обратно", scenery("turn_back", inYard, 180)],
+      ["Замри", scenery("dont_move", inYard, 180)],
+      ["Сел рядом", scenery("beside", inYard, 180)],
+      ["Рука из пола", scenery("hand", inYard, 180)],
+      ["Все спиной", scenery("backs", inYard, 180)],
+      ["Под тобой", scenery("under_water", v(pond.x + 0.5, G - 1, pond.z + 0.5), 180)],
     ],
   },
   {
@@ -380,7 +428,7 @@ const go = (z: Zone): Do => (p, r) => {
 export function board(): Spot[] {
   const out: Spot[] = [];
   zones.slice(1).forEach((z, i) => {
-    out.push({ at: v(-10 + i * 2, G + 1, 0), title: z.title, run: go(z) });
+    out.push({ at: v(-11 + i * 2, G + 1, 0), title: z.title, run: go(z) });
     if (z.panel) z.rows.forEach(([title, run], j) => out.push({ at: add(z.panel!, j * 2), title, run }));
     out.push({ at: z.panel ? add(z.panel, z.rows.length * 2 + 1) : add({ x: Math.floor(z.at.x), y: G + 1, z: Math.floor(z.at.z) }, 12, 0, -3), title: "Площадь", run: go(zones[0]), home: true });
   });
