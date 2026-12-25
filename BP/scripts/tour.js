@@ -85,6 +85,11 @@ function shape(step) {
 }
 // Exhibits and the figure are not saved scenes: whatever is lost is put back.
 function tend() {
+    // Those which were saved with the world by the last visit.
+    const mine = new Set([...exhibits.map((x) => x.e?.id), figure?.id]);
+    for (const e of world.getDimension("overworld").getEntities({ type: id }))
+        if (!mine.has(e.id) && !e.getDynamicProperty("echo:owner"))
+            e.remove();
     for (const x of exhibits) {
         if (!x.e?.isValid)
             x.e = place(x.form, x.at, x.yaw, "§f" + x.name);

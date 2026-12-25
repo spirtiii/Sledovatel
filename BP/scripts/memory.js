@@ -34,6 +34,10 @@ export function fresh() {
         sins: {},
         pages: [],
         greeted: false,
+        beat: 0,
+        leaf: 0,
+        called: 0,
+        turn: 0,
     };
 }
 export function mind() {

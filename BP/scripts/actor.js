@@ -474,7 +474,7 @@ export function knocking(p, r) {
     r.beats = 2 + rnd(4);
     r.beatAt = r.now + 10;
     r.until = r.now + 135;
-    hint(p, "Слушай и считай вспышки ромба. Ответь цифрой в чате через /echo:talk. Время на ответ — 20 секунд.");
+    hint(p, "Слушай и считай вспышки ромба. Ответь, сколько было ударов. Без обычного чата: /talk четыре или кнопка «Написать ему». На ответ 20 секунд.");
 }
 function beatsTick(p, r) {
     const elapsed = r.now - r.beatAt;

@@ -118,6 +118,11 @@ export type Diary = {
   pages: string[];
   // The first minute has already happened, days skipped by the player's own choice.
   greeted: boolean;
+  // Days of the last told line, found leaf and call from the dark. turn: how many circles have already passed.
+  beat: number;
+  leaf: number;
+  called: number;
+  turn: number;
 };
 export function fresh(): Diary {
   return {
@@ -154,6 +159,10 @@ export function fresh(): Diary {
     sins: {},
     pages: [],
     greeted: false,
+    beat: 0,
+    leaf: 0,
+    called: 0,
+    turn: 0,
   };
 }
 export function mind(): Mind {

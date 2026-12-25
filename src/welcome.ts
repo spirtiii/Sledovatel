@@ -20,15 +20,18 @@ export function greet(p: Player, r: Run) {
   // Somebody with the same name has joined. Nobody has left.
   later(900 + rnd(500), () => {
     if (r.mode !== "idle" || r.m.quiet) return;
-    p.sendMessage("§e" + p.name + " присоединился к игре");
+    // Word for word what the game itself says, in the language of the game.
+    p.sendMessage({ rawtext: [{ text: "§e" }, { translate: "multiplayer.player.joined", with: [p.name] }] });
     later(60, () => sting(p, r.m.soft, "look", front(p, -9)));
   });
 }
 export function give(p: Player) {
   try {
+    const box = p.getComponent("minecraft:inventory")?.container;
+    for (let i = 0; box && i < box.size; i++) if (box.getItem(i)?.typeId === book) return;
     const item = new ItemStack(book, 1);
     item.keepOnDeath = true;
-    const left = p.getComponent("minecraft:inventory")?.container.addItem(item);
+    const left = box?.addItem(item);
     if (left) p.dimension.spawnItem(left, p.location);
   } catch (e) {
     console.warn("Echo: no diary. " + String(e));

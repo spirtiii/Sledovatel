@@ -13,6 +13,7 @@ import { locate } from "./stagecraft.js";
 import { sidePoint } from "./encounter.js";
 import { chooseQuestion, clean, feel, Place, reply, Talk, understand } from "./dialogue.js";
 import { dist, inside, pos } from "./house.js";
+import { ask } from "./form.js";
 import { hunt } from "./hunt.js";
 import { parse } from "./language.js";
 import { roads, said } from "./memory.js";
@@ -116,17 +117,13 @@ export function track(p: Player, r: Run) {
 }
 // The stable game does not show ordinary chat to add-ons, so there is a line in the diary and a command.
 export function chatHelp(p: Player) {
-  hint(p, "Ответь через дневник, кнопка «Написать ему». Или в чате: /talk и твои слова.");
+  hint(p, "Ответь через дневник, кнопка «Написать ему». Или в чате: /talk и слова без запятых.");
 }
 // Opened only by the player. He himself never puts a window over the game.
 export async function openLine(p: Player, r: Run) {
   if (optional && r.ask) return hint(p, world.getAllPlayers().length === 1 ? "Просто напиши в чат." : "Напиши в чат, начни с !");
   const q = r.ask ? r.k.asked && "Он ждёт ответа. Время идёт." : "Он читает всё, что ты здесь напишешь.";
-  const out = await new ModalFormData()
-    .title("Написать ему")
-    .textField(q || "Он ждёт.", "например: кто ты?")
-    .submitButton("Отправить")
-    .show(p);
+  const out = await ask(new ModalFormData().title("Написать ему").textField(q || "Он ждёт.", "например: кто ты?").submitButton("Отправить"), p);
   const text = out.formValues?.[0];
   if (typeof text !== "string" || !text.trim() || !p.isValid || sessions.get(p.id) !== r) return;
   p.sendMessage("§7<" + p.name + "> §f" + clean(text));
@@ -192,16 +189,18 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
       description: "Ответить Следователю",
       permissionLevel: CommandPermissionLevel.Any,
       cheatsRequired: false,
-      mandatoryParameters: [{ name: "message", type: CustomCommandParamType.String }],
-      optionalParameters: Array.from({ length: 7 }, (_, i) => ({
-        name: "word" + (i + 2),
+      // The game itself refuses commas, marks, bare numbers and more than eight words here, unless the phrase is in quotes. So there is a window.
+      optionalParameters: Array.from({ length: 8 }, (_, i) => ({
+        name: "word" + (i + 1),
         type: CustomCommandParamType.String,
       })),
     },
     (origin, ...words: string[]) => {
       const p = origin.sourceEntity;
       if (!(p instanceof Player)) return;
-      deliver(p, words.filter(Boolean).join(" "));
+      const text = words.filter(Boolean).join(" ");
+      if (text) deliver(p, text);
+      else system.run(() => p.isValid && void openLine(p, state(p)));
       return { status: CustomCommandStatus.Success };
     },
   );

@@ -2,7 +2,7 @@ import { EquipmentSlot, GameMode, Player, system, WeatherType, world } from "@mi
 import { fly } from "./acrobat.js";
 import { animal, haunt, mirror, patrol, stamp, struck, tickActor, watch } from "./actor.js";
 import { ambience } from "./atmosphere.js";
-import { decide, mood } from "./brain.js";
+import { decide, lull, mood } from "./brain.js";
 import { release } from "./cinema.js";
 import { feel } from "./dialogue.js";
 import { find, pause, play, possible, start } from "./director.js";
@@ -15,11 +15,11 @@ import { menu, paper } from "./menu.js";
 import { advance, closeDoors, form, halt, id, pose } from "./motion.js";
 import { canHunt, dark, dateOf, hint, night, owns, pick, rest, rnd, save, sessions, sound, state, tell, today } from "./run.js";
 import { scene } from "./stagecraft.js";
-import { animalTag, kinds, locals, replace } from "./stalking.js";
+import { animalTag, kinds, locals, overdue, replace, rustle } from "./stalking.js";
 import { find as pickUp, read, sheet, tale } from "./lore.js";
 import "./tour.js";
 import { onDiary, openLine, penalty, question } from "./talk.js";
-import { book, greet } from "./welcome.js";
+import { book, give, greet } from "./welcome.js";
 const locked = (r) => ["hide", "search", "scare", "flash"].includes(r.mode);
 // ─── What happens next ────────────────────────────────────────────────────────────────────────────────────
 function autoEvent(p, r) {
@@ -27,9 +27,11 @@ function autoEvent(p, r) {
     r.next = r.now + pause(r);
     // The first two days he only studies.
     if (n < 3) {
-        const h = find("tree_shadow");
-        if (rnd(3) || !h || !possible(scene(p, r), h) || !start(p, r, h))
-            watch(p, r);
+        const h = find("tree_shadow"), shown = (!rnd(4) && !!h && possible(scene(p, r), h) && start(p, r, h)) || watch(p, r);
+        // Nothing to hide behind: at least steps, and another try soon.
+        if (!shown)
+            rustle(p, r);
+        r.next = r.now + lull(m.pace, shown);
         return;
     }
     // He has gone away for several days. Nothing at all happens, and that is an event too.
@@ -144,6 +146,7 @@ function hear(p, kind, v = p.location) {
     noise(sessions.get(p.id), kind, v);
 }
 // ─── The clock: five steps a second ───────────────────────────────────────────────────────────────────────
+const waiting = new Map();
 function tick(p, r) {
     const m = r.m, k = r.k, d = p.dimension;
     if (d.id !== "minecraft:overworld" || p.getGameMode() === GameMode.Spectator) {
@@ -152,6 +155,11 @@ function tick(p, r) {
         return;
     }
     r.now++;
+    // A window which never answered must not stop the whole story.
+    if (!r.busy)
+        waiting.delete(p.id);
+    else if (r.now - (waiting.get(p.id) ?? (waiting.set(p.id, r.now), r.now)) > 1500)
+        r.busy = false;
     const a = p.location, rot = p.getRotation(), held = p.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Mainhand)?.typeId;
     if (r.slept && !p.isSleeping)
         occasion(p, r, "wake");
@@ -163,6 +171,8 @@ function tick(p, r) {
             study(p, r, held);
         if (!m.quiet && r.mode === "idle" && !p.isSleeping && r.hushed <= r.now)
             ambience(p, { day: dateOf(r), dark: dark(), deep: a.y < 52, home: r.home, tension: k.tension, calm: k.calm > 0 || k.away > today(), soft: m.soft });
+        if (overdue(p, r) && r.mode === "idle")
+            r.next = Math.min(r.next, r.now + 5);
         // Rules, pages, a word for the day, a voice from the dark. See `beats` in lore.ts.
         if (!m.quiet && m.auto && r.mode === "idle" && !r.ask && !r.busy && !p.isSleeping && r.hushed <= r.now)
             tale(p, r);
@@ -296,6 +306,8 @@ world.beforeEvents.playerLeave.subscribe(({ player: p }) => {
         return;
     save(p, r);
     sessions.delete(p.id);
+    waiting.delete(p.id);
+    opened.delete(p.id);
     system.run(() => rest(r));
 });
 world.afterEvents.entityDie.subscribe(({ deadEntity: e }) => {
@@ -399,14 +411,19 @@ world.afterEvents.playerInteractWithBlock.subscribe(({ player: p, block: b }) =>
 // Whoever holds the diary in a hand has no window open, so a forgotten "busy" must not lock it.
 const opened = new Map();
 function diary(p) {
-    const r = state(p);
-    if (Math.abs(r.now - (opened.get(p.id) ?? -99)) < 8)
+    const r = state(p), now = system.currentTick;
+    if (now - (opened.get(p.id) ?? -99) < 30)
         return;
-    opened.set(p.id, r.now);
+    opened.set(p.id, now);
+    if (p.dimension.id !== "minecraft:overworld")
+        return hint(p, "Дневник молчит вне Верхнего мира.");
     r.busy = false;
     void menu(p, r);
 }
-onDiary(diary);
+onDiary((p) => {
+    give(p);
+    diary(p);
+});
 world.afterEvents.itemUse.subscribe(({ source: p, itemStack }) => {
     if (!(p instanceof Player))
         return;

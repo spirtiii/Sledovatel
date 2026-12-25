@@ -1,6 +1,6 @@
 import { Entity, Player, Vector3 as V } from "@minecraft/server";
 import { add, dist } from "./house.js";
-import { sight } from "./motion.js";
+import { eyes, sight } from "./motion.js";
 
 // He never reads the player's coordinates directly. Everything he acts on is a belief:
 // a place, how sure he is, and where the idea came from.
@@ -52,7 +52,7 @@ export function exposure(range: number, angle: number, open: number, l: Look, ke
 }
 // Which part of the body is not covered, 0..1.
 export function uncovered(e: Entity, p: Player) {
-  const eye = add(e.location, 0, 1.55),
+  const eye = eyes(e),
     d = e.dimension,
     head = p.getHeadLocation(),
     feet = p.location;

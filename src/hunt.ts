@@ -1,9 +1,10 @@
 import { Entity, EquipmentSlot, Player, Vector3 as V } from "@minecraft/server";
-import { blink, score, tremble } from "./atmosphere.js";
-import { footing, standing } from "./cells.js";
+import { airborne, ceiling, cling, creep, down, drop, grounded, landing, leap, mount, scale } from "./acrobat.js";
+import { blink, score, sting, tremble } from "./atmosphere.js";
+import { cell, footing, standing } from "./cells.js";
 import { add, block, Box, dist, floor, mid } from "./house.js";
 import { Escape, note, roads, spots } from "./memory.js";
-import { ahead, face, gait, go, halt, pose, sight, spot, style, trouble } from "./motion.js";
+import { ahead, eyes, face, gait, glance, go, halt, moving, pose, sight, spot, style, trouble, wild } from "./motion.js";
 import { huntStart } from "./navigation.js";
 import type { Pose } from "./poses.js";
 import { canHunt, dark, dateOf, hint, pick, rest, rnd, Run, save, say, sound, spawn, tell, today } from "./run.js";
@@ -13,7 +14,7 @@ import { behindView, rescue } from "./stalking.js";
 export type HuntKind = "game" | "rage" | "trap";
 type Why = "last" | "hide" | "room" | "window" | "cellar" | "exit" | "road" | "noise" | "nook" | "decoy";
 type Place = { p: V; why: Why; w: number; look?: V };
-type Phase = "count" | "go" | "check" | "listen" | "chase" | "lost" | "ambush" | "leave" | "lurk";
+type Phase = "count" | "go" | "check" | "listen" | "chase" | "lost" | "ambush" | "leave" | "lurk" | "above";
 export type Hunt = {
   kind: HuntKind;
   phase: Phase;
@@ -40,6 +41,19 @@ export type Hunt = {
   heard: number;
   talked: number;
   rested: number;
+  // What he does off the floor, one step at a time. Whatever interrupts it, go() brings him down.
+  play?: Generator<number, void, void>;
+  climbed: number;
+  // Steps on a chase during which he sees the player and cannot reach him.
+  blocked: number;
+  // The place where the trail was lost. He will come back to it when the player believes that he has gone.
+  trick?: V;
+  quiet: boolean;
+  // Offended: until this step he pretends not to see somebody he cannot reach.
+  ignore: number;
+  // The closest he has been to the present goal, and when.
+  best: number;
+  bestAt: number;
 };
 const count: Record<HuntKind, number> = { game: 30, rage: 10, trap: 6 };
 const length: Record<HuntKind, number> = { game: 75, rage: 95, trap: 80 };
@@ -103,6 +117,12 @@ export function hunt(p: Player, r: Run, kind: HuntKind = "game", quiet = false) 
     heard: 0,
     talked: 0,
     rested: 0,
+    climbed: -999,
+    blocked: 0,
+    quiet: false,
+    ignore: 0,
+    best: Infinity,
+    bestAt: 0,
   };
   m.hunted = today();
   score(p, m.soft);
@@ -125,6 +145,11 @@ function phase(r: Run, h: Hunt, name: Phase) {
   h.phase = name;
   h.since = r.now;
   h.close = 0;
+  h.blocked = 0;
+  h.best = Infinity;
+  h.bestAt = r.now;
+  if (name !== "above") h.play = undefined;
+  if (r.actor?.isValid) style(r.actor, name === "chase" ? "rush" : name === "go" && h.quiet ? "stalk" : undefined);
 }
 // Places a person would look into, in the order in which he believes in them.
 export function rooms(p: Player, box: Box) {
@@ -241,7 +266,7 @@ function perceive(p: Player, r: Run, h: Hunt, e: Entity) {
   h.visible = g > 0 && (h.notice >= 1 || (hot && h.notice > 0.2));
   if (h.visible) believe(h.b, here, 1, r.now, "eye", moved > 0.1 ? { x: (here.x - h.last.x) / moved, y: 0, z: (here.z - h.last.z) / moved } : undefined);
   else {
-    const eye = add(e.location, 0, 1.55),
+    const eye = eyes(e),
       ear = keen(r) * (h.phase === "listen" ? 1.5 : 1);
     for (const n of h.noises.splice(0)) {
       const wall = !sight(e.dimension, eye, add(n.p, 0, 0.6)),
@@ -275,7 +300,7 @@ function lured(p: Player, r: Run, h: Hunt, n: Noise, got: { p: V; sure: number }
 }
 // A scarecrow made of an armour stand is a person at first sight.
 function decoy(p: Player, r: Run, h: Hunt, e: Entity) {
-  const eye = add(e.location, 0, 1.55);
+  const eye = eyes(e);
   const stand = e.dimension
     .getEntities({ type: "minecraft:armor_stand", location: e.location, maxDistance: 15 })
     .find((s) => !h.fooled.includes(s.id) && sight(e.dimension, eye, add(s.location, 0, 1.4)));
@@ -325,16 +350,23 @@ export function tickHunt(p: Player, r: Run, caught: () => void) {
     if (rescue(p, e)) next(p, r, h, e);
     else if (h.phase !== "check") phase(r, h, "check");
   }
-  if (h.visible && h.phase !== "chase") {
-    if (h.phase === "lurk" || h.phase === "leave") tell(p, "А вот и ты.");
+  if (h.visible && h.phase !== "chase" && (r.now > h.ignore || range < 5)) {
+    if (h.phase === "lurk" || h.phase === "leave" || h.quiet) tell(p, "А вот и ты.");
     else if (seenNow) speak(p, r, h, ["Вижу.", "Нашёл глазами.", "Не стой."]);
+    h.quiet = false;
+    h.trick = undefined;
     phase(r, h, "chase");
     h.chased++;
-    style(e);
-    pose(e, h.kind === "game" ? "snap" : "scream", h.kind === "game" ? 0.5 : 0.8);
+    // Turns round first, runs a moment later. This moment belongs to the player.
+    if (grounded(e)) {
+      halt(e);
+      face(e, p.location, true);
+    }
+    pose(e, h.kind === "game" ? "whip" : "scream", h.kind === "game" ? 0.6 : 0.8);
     sound(p, h.kind === "game" ? "stare" : "crack", a, 1.1);
     tremble(p, r.m.soft, 0.2, 0.5);
   } else if (!h.visible && h.heard === r.now && ["go", "check", "listen", "lost"].includes(h.phase) && h.b.p) {
+    h.quiet = false;
     h.at = { p: spot(e.dimension, h.b.p, 0, 2) ?? h.b.p, why: "noise", w: 2 };
     phase(r, h, "go");
   }
@@ -349,12 +381,19 @@ export function tickHunt(p: Player, r: Run, caught: () => void) {
       pose(e, "none");
       next(p, r, h, e);
     }
+  } else if (h.phase === "above") {
+    if (!h.play || h.play.next().done || n > 260) {
+      h.play = undefined;
+      h.checked.push(h.at?.p ?? a);
+      if (h.checked.length > 7) h.checked.shift();
+      next(p, r, h, e);
+    }
   } else if (h.phase === "ambush") ambush(p, r, h, e, n);
   else if (h.phase === "leave" || h.phase === "lurk") leaving(p, r, h, e, n);
   if (r.hunt !== h) return;
   // Something breathes and walks even when nobody speaks.
   if (r.now % 5 === 0) {
-    const s = h.phase === "chase" ? "§cБеги! §f" : h.phase === "listen" ? "§eОн слушает. Замри. §f" : h.notice > 0.35 ? "§eОн присматривается… §f" : h.phase === "leave" || h.phase === "lurk" ? "§7Тихо. §f" : "";
+    const s = h.phase === "chase" ? "§cБеги! §f" : h.phase === "listen" ? "§eОн слушает. Замри. §f" : h.notice > 0.35 ? "§eОн присматривается… §f" : h.phase === "leave" || h.phase === "lurk" || h.quiet ? "§7Тихо. §f" : "";
     say(p, s + "Охота · " + Math.max(0, left) + " с");
     if (range < 13) sound(p, "pulse", p.location, 0.8 + Math.max(0, 0.6 - range / 24), 0.3 + Math.max(0, 0.7 - range / 16));
   }
@@ -372,7 +411,7 @@ function counting(p: Player, r: Run, h: Hunt, e: Entity, n: number) {
   const total = count[h.kind] * 5,
     left = total - n;
   // Running while he counts tells him the side.
-  const eye = add(e.location, 0, 1.55);
+  const eye = eyes(e);
   for (const x of h.noises.splice(0)) {
     const got = listen(eye, x, !sight(e.dimension, eye, add(x.p, 0, 0.6)), keen(r) * 1.1);
     if (got) believe(h.b, got.p, got.sure * 0.9, r.now, "ear");
@@ -414,24 +453,115 @@ function travel(p: Player, r: Run, h: Hunt, e: Entity, n: number) {
     next(p, r, h, e);
     return;
   }
-  const slow = t.why === "decoy" ? speed(r, h) * 0.9 : t.why === "noise" ? 0.66 : h.kind === "game" ? 0.52 : 0.68;
+  const slow = h.quiet ? 0.44 : t.why === "decoy" ? speed(r, h) * 0.9 : t.why === "noise" ? 0.66 : h.kind === "game" ? 0.52 : 0.68;
   const s = go(e, t.p, slow, { near: t.why === "decoy" ? 1.3 : 0.7, avoid: spots(r.k, "trap", e.location, 20).map((x) => x.p) });
-  step(p, r, e, slow);
-  if (n % 5 === 0 && decoy(p, r, h, e)) return;
-  if (n > 25 && r.now - h.rested > 90 && rnd(30) === 0) {
+  const left = dist(e.location, t.p);
+  if (left < h.best - 0.6) {
+    h.best = left;
+    h.bestAt = r.now;
+  }
+  if (h.quiet) {
+    // Comes back without a sound. Only the breath gives him away, and only when he is close.
+    if (r.now % 14 === 0 && dist(e.location, p.location) < 9) sound(p, "breath", e.location, 0.75, 0.7);
+  } else step(p, r, e, slow);
+  if (n % 5 === 0 && !h.quiet && decoy(p, r, h, e)) return;
+  if (n === 4 && !h.quiet && r.now - h.climbed > 220 && t.why !== "decoy" && left > 5 && left < 22 && rnd(7) === 0 && overhead(p, r, h, e, t.p)) return;
+  if (n > 25 && !h.quiet && r.now - h.rested > 90 && rnd(30) === 0) {
     h.rested = r.now;
     phase(r, h, "listen");
     return;
   }
-  if (s !== "go" || n > 130) {
+  // Passing by, he looks into the places where somebody could be.
+  if (n % 23 === 11 && h.todo.length) {
+    const side = h.todo.find((x) => dist(x.p, e.location) < 7 && x.p !== t.p);
+    if (side) glance(e, side.p);
+  }
+  if (s !== "go" || n > 130 || r.now - h.bestAt > 40) {
     halt(e);
+    h.quiet = false;
     if (t.why === "decoy") {
       pose(e, "swing", 0.8);
       sound(p, "hit", e.location);
       tell(p, "Это не ты. Хорошая попытка.");
       r.k.curiosity = Math.min(100, r.k.curiosity + 5);
-    }
+    } else if (left > 1.2 && left < 5 && peekOver(p, r, h, e, t.p)) return;
     phase(r, h, "check");
+  }
+}
+// In a cave he sometimes goes over the ceiling. Small stones fall where he crawls: that is the warning.
+export function overhead(p: Player, r: Run, h: Hunt, e: Entity, to: V) {
+  const d = e.dimension;
+  if (!ceiling(d, e.location, 3, 7) || !ceiling(d, to, 3, 7)) return false;
+  h.climbed = r.now;
+  phase(r, h, "above");
+  h.play = above(p, r, h, e, to);
+  return true;
+}
+function* above(p: Player, r: Run, h: Hunt, e: Entity, to: V): Generator<number, void, void> {
+  const d = e.dimension,
+    roof = ceiling(d, to, 3, 7);
+  if (!roof || !(yield* mount(e))) return;
+  // Always the same sound: it is the rule "ceiling", and the player has to be able to learn it.
+  sting(p, r.m.soft, "ceiling", e.location);
+  let told = false;
+  for (let i = 0; i < 110 && e.isValid; i++) {
+    if (creep(e, roof, 0.62) !== "go") break;
+    if (i % 13 === 12) sting(p, r.m.soft, "ceiling", e.location);
+    if (!told && Math.hypot(e.location.x - p.location.x, e.location.z - p.location.z) < 8) {
+      told = true;
+      hint(p, "Сверху сыплются камешки.");
+    }
+    yield 1;
+  }
+  if (!e.isValid) return;
+  // Hangs and looks at the floor.
+  halt(e);
+  cling(e, e.location, true);
+  for (let i = 0; i < 15; i++) {
+    if (i % 5 === 0) {
+      const t = i * 1.3 + Math.random();
+      face(e, add(e.location, Math.sin(t) * 3, -3, Math.cos(t) * 3));
+    }
+    yield 1;
+  }
+  sound(p, "scrape", e.location, 0.9, 0.7);
+  yield 3;
+  // Never on the head: he comes down beside, and there is a moment to run.
+  const under = landing(d, e.location);
+  drop(e, under && dist(under, p.location) > 1.8 ? under : (spot(d, p.location, 1.6, 3) ?? e.location));
+  while (e.isValid && airborne(e)) yield 1;
+  sound(p, "hit", e.location, 0.6, 0.9);
+  yield 4;
+}
+// There is no way in. He goes up the wall far enough for the eyes to be above its edge, and looks down.
+function peekOver(p: Player, r: Run, h: Hunt, e: Entity, to: V) {
+  const d = e.dimension,
+    a = floor(e.location),
+    x = to.x - e.location.x,
+    z = to.z - e.location.z,
+    s = Math.abs(x) > Math.abs(z) ? [Math.sign(x), 0] : [0, Math.sign(z)];
+  let top = 0;
+  while (top < 5 && cell(d, add(a, s[0], top, s[1]))?.pass === false) top++;
+  if (top < 2 || top > 4 || cell(d, add(a, s[0], top + 1, s[1]))?.pass !== true) return false;
+  for (let y = 1; y <= top + 1; y++) if (!cell(d, add(a, 0, y))?.pass) return false;
+  h.climbed = r.now;
+  phase(r, h, "above");
+  h.play = edge(p, e, add(a, 0.5, 0, 0.5), a.y + top - 1.15, add(to, 0, -1));
+  return true;
+}
+function* edge(p: Player, e: Entity, foot: V, y: number, to: V): Generator<number, void, void> {
+  sound(p, "scrape", e.location, 1.2, 0.5);
+  for (let i = 0; i < 40; i++) {
+    if (scale(e, { x: foot.x, y, z: foot.z }, 0.6) !== "go") break;
+    yield 1;
+  }
+  for (let i = 0; i < 12 && e.isValid; i++) {
+    glance(e, add(to, Math.sin(i * 0.7) * 2, 0, Math.cos(i * 0.7) * 2));
+    yield 1;
+  }
+  for (let i = 0; i < 40 && e.isValid; i++) {
+    if (scale(e, foot, 0.7) !== "go") break;
+    yield 1;
   }
 }
 function check(p: Player, r: Run, h: Hunt, e: Entity, n: number) {
@@ -471,8 +601,18 @@ function chase(p: Player, r: Run, h: Hunt, e: Entity, range: number, caught: () 
     phase(r, h, "lost");
     return;
   }
-  go(e, h.visible ? goal : (expected(h.b, r.now) ?? goal), speed(r, h), { near: 0.6 });
-  step(p, r, e, 1);
+  const n = r.now - h.since;
+  if (n <= 3 && grounded(e)) {
+    face(e, p.location, true);
+    return;
+  }
+  // He runs in bursts and gets out of breath between them. On average it is the same speed as before.
+  const burst = n % 34 < 18 ? 1.08 : 0.9;
+  const s = go(e, h.visible ? goal : (expected(h.b, r.now) ?? goal), speed(r, h) * burst, { near: 0.6, climb: wild(e) ? 6 : 3 });
+  if (grounded(e)) step(p, r, e, 1);
+  h.blocked = s !== "go" && h.visible && range > 1.75 ? h.blocked + 1 : airborne(e) ? h.blocked : Math.max(0, h.blocked - 1);
+  if (h.blocked) unreachable(p, r, h, e, range);
+  if (h.phase !== "chase") return;
   if (h.visible && range < 1.75) h.close++;
   else h.close = Math.max(0, h.close - 1);
   if (h.close === 1) pose(e, "lunge", 0.6);
@@ -494,11 +634,60 @@ function chase(p: Player, r: Run, h: Hunt, e: Entity, range: number, caught: () 
     phase(r, h, "lost");
   }
 }
+// The player stands where no road leads. He walks round, crouches, jumps if there is a place to land on.
+// After ten seconds he loses patience, or pretends to.
+function unreachable(p: Player, r: Run, h: Hunt, e: Entity, range: number) {
+  const d = e.dimension,
+    b = p.location;
+  if (h.blocked % 16 === 5) {
+    halt(e);
+    face(e, b);
+    pose(e, "squat", 0.9);
+    sound(p, "rattle", e.location, 0.8, 0.8);
+  } else if (h.blocked % 16 === 10 && range < 6.5) {
+    const at = [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ]
+      .map(([x, z]) => add(floor(b), x + 0.5, 0, z + 0.5))
+      .filter((v) => standing(d, v) !== undefined && v.y - e.location.y < 3.4)
+      .sort((x, y) => dist(x, e.location) - dist(y, e.location))[0];
+    if (at) leap(e, at, 0.7);
+  } else if (h.blocked % 16 === 14 && !moving(e)) {
+    const v = spot(d, b, 3, 6);
+    if (v) go(e, v, 0.6);
+  }
+  if (h.blocked > 52) {
+    h.faked = true;
+    h.trick = b;
+    h.ignore = r.now + 80;
+    tell(p, pick(["Хорошо стоишь. Я подожду.", "Когда-нибудь ты спустишься."]));
+    retire(p, r, h, e);
+  }
+}
+// Walks away for everybody to hear.
+function retire(p: Player, r: Run, h: Hunt, e: Entity) {
+  const a = e.location,
+    b = p.location,
+    away = spot(e.dimension, add(a, (a.x - b.x) * 0.8 + 6 * Math.sign(a.x - b.x || 1), 0, (a.z - b.z) * 0.8 + 6 * Math.sign(a.z - b.z || 1)), 3, 10);
+  h.at = away ? { p: away, why: "nook", w: 1 } : undefined;
+  phase(r, h, "leave");
+}
 // The trail is cold. He walks to where the player should be by now and searches around.
 function lost(p: Player, r: Run, h: Hunt, e: Entity, n: number) {
   const to = expected(h.b, r.now) ?? h.at?.p ?? e.location;
   if (n === 0 || n === 1) {
     const v = spot(e.dimension, to, 0, 2) ?? to;
+    // Sometimes he gives up aloud. He has not given up.
+    if (!h.faked && h.kind !== "trap" && h.end - r.now > 130 && rnd(3) === 0) {
+      h.faked = true;
+      h.trick = v;
+      tell(p, pick(["Ушёл. Ладно.", "Быстрый. Сегодня твоя взяла.", "Всё. Устал. Иду домой."]));
+      retire(p, r, h, e);
+      return;
+    }
     h.at = { p: v, why: "last", w: 2 };
     h.todo.push(...near(e.dimension, v, add(v, 0, 1.5)));
     for (const s of spots(r.k, "hide", v, 14).slice(0, 2)) h.todo.push({ p: add(s.p, 0.5, 0, 0.5), why: "hide", w: 2.6 });
@@ -544,6 +733,15 @@ function leaving(p: Player, r: Run, h: Hunt, e: Entity, n: number) {
   }
   if (n > 42) {
     pose(e, "none");
+    if (h.trick) {
+      // Back to the place where he lost the trail, on tiptoe.
+      h.at = { p: h.trick, why: "last", w: 3 };
+      h.trick = undefined;
+      h.checked = [];
+      h.quiet = true;
+      phase(r, h, "go");
+      return;
+    }
     tell(p, pick(["Терпеливый.", "Другой бы уже вышел.", "Хорошо. Ещё раз."]));
     next(p, r, h, e);
   }
@@ -584,6 +782,7 @@ function survived(p: Player, r: Run, h: Hunt) {
   tell(p, pick(lines[how]));
   const e = r.actor;
   r.hunt = undefined;
+  if (e?.isValid) down(e);
   if (e?.isValid && !behindView(p, e.location)) {
     pose(e, "bow");
     r.mode = "away";

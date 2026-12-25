@@ -49,4 +49,8 @@ for name,(title,button) in {'diary':('Дневник Следователя','О
         for x,c in enumerate(row[:16]):
             if c in colors:im.putpixel((x,y),tuple(bytes.fromhex(colors[c]))+(255,))
     p=Path(f'RP/textures/items/echo/{name}.png');p.parent.mkdir(parents=True,exist_ok=True);im.save(p)
+# The name of the killer on the screen of death.
+for lang in ('en_US','ru_RU'):
+    p=Path(f'RP/texts/{lang}.lang');p.parent.mkdir(parents=True,exist_ok=True);p.write_text('entity.echo:witness.name=Следователь\n')
+save('RP/texts/languages.json',['en_US','ru_RU'])
 save('RP/textures/item_texture.json',{'resource_pack_name':'echo','texture_name':'atlas.items','texture_data':{'echo_'+k:{'textures':'textures/items/echo/'+k} for k in ART}})

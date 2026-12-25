@@ -1,5 +1,5 @@
 import { add, dist } from "./house.js";
-import { sight } from "./motion.js";
+import { eyes, sight } from "./motion.js";
 // How far a sound carries through open air, in blocks.
 export const loud = {
     step: 6,
@@ -40,7 +40,7 @@ export function exposure(range, angle, open, l, keen = 1) {
 }
 // Which part of the body is not covered, 0..1.
 export function uncovered(e, p) {
-    const eye = add(e.location, 0, 1.55), d = e.dimension, head = p.getHeadLocation(), feet = p.location;
+    const eye = eyes(e), d = e.dimension, head = p.getHeadLocation(), feet = p.location;
     let n = 0;
     if (sight(d, eye, head))
         n += 0.5;
