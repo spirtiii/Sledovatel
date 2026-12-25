@@ -3,7 +3,7 @@
     python3 film.py play record.json out.mp4     a session written down on the server, seen by the player
     python3 film.py log play.log blocks.log out.mp4 [name]
                                                  the same straight from the server journals: lines FILM {json} and DUMP x,y,z,block;...
-    python3 film.py moves|grips|door|poses [dir] the animations of 0.6
+    python3 film.py faces|moves|grips|door|poses [dir] the animations of 0.6
     python3 film.py sheet out.png crush,neck     storyboard of some poses
 
 Needs Node with Playwright, Chromium and ffmpeg. three.js is taken from npm into a temporary folder. Nothing of this goes into the pack.
@@ -641,7 +641,17 @@ def film_poses(out):
                     s.v[str(i)] = {'anim': v if on or pose in ('pull', 'mount', 'lean') else None, 'since': u, 'p': q, 'yaw': vy}
             s.run(.05)
     together(parts, out)
-FILMS = {'moves': (film_moves, 'Движение.mp4'), 'grips': (film_grips, 'Захваты.mp4'), 'door': (film_door, 'Кровать и дверь.mp4'), 'poses': (film_poses, 'Новые позы.mp4')}
+def film_faces(out):
+    """Every shape: from the feet to the face, then he comes at you."""
+    parts = []
+    hall = box((-3, 3), -1, (-9, 9), 'deepslate_tiles') + box((-3, 3), 5, (-9, 9), 'spruce_planks') + box(-4, (0, 4), (-9, 9), 'deepslate_bricks') + box(4, (0, 4), (-9, 9), 'deepslate_bricks') + box((-3, 3), (0, 4), -10, 'deepslate_bricks') + [[-3, 2, -3, 'torch', {'torch_facing_direction': 'west'}], [3, 2, 2, 'torch', {'torch_facing_direction': 'east'}]]
+    for form, name, h, rest in [('watcher', 'Наблюдатель', 3.0, 'sway'), ('crawler', 'Ползущий', 2.25, 'twitch'), ('hollow', 'Зубастый', 1.95, 'sway'), ('porter', 'Привратник', 3.3, 'none'), ('double', 'Двойник', 1.62, 'none'), ('fracture', 'Сломанный', 1.62, 'twitch'), ('faceless', 'Безликий', 1.62, 'none')]:
+        s = Script(hall, .8, flash=.9, exposure=1.35);parts.append(s);say = dict(title='Новые лица 0.6', text=name);tall = h > 2.1
+        s.put('a', form, (C, 0, -3.), 0, pose=rest);s.cam((1.7, .5, 1.9), (C, .9, -3), 52);s.run(1.9, ((1.2, h * .8, 1.2), (C, h * .72, -3)), **say)
+        s.run(1.5, ((.75, h - .05, -1.15), (C, h - .08, -3)), do={'a': dict(pose='none')}, flash=.45, **say);s.run(.7, ((.7, h - .05, -1.25), (C, h - .08, -3)), flash=.4, **say)
+        s.cam((C, 1.62, 3.2), (C, h * .8, -3), 68);s.run(.42, ((C, 1.62, 3.3), (C, h * .85, -1)), {'a': (C, 0, .2 if tall else 1.4)}, do={'a': dict(gait='rush', pace=66)}, **say);s.run(.8, ((C, 1.6, 3.35), (C, h * .92 if tall else 1.6, 1)), {'a': (C, 0, .9 if tall else 1.75)}, do={'a': dict(gait='idle', pace=0, pose='scream', look=48 if tall else 60)}, flash=.6, **say);s.run(.3, fade=(1, 1))
+    together(parts, out)
+FILMS = {'faces': (film_faces, 'Новые лица.mp4'), 'moves': (film_moves, 'Движение.mp4'), 'grips': (film_grips, 'Захваты.mp4'), 'door': (film_door, 'Кровать и дверь.mp4'), 'poses': (film_poses, 'Новые позы.mp4')}
 def board(names, out):
     """Storyboard: every pose at eight moments on a human and on a beast."""
     cells = []
