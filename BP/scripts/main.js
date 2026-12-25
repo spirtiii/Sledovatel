@@ -2,7 +2,7 @@ import { EquipmentSlot, GameMode, Player, system, WeatherType, world } from "@mi
 import { fly } from "./acrobat.js";
 import { animal, haunt, mirror, patrol, stamp, struck, tickActor, watch } from "./actor.js";
 import { ambience } from "./atmosphere.js";
-import { decide, mood } from "./brain.js";
+import { decide, lull, mood } from "./brain.js";
 import { release } from "./cinema.js";
 import { feel } from "./dialogue.js";
 import { find, pause, play, possible, start } from "./director.js";
@@ -15,7 +15,7 @@ import { menu, paper } from "./menu.js";
 import { advance, closeDoors, form, halt, id, pose } from "./motion.js";
 import { canHunt, dark, dateOf, hint, night, owns, pick, rest, rnd, save, sessions, sound, state, tell, today } from "./run.js";
 import { scene } from "./stagecraft.js";
-import { animalTag, kinds, locals, replace } from "./stalking.js";
+import { animalTag, kinds, locals, overdue, replace, rustle } from "./stalking.js";
 import { find as pickUp, read, sheet, tale } from "./lore.js";
 import "./tour.js";
 import { onDiary, openLine, penalty, question } from "./talk.js";
@@ -27,9 +27,11 @@ function autoEvent(p, r) {
     r.next = r.now + pause(r);
     // The first two days he only studies.
     if (n < 3) {
-        const h = find("tree_shadow");
-        if (rnd(3) || !h || !possible(scene(p, r), h) || !start(p, r, h))
-            watch(p, r);
+        const h = find("tree_shadow"), shown = (!rnd(4) && !!h && possible(scene(p, r), h) && start(p, r, h)) || watch(p, r);
+        // Nothing to hide behind: at least steps, and another try soon.
+        if (!shown)
+            rustle(p, r);
+        r.next = r.now + lull(m.pace, shown);
         return;
     }
     // He has gone away for several days. Nothing at all happens, and that is an event too.
@@ -169,6 +171,8 @@ function tick(p, r) {
             study(p, r, held);
         if (!m.quiet && r.mode === "idle" && !p.isSleeping && r.hushed <= r.now)
             ambience(p, { day: dateOf(r), dark: dark(), deep: a.y < 52, home: r.home, tension: k.tension, calm: k.calm > 0 || k.away > today(), soft: m.soft });
+        if (overdue(p, r) && r.mode === "idle")
+            r.next = Math.min(r.next, r.now + 5);
         // Rules, pages, a word for the day, a voice from the dark. See `beats` in lore.ts.
         if (!m.quiet && m.auto && r.mode === "idle" && !r.ask && !r.busy && !p.isSleeping && r.hushed <= r.now)
             tale(p, r);
