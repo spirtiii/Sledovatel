@@ -8,7 +8,7 @@
 
 Needs Node with Playwright, Chromium and ffmpeg. three.js is taken from npm into a temporary folder. Nothing of this goes into the pack.
 """
-import base64, colorsys, functools, io, itertools, json, math, os, random, re, shutil, subprocess, sys, tempfile
+import textwrap, base64, colorsys, functools, io, itertools, json, math, os, random, re, shutil, subprocess, sys, tempfile
 import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -20,7 +20,7 @@ def png(im):
     f = io.BytesIO();im.save(f, "PNG");return "data:image/png;base64," + base64.b64encode(f.getvalue()).decode()
 
 # ── bodies ───────────────────────────────────────────────────────────────
-def player():
+def player(shirt=''):
     """The body of the player: bones and pivots of the vanilla geometry.humanoid.custom, own clothes."""
     def limb(x, y, z, w, h, l, U, V, inf=0):
         n = {'north': (l, l), 'east': (0, l), 'south': (2 * l + w, l), 'west': (w + l, l), 'up': (l, 0), 'down': (l + w, 0)}
@@ -35,7 +35,7 @@ def player():
         for x in range(64):
             r, g, c, a = im[y, x] / 255.;h, s, v = colorsys.rgb_to_hsv(r, g, c)
             # Another shirt, so that the two are easy to tell apart.
-            if 16 <= y and s > .12 and .45 < h < .7:im[y, x, :3] = np.array(colorsys.hsv_to_rgb(.09, .62, min(1, v * 1.5))) * 255
+            if 16 <= y and s > .12 and .45 < h < .7:im[y, x, :3] = np.array(colorsys.hsv_to_rgb({'red': .99, 'green': .36}.get(shirt, .09), .62, min(1, v * 1.5))) * 255
     return geo, Image.fromarray(im)
 MOBS = {'cow': ('4b3423', 'c9c2b8', 1.), 'wolf': ('b9b2aa', 'd8d2ca', .62), 'cat': ('8a6a45', 'd9c7a8', .42), 'pig': ('e39a95', 'f0b4ae', .72), 'sheep': ('e4e2dc', 'c9ad96', .92), 'chicken': ('e9e9e6', 'd3a033', .42), 'horse': ('6d4a2c', '3a2718', 1.35), 'fox': ('d97a2b', 'f0e6da', .5), 'goat': ('d8d0c4', '9b8f80', .9), 'rabbit': ('9a7b58', 'c9b394', .3)}
 def mob(kind):
@@ -63,7 +63,7 @@ def stroll(phase, k, two):
 @functools.lru_cache(None)
 def model(name):
     """Faces of every bone and the picture split into colour and glow."""
-    geo, tex = player() if name == 'player' else mob(name[4:]) if name.startswith('mob:') else thing(name[5:]) if name.startswith('item:') else view.load(name)
+    geo, tex = player(name[7:]) if name.startswith('player') else mob(name[4:]) if name.startswith('mob:') else thing(name[5:]) if name.startswith('item:') else view.load(name)
     t = np.array(tex.convert('RGBA'));H, W = t.shape[:2];a = t[..., 3]
     glow = np.zeros_like(t);glow[..., 3] = 255;lamp = (a > 0) & (a < 250);glow[lamp, :3] = t[lamp, :3];t[a > 0, 3] = 255
     out = []
@@ -362,15 +362,26 @@ def render(frames, W=1280, H=720, workers=3, **o):
     n = min(workers, len(frames));ps = [subprocess.Popen(['node', '-e', driver, str(job), str(tmp), exe, str(three()), str(Path(__file__).with_name('film.js')), str(i), str(n)], env={**os.environ, 'NODE_PATH': root}) for i in range(n)]
     if any([p.wait() for p in ps]):raise SystemExit('film.py: Chromium failed')
     return tmp
+def voices(frames, out):
+    """The mod's own recordings laid on the picture. Sounds of the game itself are not in the project, so those stay silent."""
+    known = json.loads(Path('RP/sounds/sound_definitions.json').read_text())['sound_definitions'];rng = random.Random(4);at = []
+    for i, f in enumerate(frames):
+        for s in f.get('play', []):
+            if s in known:at.append((i / FPS, 'RP/' + rng.choice([x if isinstance(x, str) else x['name'] for x in known[s]['sounds']]) + '.ogg'))
+    long = len(frames) / FPS;tmp = Path(str(out) + '.sound.mp4');ins = [x for _, p in at for x in ('-i', p)]
+    mix_ = ''.join(f'[{n + 2}:a]aresample=44100,adelay={round(t * 1000)}:all=1,volume=.8[a{n}];' for n, (t, _) in enumerate(at)) + '[1:a]' + ''.join(f'[a{n}]' for n in range(len(at))) + f'amix={len(at) + 1}:duration=first:normalize=0,alimiter=limit=.9[m]'
+    subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-i', str(out), '-f', 'lavfi', '-t', str(long), '-i', 'anullsrc=r=44100:cl=stereo', *ins, '-filter_complex', mix_, '-map', '0:v', '-map', '[m]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '96k', str(tmp)], check=True);tmp.replace(out);print(len(at), 'sounds')
 def movie(frames, out, W=1280, H=720, crf=23, limit=7.8, **o):
     """The pictures as a video for a phone: not heavier than limit megabytes."""
     tmp = render(frames, W, H, **o)
     while True:
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(tmp / '%05d.jpg'), '-c:v', 'libx264', '-preset', 'slow', '-crf', str(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(out)], check=True)
+        subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(tmp / '%05d.jpg'), '-c:v', 'libx264', '-preset', 'slow', '-crf', str(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(out)], check=True)
         size = Path(out).stat().st_size / 1e6
         if size <= limit or crf > 33:break
         crf += max(1, round(6 * math.log2(size / limit)))
-    shutil.rmtree(tmp);print(out, round(size, 1), 'MB', round(len(frames) / FPS, 1), 's')
+    shutil.rmtree(tmp)
+    if any(f.get('play') for f in frames):voices(frames, out)
+    print(out, round(size, 1), 'MB', round(len(frames) / FPS, 1), 's')
 
 # ── a session written down on the server ─────────────────────────────────
 wrap = lambda d: (d + 180) % 360 - 180
@@ -422,6 +433,13 @@ class Reel:
             # The scene is watched from outside: the player is in the picture too, as himself or as the body in somebody's hands.
             if 'to' in ca and A.get('me') and not A.get('victim') and math.dist(A['me']['p'], p) > 1.9:
                 m, w = A['me'], B.get('me') or A['me'];kk = k if math.dist(m['p'], w['p']) < 4 else 0;pos = [mix(u, v, kk) for u, v in zip(m['p'], w['p'])];bodies.append(self.body('player', self.walk('me', pos, True), pos, m['yaw'] + wrap(w['yaw'] - m['yaw']) * kk, sky, .9375))
+            # Friends: they walk by themselves, or somebody plays them like dolls.
+            later = {b['id']: b for b in B.get('friends', [])}
+            for b in A.get('friends', []):
+                c = later.get(b['id'], b);kk = k if math.dist(b['p'], c['p']) < 4 else 0;pos = [mix(u, v, kk) for u, v in zip(b['p'], c['p'])]
+                act = victim(b['anim'], b['since'] + k / rate) if b.get('anim') else self.walk(b['id'], pos, True)
+                if b.get('sneak') and not b.get('anim'):act = {**act, 'waist': {'rotation': np.array([26., 0., 0.]), 'position': np.array([0., -1.5, 0.]), 'scale': np.ones(3)}}
+                bodies.append(self.body('player:' + ('red', 'green')[sorted(q['name'] for q in A['friends']).index(b['name']) % 2], act, pos, b['yaw'] + wrap(c['yaw'] - b['yaw']) * kk, sky, .9375));tags.append((b.get('name'), pos, 1.5 if b.get('anim') == 'bound' else 2.1))
             if k < rate / FPS:self.heard += [(i, x) for x in A.get('sound') or []]
             self.heard = [x for x in self.heard if i - x[0] < 36][-40:];sounds = list(dict.fromkeys(x if x.startswith('♪') else '♪ ' + x for _, x in self.heard))[-4:]
             if 'to' in ca and a == x and self.world.solid[tuple(np.clip(np.floor(p).astype(int) - self.world.lo, 0, np.array(self.world.solid.shape) - 1))]:inside.append(a)
@@ -429,6 +447,11 @@ class Reel:
                 'light': {'flash': 26. * lamp * (.25 + .75 * A.get('dark', night)) * (1.7 if 'to' in ca else 1), 'key': 0, 'fill': 0}, 'fog': {'color': air, 'density': A.get('fog', self.look.get('fog', thick))}, 'fade': mix(A.get('fade', 0), B.get('fade', 0), k), 'vignette': .55, 'exposure': self.look.get('exposure', 1.15)}
             f.update({k_: A[k_] for k_ in ('text', 'title') if A.get(k_)});f.update({k_: A[k_] for k_ in ('light', 'labels', 'exposure', 'vignette') if k_ in A})
             if sounds:f['sound'] = sounds
+            if k < rate / FPS and A.get('sound'):f['play'] = A['sound']
+            if A.get('chat'):
+                rows = [w for s in A['chat'] for q in s.split('\n') for w in textwrap.wrap(q, 62)][-7:]
+                f['labels'] = list(f.get('labels', [])) + [[w, 24, 500 - 27 * (len(rows) - 1 - j), 19, '#f4f4f4', 'left'] for j, w in enumerate(rows)]
+            if A.get('bar'):f['labels'] = list(f.get('labels', [])) + [[A['bar'], 640, 585, 22, '#ffe9a8', 'center']]
             f['labels'] = list(f.get('labels', [])) + self.names(tags, p, to, fov);out.append(f)
         if inside:print(f'warning: the scene camera stands inside a block, frames {inside[0]}-{inside[-1]} of the record')
         return out
@@ -814,7 +837,9 @@ def journal(log, dump, only=None, near=36):
         m = re.search(r'FILM (\{.*\})', l)
         if not m:continue
         f = json.loads(m[1]);part = str(f.get('start', part))
-        if 'cam' in f and (not only or only in part):frames.append(f)
+        if 'cam' in f and (not only or only in part):
+            if f.get('friends') and len(frames) < 60:f['title'] = part
+            frames.append(f)
     if not frames:raise SystemExit('film.py: no frames in ' + str(log))
     eyes = np.unique(np.array([[round(x / 4) * 4 for x in f['cam']['p']] for f in frames] + [[round(x / 4) * 4 for x in b['p']] for f in frames[::10] for b in f['bodies'] if math.dist(b['p'], f['cam']['p']) < 40]), axis=0);names, at = [], []
     for l in Path(dump).read_text(errors='replace').splitlines():
@@ -827,7 +852,7 @@ def journal(log, dump, only=None, near=36):
 if __name__ == '__main__':
     a = sys.argv[1:]
     if len(a) == 3 and a[0] == 'play':movie(Reel(json.loads(Path(a[1]).read_text())).shots(), a[2])
-    elif len(a) in (4, 5) and a[0] == 'log':movie(Reel(journal(a[1], a[2], *a[4:]), dark=.7, exposure=1.6).shots(), a[3])
+    elif len(a) in (4, 5) and a[0] == 'log':movie(Reel(journal(a[1], a[2], *a[4:]), dark=.7, exposure=1.9).shots(), a[3])
     elif len(a) == 3 and a[0] == 'sheet':board(a[2], a[1])
     elif a and a[0] in FILMS:
         f, name = FILMS[a[0]];d = Path(a[1] if len(a) > 1 else '.');d.mkdir(parents=True, exist_ok=True);f(d / name)

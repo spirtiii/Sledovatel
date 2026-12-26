@@ -5,12 +5,13 @@ import { openDoor } from "../motion.js";
 import { poses } from "../poses.js";
 import { id } from "../motion.js";
 import { cut, eye, record, tap } from "./film.js";
+import { together } from "./play3.js";
 
 // Plays the show map like a person and films it: tests/engine.py --beta --world … --keep folder play:house
 const smooth = (k) => k * k * (3 - 2 * k);
 export default async function (arg = "") {
   tap();
-  const p = player(0.5, G, 7.5), d = over();
+  const p = player(0.5, G, 7.5, undefined, "Дима"), d = over();
   for (const [x, z] of [[0, 0], [50, 0], [-40, 0]]) cmd(`tickingarea add circle ${x} ${G} ${z} 4`);
   await until(() => [[0, -38], [-40, -6], [60, 20], [60, -30], [-40, 20], [30, 15]].every(([x, z]) => { try { return !!d.getBlock({ x, y: G, z }); } catch { return false; } }), 900, 10);
   await until(() => d.getEntities({ type: id }).length > forms.length, 200, 10);
@@ -36,7 +37,8 @@ export default async function (arg = "") {
     p.interactWithBlock(s.at);
     await wait(16);
   };
-  await scenario(arg, { p, r, d, turn, at, step, press, wait, until, note });
+  if (arg.startsWith("company.")) await together(arg.slice(8), { p, r, d, turn, at, step, press });
+  else await scenario(arg, { p, r, d, turn, at, step, press, wait, until, note });
   cut();
   rest(r);
 }

@@ -312,7 +312,7 @@ function* capture(r, h, e, x) {
         x.p.getComponent("minecraft:health")?.setCurrentValue(Math.max(10, x.p.getComponent("minecraft:health")?.currentValue ?? 0));
         for (const y of h.crew)
             if (y !== x)
-                hint(y.p, x.p.name + " пойман. Ещё можно спасти.");
+                hint(y.p, "Он поймал: " + x.p.name + ". Ещё можно спасти.");
     }
     h.prey = left[0] ?? x;
     h.todo.push({ p: h.base, why: "noise", w: 0.7 });

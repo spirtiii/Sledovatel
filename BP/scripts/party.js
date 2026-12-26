@@ -423,17 +423,21 @@ party({
                 style(e, "rush");
                 hit(c, "chase", e.location);
             }
-            const speed = n >= full ? 1.5 : 0.4 + (n / full) * 0.42;
+            const speed = n >= full ? 1.5 : 0.22 + (n / full) * 0.6;
             if (posing(e) === "broken") {
                 yield 4;
                 continue;
             }
             if (n % 60 === 0 && n < full && rnd(2))
                 pose(e, pick(["point", "tilt"]), 1.6);
-            const s = go(e, x.p.location, speed, { near: 0.9 });
+            // In the first twenty seconds he only comes up and looks: there must be time to understand the game.
+            const s = go(e, x.p.location, speed, { near: n < 100 ? 4.5 : 0.9 });
             if (n < full)
                 style(e, "stalk");
-            stride(c, e, speed > 1 ? 2 : 3, 0.95);
+            if (s === "go")
+                stride(c, e, speed > 1 ? 2 : 3, 0.95);
+            else if (s === "here")
+                face(e, x.p.location);
             if (s === "stuck" || dist(e.location, x.p.location) > 34) {
                 if (++grew > 12) {
                     grew = 0;
