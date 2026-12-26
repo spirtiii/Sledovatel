@@ -95,6 +95,9 @@ export default async function (arg = "1-8") {
   check("he learns the bed", k.spots.some((s) => s.k === "bed" && s.n > 2), k.spots);
   if (from <= 5 && to >= 7) check("finds the house by himself or waits for a bed", !m.home || inside(m.home, { x: -15.5, y: Y + 1, z: -16.5 }), m.home);
   if (from >= 9) check("knows the roads", Object.keys(m.trails).length > 3);
+  // He is still in bed, and a new night scene may begin at any tick: what is asked here is whether the old ones have left something.
+  m.quiet = true;
+  rest(r);
   await wait(6);
   const a = active();
   check("no leaks", a.plans === 0 && a.slides === 0 && sessions.size === 1 && a.styles <= 2, a);

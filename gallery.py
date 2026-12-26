@@ -63,7 +63,7 @@ def sheet():
     W, H = 1920, 1180
     bg = field(W, H, .45)
     d = ImageDraw.Draw(bg)
-    label(d, (76, 40), f"{len(poses) - 1} ПОЗ И {len(gaits)} ПОХОДОК", 40, bold=True)
+    label(d, (76, 40), f"{len(poses) - 1} ПОЗА И {len(gaits)} ПОХОДОК", 40, bold=True)
     label(d, (1844, 52), "ВОСЕМНАДЦАТЬ ИЗ НИХ", 22, gold, True, "ra")
     d.line((76, 108, 1844, 108), "#688290", 2)
     for i, (name, pose, title, t) in enumerate(moves):

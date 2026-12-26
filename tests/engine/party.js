@@ -195,7 +195,7 @@ async function game(l, how, opt) {
   if (!check("game " + how + " starts", hunt(l[0], r) && r.hunt?.crew?.length === 3, r.hunt?.crew?.length)) return;
   const die = world.afterEvents.entityDie.subscribe((ev) => { if (ev.deadEntity.typeId === "minecraft:player") { k.died = (k.died ?? 0) + 1; } });
   let s = 0, last = "", trace = [];
-  // The last one hides in a stone cupboard far away, the first two are easy to find.
+  // The last one hides in a stone cupboard far away, the first two are easy to find. He may be lucky and find all three.
   l[2].teleport({ x: 25.5, y: Y, z: 25.5 }); l[2].isSneaking = true;
   for (; r.hunt?.crew && s < 1500; s++) {
     const h = r.hunt, crew = h.crew, now = h.phase + "/" + (h.prey?.p.name ?? "") + "/" + crew.filter((x) => x.held).map((x) => x.p.name);
@@ -221,7 +221,7 @@ async function game(l, how, opt) {
   k.won = l.map((p, i) => state(p).m.wins - wins[i]);
   k.deadly = opt.includes("hard") || how === "away";
   const odd = await calm(l, "game", k, opt), sum = k.won.reduce((a, b) => a + b, 0);
-  const want = { free: () => k.freed && !k.died, all: () => k.held >= 1 && !sum && (opt.includes("hard") ? k.died === 1 : !k.died), away: () => !sum, last: () => k.held >= 1 && sum >= 1 && sum <= 3 - k.held && !k.died }[how];
+  const want = { free: () => k.freed && !k.died, all: () => k.held >= 1 && !sum && (opt.includes("hard") ? k.died === 1 : !k.died), away: () => !sum, last: () => k.held >= 1 && (sum ? sum <= 3 - k.held : l.every((p) => heard(p, /нашёл всех|попались по одному/))) && !k.died }[how];
   check("game " + how + " " + opt, !odd.length && want(), JSON.stringify(k) + " " + odd.join(" | ") + " " + JSON.stringify(l.map((p) => told.get(p.id).slice(-4))));
   if (!odd.length) log("    " + JSON.stringify(k));
   clean();
