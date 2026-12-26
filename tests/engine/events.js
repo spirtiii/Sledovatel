@@ -58,7 +58,12 @@ async function build(o) {
   set(o.x + 21, Y, o.z + 4, "spruce_door");
   // It is cold at this height: without a roof the pond freezes.
   fill(o.x - 6, Y + 18, o.z + 18, o.x + 2, Y + 18, o.z + 27, "glass");
-  fill(o.x - 4, Y - 2, o.z + 20, o.x, Y - 1, o.z + 25, "water");
+  // On a busy computer this corner may be loaded later than the rest.
+  for (let i = 0; i < 30; i++) {
+    fill(o.x - 4, Y - 2, o.z + 20, o.x, Y - 1, o.z + 25, "water");
+    if (/water/.test(block(over(), { x: o.x - 2, y: Y - 1, z: o.z + 22 })?.typeId ?? "")) break;
+    await wait(5);
+  }
   set(o.x - 2, Y, o.z - 4, "torch");
   set(o.x + 3, Y, o.z + 3, "torch");
   set(o.x + 8, Y, o.z + 1, "bell");
