@@ -38,7 +38,7 @@ export function prop(e, k, v) {
 }
 export const aloft = new Map();
 // Where he looks from. Under a ceiling the head hangs below the body.
-export const eyes = (e) => add(e.location, 0, aloft.get(e.id)?.how === "ceiling" ? 0.3 : 1.55);
+export const eyes = (e) => add(e.location, 0, aloft.get(e.id)?.how === "ceiling" ? 0.3 : own(e) && trait(e, "form") === 15 ? 4.4 : 1.55);
 // First the head, then the body, never faster than a person would. quick is for jumps and scares.
 const aims = new Map();
 export function face(e, p, quick = false) {
@@ -138,7 +138,7 @@ export function style(e, g) {
         styles.delete(e.id);
 }
 // Those who are not built like a person go up a wall like an insect.
-export const wild = (e) => own(e) && ![2, 3, 13].includes(trait(e, "form"));
+export const wild = (e) => own(e) && ![2, 3, 13, 15, 16].includes(trait(e, "form"));
 // speed is in blocks per mind step (a fifth of a second).
 export function gait(e, speed, forced) {
     if (!own(e))
@@ -151,7 +151,7 @@ export function gait(e, speed, forced) {
     else if (up === "wall")
         s = "wall";
     else
-        s ?? (s = trait(e, "form") === 1 ? "crawl" : styles.get(e.id)?.g);
+        s ?? (s = trait(e, "form") === 1 ? "crawl" : (styles.get(e.id)?.g ?? (trait(e, "form") === 15 && pace < 42 && pace > 2 ? "heron" : undefined)));
     // Running styles are only for running: at a walk he looks like everybody else.
     if (s === "rush" && !forced && pace < 38)
         s = undefined;

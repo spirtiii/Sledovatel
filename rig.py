@@ -6,7 +6,7 @@ import numpy as np
 from pathlib import Path
 from view import rot, move, lin
 # One body for each set of proportions. The key is the name used in clips and in variable.<key>.
-BODIES={'human':'double','watcher':'watcher','crawler':'crawler','hollow':'hollow','porter':'porter','small':'small'}
+BODIES={'human':'double','watcher':'watcher','crawler':'crawler','hollow':'hollow','porter':'porter','small':'small','tall':'tall'}
 F=np.array([-1.,1.,1.])
 
 # ── curves ───────────────────────────────────────────────────────────────
@@ -63,8 +63,8 @@ class Rig:
         self.sole={k:np.array([p['shin_'+k][0],0.,0.]) for k in 'rl'}
         self.arm=self.top-self.wrist['l'][1];self.neck=p['neck'][1];self.face=p['head'].copy()
         # The middle of the head, for grips and stares.
-        self.skull=np.array([0,{'human':28,'watcher':46.5,'crawler':37,'hollow':30,'porter':51,'small':17.4}[key],-.5 if self.human else -.7 if key=='small' else -2.])
-        self.half={'human':4,'watcher':5.5,'crawler':4,'hollow':6.5,'porter':5.5,'small':4.}[key]
+        self.skull=np.array([0,{'human':28,'watcher':46.5,'crawler':37,'hollow':30,'porter':51,'small':17.4,'tall':74.5}[key],-.5 if self.human else -.7 if key=='small' else -2.])
+        self.half={'human':4,'watcher':5.5,'crawler':4,'hollow':6.5,'porter':5.5,'small':4.,'tall':3.6}[key]
         self.palm=0. if self.human else 1.4 if key=='small' else 1.6
     def corners(self):
         """Every cube as eight points, by bones."""

@@ -14,29 +14,29 @@ import { behindView, gaze } from "./stalking.js";
 // Long nights of 0.7. Nobody jumps out here at once: there is a sign, then time to understand it, then a choice.
 // Everything that is built for a scene is borrowed from the world, see loan.ts.
 export const nights = [];
-const late = (h) => void nights.push(h);
-const perm = (t, states) => BlockPermutation.resolve("minecraft:" + t, states);
-const key = (v) => Math.floor(v.x) + " " + Math.floor(v.y) + " " + Math.floor(v.z);
-const yawOf = (x, z) => (-Math.atan2(x, z) * 180) / Math.PI;
-const four = [
+export const late = (h) => void nights.push(h);
+export const perm = (t, states) => BlockPermutation.resolve("minecraft:" + t, states);
+export const key = (v) => Math.floor(v.x) + " " + Math.floor(v.y) + " " + Math.floor(v.z);
+export const yawOf = (x, z) => (-Math.atan2(x, z) * 180) / Math.PI;
+export const four = [
     [1, 0],
     [-1, 0],
     [0, 1],
     [0, -1],
 ];
-const doorway = (x, z) => {
+export const doorway = (x, z) => {
     // Older versions keep a number there, newer ones a word.
     const has = Object.keys(perm("spruce_door").getAllStates()).includes("minecraft:cardinal_direction");
     return has ? { "minecraft:cardinal_direction": x < 0 ? "west" : x > 0 ? "east" : z < 0 ? "north" : "south" } : { direction: x < 0 ? 0 : x > 0 ? 2 : z < 0 ? 1 : 3 };
 };
-const put = (c, v, t) => {
+export const put = (c, v, t) => {
     try {
         block(c.d, v)?.setPermutation(typeof t === "string" ? perm(t) : t);
     }
     catch { }
 };
 // He may appear only behind closed eyes. Without sharp effects they close slowly.
-function* wink(c, sec) {
+export function* wink(c, sec) {
     if (c.r.m.soft)
         black(c.p, 0.5, sec + 0.3, 0.8);
     else
@@ -45,7 +45,7 @@ function* wink(c, sec) {
 }
 // ─── Somebody walks through the rooms ─────────────────────────────────────────────────────────────────────
 // Every place one can walk to from here, with the length of the way. Closed doors are open for whoever may open them.
-function* rooms(c, from, box, doors, limit = 700, out) {
+export function* rooms(c, from, box, doors, limit = 700, out) {
     const start = floor(from), seen = new Map([[key(start), { v: start, n: 0 }]]), list = [...seen.values()];
     for (let i = 0; i < list.length && i < limit; i++) {
         const { v, n } = list[i];
@@ -89,7 +89,7 @@ function* rooms(c, from, box, doors, limit = 700, out) {
     return list;
 }
 // The whole of a slow count at once, for scenes which can wait for it.
-const all = (g) => {
+export const all = (g) => {
     for (;;) {
         const s = g.next();
         if (s.done)
@@ -97,7 +97,7 @@ const all = (g) => {
     }
 };
 // Goes from place to place and listens. True: he has caught up with the player.
-function* prowl(c, e, o) {
+export function* prowl(c, e, o) {
     const { p, r } = c;
     let goal, was = p.location, seen = -99, wait = 0;
     for (let n = 0; e.isValid && !o.over(); n++) {
@@ -148,7 +148,7 @@ function* prowl(c, e, o) {
     return false;
 }
 // All beds around with a free place above them.
-function berths(c, near, wide, high = 4) {
+export function berths(c, near, wide, high = 4) {
     const out = [];
     for (const v of locate(c.d, "bed", near, wide, high)) {
         const b = block(c.d, v);
@@ -165,15 +165,15 @@ function berths(c, near, wide, high = 4) {
     }
     return out;
 }
-const mattress = (b) => add(b.head, b.x * 0.5, 0.5625, b.z * 0.5);
-function tuck(c, form, b, extra = false) {
+export const mattress = (b) => add(b.head, b.x * 0.5, 0.5625, b.z * 0.5);
+export function tuck(c, form, b, extra = false) {
     const e = extra ? also(c, form, mattress(b)) : enter(c, form, mattress(b));
     e.setRotation({ x: 0, y: yawOf(b.x, b.z) });
     pose(e, "tucked", 400);
     return e;
 }
 // Lies there until somebody comes too close. Whoever leaves the room is left alone.
-function* sleeper(c, e, b, max, known) {
+export function* sleeper(c, e, b, max, known) {
     const { p, r } = c, at = mattress(b), far = () => dist(p.location, at), clear = () => sight(c.d, p.getHeadLocation(), add(at, 0, 0.5));
     let noticed = false;
     for (let n = 0; far() > 3.1 || !clear(); n++) {
@@ -684,7 +684,7 @@ late({
     },
 });
 // ─── A room under the floor ───────────────────────────────────────────────────────────────────────────────
-const furniture = /(crafting_table|furnace|smoker|chest|barrel|loom|smithing_table|cartography_table|fletching_table|stonecutter|grindstone|composter|cauldron|noteblock|jukebox|flower_pot|_wool|hay_block|bee_nest|bookshelf|enchanting_table|anvil)$/;
+export const furniture = /(crafting_table|furnace|smoker|chest|barrel|loom|smithing_table|cartography_table|fletching_table|stonecutter|grindstone|composter|cauldron|noteblock|jukebox|flower_pot|_wool|hay_block|bee_nest|bookshelf|enchanting_table|anvil)$/;
 // A piece of floor with untouched ground below: seven blocks across and six deep.
 function pit(c, home) {
     const eye = c.p.getHeadLocation(), list = [];
@@ -870,7 +870,7 @@ late({
 // ─── The dream ────────────────────────────────────────────────────────────────────────────────────────────
 const shell = 3;
 // As high as the world allows, above the same place: those chunks are loaded already.
-function sky(home) {
+export function sky(home) {
     const y = 316 - (home.b.y - home.a.y) - 2;
     return y - home.b.y > 24 ? { x: home.a.x, y, z: home.a.z } : undefined;
 }
@@ -1090,7 +1090,7 @@ late({
     },
 });
 // ─── The siege ────────────────────────────────────────────────────────────────────────────────────────────
-const nightfall = (since = 0) => {
+export const nightfall = (since = 0) => {
     // Somebody has stopped the clock: then the night is as long as three minutes.
     if (since > 900 && !world.gameRules.doDayLightCycle)
         return false;
@@ -1117,7 +1117,7 @@ function around(c, { a, b }) {
     return out;
 }
 // Wooden doors in the outer walls.
-function gates(c, home) {
+export function gates(c, home) {
     const out = [];
     for (const v of locate(c.d, "door", mid(home), 13, 9)) {
         if (!inside(home, v, -2) || block(c.d, v)?.permutation.getState("upper_block_bit"))
@@ -1139,7 +1139,7 @@ function gates(c, home) {
 }
 const fitsAt = (c, v) => passes(c.d, v) && passes(c.d, add(v, 0, 1));
 // Glass in the outer walls with somebody's height of ground below it on the outside.
-function panes(c, home) {
+export function panes(c, home) {
     const out = [];
     for (const v of locate(c.d, "glass", mid(home), 13, 9)) {
         const wall = four.filter(([x, z]) => (x < 0 ? v.x === home.a.x : x > 0 ? v.x === home.b.x : z < 0 ? v.z === home.a.z : v.z === home.b.z));

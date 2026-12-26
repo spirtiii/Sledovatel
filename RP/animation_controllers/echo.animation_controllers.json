@@ -49,6 +49,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.16
@@ -98,6 +101,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.3
@@ -121,6 +127,9 @@
             },
             {
               "run_small": "variable.small * variable.free"
+            },
+            {
+              "run_tall": "variable.tall * variable.free"
             }
           ],
           "transitions": [
@@ -159,6 +168,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.3
@@ -205,6 +217,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.35
@@ -251,6 +266,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.45
@@ -312,6 +330,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.3
@@ -358,6 +379,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.3
@@ -381,6 +405,9 @@
             },
             {
               "rush_small": "variable.small * variable.free"
+            },
+            {
+              "rush_tall": "variable.tall * variable.free"
             }
           ],
           "transitions": [
@@ -419,6 +446,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.3
@@ -480,6 +510,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.1
@@ -541,6 +574,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.1
@@ -564,6 +600,9 @@
             },
             {
               "stalk_small": "variable.small * variable.free"
+            },
+            {
+              "stalk_tall": "variable.tall * variable.free"
             }
           ],
           "transitions": [
@@ -602,6 +641,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.4
@@ -625,6 +667,9 @@
             },
             {
               "jump_small": "variable.small * variable.free"
+            },
+            {
+              "jump_tall": "variable.tall * variable.free"
             }
           ],
           "transitions": [
@@ -663,6 +708,9 @@
             },
             {
               "skip": "query.property('echo:gait') == 12"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
             }
           ],
           "blend_transition": 0.14
@@ -724,6 +772,58 @@
             },
             {
               "jump": "query.property('echo:gait') == 11"
+            },
+            {
+              "heron": "query.property('echo:gait') == 13"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "heron": {
+          "animations": [
+            {
+              "heron_tall": "variable.tall * variable.free"
+            }
+          ],
+          "transitions": [
+            {
+              "idle": "query.property('echo:gait') == 0"
+            },
+            {
+              "walk": "query.property('echo:gait') == 1"
+            },
+            {
+              "run": "query.property('echo:gait') == 2"
+            },
+            {
+              "sneak": "query.property('echo:gait') == 3"
+            },
+            {
+              "crawl": "query.property('echo:gait') == 4"
+            },
+            {
+              "climb": "query.property('echo:gait') == 5"
+            },
+            {
+              "swim": "query.property('echo:gait') == 6"
+            },
+            {
+              "rush": "query.property('echo:gait') == 7"
+            },
+            {
+              "wall": "query.property('echo:gait') == 8"
+            },
+            {
+              "ceiling": "query.property('echo:gait') == 9"
+            },
+            {
+              "stalk": "query.property('echo:gait') == 10"
+            },
+            {
+              "jump": "query.property('echo:gait') == 11"
+            },
+            {
+              "skip": "query.property('echo:gait') == 12"
             }
           ],
           "blend_transition": 0.3
@@ -900,7 +1000,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_right": "query.property('echo:pose') == 2"
@@ -1061,7 +1161,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -1222,7 +1322,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -1383,7 +1483,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -1544,7 +1644,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -1705,7 +1805,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -1866,7 +1966,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -2027,7 +2127,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -2188,7 +2288,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -2349,7 +2449,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -2510,7 +2610,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -2671,7 +2771,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -2832,7 +2932,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -2993,7 +3093,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -3154,7 +3254,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -3315,7 +3415,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -3476,7 +3576,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -3637,7 +3737,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -3798,7 +3898,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -3959,7 +4059,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -4120,7 +4220,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -4281,7 +4381,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -4442,7 +4542,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -4603,7 +4703,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -4764,7 +4864,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -4925,7 +5025,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -5086,7 +5186,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -5247,7 +5347,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -5408,7 +5508,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -5569,7 +5669,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -5730,7 +5830,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -5891,7 +5991,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -6052,7 +6152,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -6213,7 +6313,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -6374,7 +6474,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -6535,7 +6635,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -6696,7 +6796,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -6857,7 +6957,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -7018,7 +7118,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -7179,7 +7279,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -7340,7 +7440,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -7501,7 +7601,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -7662,7 +7762,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -7823,7 +7923,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -7984,7 +8084,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -8145,7 +8245,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -8306,7 +8406,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -8467,7 +8567,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -8641,11 +8741,14 @@
             },
             {
               "smile_small": "variable.small"
+            },
+            {
+              "smile_tall": "variable.tall"
             }
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -8806,7 +8909,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -8967,7 +9070,7 @@
           ],
           "transitions": [
             {
-              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') == 86)"
+              "none": "(query.property('echo:pose') == 0) || (query.property('echo:pose') == 4) || (query.property('echo:pose') >= 9 && query.property('echo:pose') <= 10) || (query.property('echo:pose') == 19) || (query.property('echo:pose') >= 53 && query.property('echo:pose') <= 70) || (query.property('echo:pose') >= 72 && query.property('echo:pose') <= 83) || (query.property('echo:pose') >= 86 && query.property('echo:pose') <= 96)"
             },
             {
               "peek_left": "query.property('echo:pose') == 1"
@@ -9236,6 +9339,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.1
@@ -9349,6 +9482,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.5
@@ -9462,6 +9625,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.12
@@ -9575,6 +9768,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.1
@@ -9688,6 +9911,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.12
@@ -9801,6 +10054,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.05
@@ -9824,6 +10107,9 @@
             },
             {
               "leap_small": "variable.small"
+            },
+            {
+              "leap_tall": "variable.tall"
             }
           ],
           "transitions": [
@@ -9931,6 +10217,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.1
@@ -9954,6 +10270,9 @@
             },
             {
               "land_small": "variable.small"
+            },
+            {
+              "land_tall": "variable.tall"
             }
           ],
           "transitions": [
@@ -10061,6 +10380,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.4
@@ -10191,6 +10540,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.16
@@ -10321,6 +10700,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.16
@@ -10451,6 +10860,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.05
@@ -10581,6 +11020,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.25
@@ -10711,6 +11180,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.25
@@ -10841,6 +11340,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.2
@@ -10968,6 +11497,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.1
@@ -11095,6 +11654,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.45
@@ -11222,6 +11811,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.45
@@ -11352,6 +11971,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.4
@@ -11479,6 +12128,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.3
@@ -11609,6 +12288,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.35
@@ -11739,6 +12448,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.3
@@ -11866,6 +12605,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.3
@@ -11889,6 +12658,9 @@
             },
             {
               "whip_small": "variable.small"
+            },
+            {
+              "whip_tall": "variable.tall"
             }
           ],
           "transitions": [
@@ -11996,6 +12768,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.12
@@ -12019,6 +12821,9 @@
             },
             {
               "twitch_small": "variable.small"
+            },
+            {
+              "twitch_tall": "variable.tall"
             }
           ],
           "transitions": [
@@ -12126,6 +12931,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.3
@@ -12149,6 +12984,9 @@
             },
             {
               "sway_small": "variable.small"
+            },
+            {
+              "sway_tall": "variable.tall"
             }
           ],
           "transitions": [
@@ -12256,6 +13094,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.45
@@ -12386,6 +13254,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.3
@@ -12516,6 +13414,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.35
@@ -12539,6 +13467,9 @@
             },
             {
               "rage_small": "variable.small"
+            },
+            {
+              "rage_tall": "variable.tall"
             }
           ],
           "transitions": [
@@ -12646,6 +13577,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.3
@@ -12773,6 +13734,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.05
@@ -12900,6 +13891,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.12
@@ -13021,6 +14042,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.05
@@ -13142,6 +14193,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.1
@@ -13263,6 +14344,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.5
@@ -13393,6 +14504,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.6
@@ -13523,6 +14664,36 @@
             },
             {
               "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
             }
           ],
           "blend_transition": 0.5
@@ -13650,6 +14821,1507 @@
             },
             {
               "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "kneel": {
+          "animations": [
+            {
+              "kneel_tall": "variable.tall"
+            }
+          ],
+          "transitions": [
+            {
+              "none": "(query.property('echo:pose') >= 0 && query.property('echo:pose') <= 3) || (query.property('echo:pose') >= 5 && query.property('echo:pose') <= 8) || (query.property('echo:pose') >= 11 && query.property('echo:pose') <= 18) || (query.property('echo:pose') >= 20 && query.property('echo:pose') <= 52) || (query.property('echo:pose') == 71) || (query.property('echo:pose') >= 84 && query.property('echo:pose') <= 85)"
+            },
+            {
+              "snap": "query.property('echo:pose') == 4"
+            },
+            {
+              "lunge": "query.property('echo:pose') == 9"
+            },
+            {
+              "scream": "query.property('echo:pose') == 10"
+            },
+            {
+              "spasm": "query.property('echo:pose') == 19"
+            },
+            {
+              "flicker": "query.property('echo:pose') == 53"
+            },
+            {
+              "leap": "query.property('echo:pose') == 54"
+            },
+            {
+              "land": "query.property('echo:pose') == 55"
+            },
+            {
+              "cling": "query.property('echo:pose') == 56"
+            },
+            {
+              "cling_stare": "query.property('echo:pose') == 57"
+            },
+            {
+              "drop": "query.property('echo:pose') == 58"
+            },
+            {
+              "peek_down": "query.property('echo:pose') == 59"
+            },
+            {
+              "climb_over": "query.property('echo:pose') == 60"
+            },
+            {
+              "burst": "query.property('echo:pose') == 61"
+            },
+            {
+              "grab": "query.property('echo:pose') == 62"
+            },
+            {
+              "crush": "query.property('echo:pose') == 63"
+            },
+            {
+              "neck": "query.property('echo:pose') == 64"
+            },
+            {
+              "maul": "query.property('echo:pose') == 65"
+            },
+            {
+              "pull": "query.property('echo:pose') == 66"
+            },
+            {
+              "reach_up": "query.property('echo:pose') == 67"
+            },
+            {
+              "mount": "query.property('echo:pose') == 68"
+            },
+            {
+              "lean": "query.property('echo:pose') == 69"
+            },
+            {
+              "whip": "query.property('echo:pose') == 70"
+            },
+            {
+              "twitch": "query.property('echo:pose') == 72"
+            },
+            {
+              "sway": "query.property('echo:pose') == 73"
+            },
+            {
+              "crawl_out": "query.property('echo:pose') == 74"
+            },
+            {
+              "headless": "query.property('echo:pose') == 75"
+            },
+            {
+              "rage": "query.property('echo:pose') == 76"
+            },
+            {
+              "hoist": "query.property('echo:pose') == 77"
+            },
+            {
+              "drown": "query.property('echo:pose') == 78"
+            },
+            {
+              "under": "query.property('echo:pose') == 79"
+            },
+            {
+              "tucked": "query.property('echo:pose') == 80"
+            },
+            {
+              "sit_up": "query.property('echo:pose') == 81"
+            },
+            {
+              "hunch": "query.property('echo:pose') == 82"
+            },
+            {
+              "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "grope": {
+          "animations": [
+            {
+              "grope_tall": "variable.tall"
+            }
+          ],
+          "transitions": [
+            {
+              "none": "(query.property('echo:pose') >= 0 && query.property('echo:pose') <= 3) || (query.property('echo:pose') >= 5 && query.property('echo:pose') <= 8) || (query.property('echo:pose') >= 11 && query.property('echo:pose') <= 18) || (query.property('echo:pose') >= 20 && query.property('echo:pose') <= 52) || (query.property('echo:pose') == 71) || (query.property('echo:pose') >= 84 && query.property('echo:pose') <= 85)"
+            },
+            {
+              "snap": "query.property('echo:pose') == 4"
+            },
+            {
+              "lunge": "query.property('echo:pose') == 9"
+            },
+            {
+              "scream": "query.property('echo:pose') == 10"
+            },
+            {
+              "spasm": "query.property('echo:pose') == 19"
+            },
+            {
+              "flicker": "query.property('echo:pose') == 53"
+            },
+            {
+              "leap": "query.property('echo:pose') == 54"
+            },
+            {
+              "land": "query.property('echo:pose') == 55"
+            },
+            {
+              "cling": "query.property('echo:pose') == 56"
+            },
+            {
+              "cling_stare": "query.property('echo:pose') == 57"
+            },
+            {
+              "drop": "query.property('echo:pose') == 58"
+            },
+            {
+              "peek_down": "query.property('echo:pose') == 59"
+            },
+            {
+              "climb_over": "query.property('echo:pose') == 60"
+            },
+            {
+              "burst": "query.property('echo:pose') == 61"
+            },
+            {
+              "grab": "query.property('echo:pose') == 62"
+            },
+            {
+              "crush": "query.property('echo:pose') == 63"
+            },
+            {
+              "neck": "query.property('echo:pose') == 64"
+            },
+            {
+              "maul": "query.property('echo:pose') == 65"
+            },
+            {
+              "pull": "query.property('echo:pose') == 66"
+            },
+            {
+              "reach_up": "query.property('echo:pose') == 67"
+            },
+            {
+              "mount": "query.property('echo:pose') == 68"
+            },
+            {
+              "lean": "query.property('echo:pose') == 69"
+            },
+            {
+              "whip": "query.property('echo:pose') == 70"
+            },
+            {
+              "twitch": "query.property('echo:pose') == 72"
+            },
+            {
+              "sway": "query.property('echo:pose') == 73"
+            },
+            {
+              "crawl_out": "query.property('echo:pose') == 74"
+            },
+            {
+              "headless": "query.property('echo:pose') == 75"
+            },
+            {
+              "rage": "query.property('echo:pose') == 76"
+            },
+            {
+              "hoist": "query.property('echo:pose') == 77"
+            },
+            {
+              "drown": "query.property('echo:pose') == 78"
+            },
+            {
+              "under": "query.property('echo:pose') == 79"
+            },
+            {
+              "tucked": "query.property('echo:pose') == 80"
+            },
+            {
+              "sit_up": "query.property('echo:pose') == 81"
+            },
+            {
+              "hunch": "query.property('echo:pose') == 82"
+            },
+            {
+              "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "hark": {
+          "animations": [
+            {
+              "hark_tall": "variable.tall"
+            }
+          ],
+          "transitions": [
+            {
+              "none": "(query.property('echo:pose') >= 0 && query.property('echo:pose') <= 3) || (query.property('echo:pose') >= 5 && query.property('echo:pose') <= 8) || (query.property('echo:pose') >= 11 && query.property('echo:pose') <= 18) || (query.property('echo:pose') >= 20 && query.property('echo:pose') <= 52) || (query.property('echo:pose') == 71) || (query.property('echo:pose') >= 84 && query.property('echo:pose') <= 85)"
+            },
+            {
+              "snap": "query.property('echo:pose') == 4"
+            },
+            {
+              "lunge": "query.property('echo:pose') == 9"
+            },
+            {
+              "scream": "query.property('echo:pose') == 10"
+            },
+            {
+              "spasm": "query.property('echo:pose') == 19"
+            },
+            {
+              "flicker": "query.property('echo:pose') == 53"
+            },
+            {
+              "leap": "query.property('echo:pose') == 54"
+            },
+            {
+              "land": "query.property('echo:pose') == 55"
+            },
+            {
+              "cling": "query.property('echo:pose') == 56"
+            },
+            {
+              "cling_stare": "query.property('echo:pose') == 57"
+            },
+            {
+              "drop": "query.property('echo:pose') == 58"
+            },
+            {
+              "peek_down": "query.property('echo:pose') == 59"
+            },
+            {
+              "climb_over": "query.property('echo:pose') == 60"
+            },
+            {
+              "burst": "query.property('echo:pose') == 61"
+            },
+            {
+              "grab": "query.property('echo:pose') == 62"
+            },
+            {
+              "crush": "query.property('echo:pose') == 63"
+            },
+            {
+              "neck": "query.property('echo:pose') == 64"
+            },
+            {
+              "maul": "query.property('echo:pose') == 65"
+            },
+            {
+              "pull": "query.property('echo:pose') == 66"
+            },
+            {
+              "reach_up": "query.property('echo:pose') == 67"
+            },
+            {
+              "mount": "query.property('echo:pose') == 68"
+            },
+            {
+              "lean": "query.property('echo:pose') == 69"
+            },
+            {
+              "whip": "query.property('echo:pose') == 70"
+            },
+            {
+              "twitch": "query.property('echo:pose') == 72"
+            },
+            {
+              "sway": "query.property('echo:pose') == 73"
+            },
+            {
+              "crawl_out": "query.property('echo:pose') == 74"
+            },
+            {
+              "headless": "query.property('echo:pose') == 75"
+            },
+            {
+              "rage": "query.property('echo:pose') == 76"
+            },
+            {
+              "hoist": "query.property('echo:pose') == 77"
+            },
+            {
+              "drown": "query.property('echo:pose') == 78"
+            },
+            {
+              "under": "query.property('echo:pose') == 79"
+            },
+            {
+              "tucked": "query.property('echo:pose') == 80"
+            },
+            {
+              "sit_up": "query.property('echo:pose') == 81"
+            },
+            {
+              "hunch": "query.property('echo:pose') == 82"
+            },
+            {
+              "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "snatch": {
+          "animations": [
+            {
+              "snatch_tall": "variable.tall"
+            }
+          ],
+          "transitions": [
+            {
+              "none": "(query.property('echo:pose') >= 0 && query.property('echo:pose') <= 3) || (query.property('echo:pose') >= 5 && query.property('echo:pose') <= 8) || (query.property('echo:pose') >= 11 && query.property('echo:pose') <= 18) || (query.property('echo:pose') >= 20 && query.property('echo:pose') <= 52) || (query.property('echo:pose') == 71) || (query.property('echo:pose') >= 84 && query.property('echo:pose') <= 85)"
+            },
+            {
+              "snap": "query.property('echo:pose') == 4"
+            },
+            {
+              "lunge": "query.property('echo:pose') == 9"
+            },
+            {
+              "scream": "query.property('echo:pose') == 10"
+            },
+            {
+              "spasm": "query.property('echo:pose') == 19"
+            },
+            {
+              "flicker": "query.property('echo:pose') == 53"
+            },
+            {
+              "leap": "query.property('echo:pose') == 54"
+            },
+            {
+              "land": "query.property('echo:pose') == 55"
+            },
+            {
+              "cling": "query.property('echo:pose') == 56"
+            },
+            {
+              "cling_stare": "query.property('echo:pose') == 57"
+            },
+            {
+              "drop": "query.property('echo:pose') == 58"
+            },
+            {
+              "peek_down": "query.property('echo:pose') == 59"
+            },
+            {
+              "climb_over": "query.property('echo:pose') == 60"
+            },
+            {
+              "burst": "query.property('echo:pose') == 61"
+            },
+            {
+              "grab": "query.property('echo:pose') == 62"
+            },
+            {
+              "crush": "query.property('echo:pose') == 63"
+            },
+            {
+              "neck": "query.property('echo:pose') == 64"
+            },
+            {
+              "maul": "query.property('echo:pose') == 65"
+            },
+            {
+              "pull": "query.property('echo:pose') == 66"
+            },
+            {
+              "reach_up": "query.property('echo:pose') == 67"
+            },
+            {
+              "mount": "query.property('echo:pose') == 68"
+            },
+            {
+              "lean": "query.property('echo:pose') == 69"
+            },
+            {
+              "whip": "query.property('echo:pose') == 70"
+            },
+            {
+              "twitch": "query.property('echo:pose') == 72"
+            },
+            {
+              "sway": "query.property('echo:pose') == 73"
+            },
+            {
+              "crawl_out": "query.property('echo:pose') == 74"
+            },
+            {
+              "headless": "query.property('echo:pose') == 75"
+            },
+            {
+              "rage": "query.property('echo:pose') == 76"
+            },
+            {
+              "hoist": "query.property('echo:pose') == 77"
+            },
+            {
+              "drown": "query.property('echo:pose') == 78"
+            },
+            {
+              "under": "query.property('echo:pose') == 79"
+            },
+            {
+              "tucked": "query.property('echo:pose') == 80"
+            },
+            {
+              "sit_up": "query.property('echo:pose') == 81"
+            },
+            {
+              "hunch": "query.property('echo:pose') == 82"
+            },
+            {
+              "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "loom": {
+          "animations": [
+            {
+              "loom_tall": "variable.tall"
+            }
+          ],
+          "transitions": [
+            {
+              "none": "(query.property('echo:pose') >= 0 && query.property('echo:pose') <= 3) || (query.property('echo:pose') >= 5 && query.property('echo:pose') <= 8) || (query.property('echo:pose') >= 11 && query.property('echo:pose') <= 18) || (query.property('echo:pose') >= 20 && query.property('echo:pose') <= 52) || (query.property('echo:pose') == 71) || (query.property('echo:pose') >= 84 && query.property('echo:pose') <= 85)"
+            },
+            {
+              "snap": "query.property('echo:pose') == 4"
+            },
+            {
+              "lunge": "query.property('echo:pose') == 9"
+            },
+            {
+              "scream": "query.property('echo:pose') == 10"
+            },
+            {
+              "spasm": "query.property('echo:pose') == 19"
+            },
+            {
+              "flicker": "query.property('echo:pose') == 53"
+            },
+            {
+              "leap": "query.property('echo:pose') == 54"
+            },
+            {
+              "land": "query.property('echo:pose') == 55"
+            },
+            {
+              "cling": "query.property('echo:pose') == 56"
+            },
+            {
+              "cling_stare": "query.property('echo:pose') == 57"
+            },
+            {
+              "drop": "query.property('echo:pose') == 58"
+            },
+            {
+              "peek_down": "query.property('echo:pose') == 59"
+            },
+            {
+              "climb_over": "query.property('echo:pose') == 60"
+            },
+            {
+              "burst": "query.property('echo:pose') == 61"
+            },
+            {
+              "grab": "query.property('echo:pose') == 62"
+            },
+            {
+              "crush": "query.property('echo:pose') == 63"
+            },
+            {
+              "neck": "query.property('echo:pose') == 64"
+            },
+            {
+              "maul": "query.property('echo:pose') == 65"
+            },
+            {
+              "pull": "query.property('echo:pose') == 66"
+            },
+            {
+              "reach_up": "query.property('echo:pose') == 67"
+            },
+            {
+              "mount": "query.property('echo:pose') == 68"
+            },
+            {
+              "lean": "query.property('echo:pose') == 69"
+            },
+            {
+              "whip": "query.property('echo:pose') == 70"
+            },
+            {
+              "twitch": "query.property('echo:pose') == 72"
+            },
+            {
+              "sway": "query.property('echo:pose') == 73"
+            },
+            {
+              "crawl_out": "query.property('echo:pose') == 74"
+            },
+            {
+              "headless": "query.property('echo:pose') == 75"
+            },
+            {
+              "rage": "query.property('echo:pose') == 76"
+            },
+            {
+              "hoist": "query.property('echo:pose') == 77"
+            },
+            {
+              "drown": "query.property('echo:pose') == 78"
+            },
+            {
+              "under": "query.property('echo:pose') == 79"
+            },
+            {
+              "tucked": "query.property('echo:pose') == 80"
+            },
+            {
+              "sit_up": "query.property('echo:pose') == 81"
+            },
+            {
+              "hunch": "query.property('echo:pose') == 82"
+            },
+            {
+              "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "asleep": {
+          "animations": [
+            {
+              "asleep_human": "variable.human"
+            },
+            {
+              "asleep_hollow": "variable.hollow"
+            },
+            {
+              "asleep_small": "variable.small"
+            }
+          ],
+          "transitions": [
+            {
+              "none": "(query.property('echo:pose') >= 0 && query.property('echo:pose') <= 3) || (query.property('echo:pose') >= 5 && query.property('echo:pose') <= 8) || (query.property('echo:pose') >= 11 && query.property('echo:pose') <= 18) || (query.property('echo:pose') >= 20 && query.property('echo:pose') <= 52) || (query.property('echo:pose') == 71) || (query.property('echo:pose') >= 84 && query.property('echo:pose') <= 85)"
+            },
+            {
+              "snap": "query.property('echo:pose') == 4"
+            },
+            {
+              "lunge": "query.property('echo:pose') == 9"
+            },
+            {
+              "scream": "query.property('echo:pose') == 10"
+            },
+            {
+              "spasm": "query.property('echo:pose') == 19"
+            },
+            {
+              "flicker": "query.property('echo:pose') == 53"
+            },
+            {
+              "leap": "query.property('echo:pose') == 54"
+            },
+            {
+              "land": "query.property('echo:pose') == 55"
+            },
+            {
+              "cling": "query.property('echo:pose') == 56"
+            },
+            {
+              "cling_stare": "query.property('echo:pose') == 57"
+            },
+            {
+              "drop": "query.property('echo:pose') == 58"
+            },
+            {
+              "peek_down": "query.property('echo:pose') == 59"
+            },
+            {
+              "climb_over": "query.property('echo:pose') == 60"
+            },
+            {
+              "burst": "query.property('echo:pose') == 61"
+            },
+            {
+              "grab": "query.property('echo:pose') == 62"
+            },
+            {
+              "crush": "query.property('echo:pose') == 63"
+            },
+            {
+              "neck": "query.property('echo:pose') == 64"
+            },
+            {
+              "maul": "query.property('echo:pose') == 65"
+            },
+            {
+              "pull": "query.property('echo:pose') == 66"
+            },
+            {
+              "reach_up": "query.property('echo:pose') == 67"
+            },
+            {
+              "mount": "query.property('echo:pose') == 68"
+            },
+            {
+              "lean": "query.property('echo:pose') == 69"
+            },
+            {
+              "whip": "query.property('echo:pose') == 70"
+            },
+            {
+              "twitch": "query.property('echo:pose') == 72"
+            },
+            {
+              "sway": "query.property('echo:pose') == 73"
+            },
+            {
+              "crawl_out": "query.property('echo:pose') == 74"
+            },
+            {
+              "headless": "query.property('echo:pose') == 75"
+            },
+            {
+              "rage": "query.property('echo:pose') == 76"
+            },
+            {
+              "hoist": "query.property('echo:pose') == 77"
+            },
+            {
+              "drown": "query.property('echo:pose') == 78"
+            },
+            {
+              "under": "query.property('echo:pose') == 79"
+            },
+            {
+              "tucked": "query.property('echo:pose') == 80"
+            },
+            {
+              "sit_up": "query.property('echo:pose') == 81"
+            },
+            {
+              "hunch": "query.property('echo:pose') == 82"
+            },
+            {
+              "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "wedged": {
+          "animations": [
+            {
+              "wedged_human": "variable.human"
+            },
+            {
+              "wedged_small": "variable.small"
+            }
+          ],
+          "transitions": [
+            {
+              "none": "(query.property('echo:pose') >= 0 && query.property('echo:pose') <= 3) || (query.property('echo:pose') >= 5 && query.property('echo:pose') <= 8) || (query.property('echo:pose') >= 11 && query.property('echo:pose') <= 18) || (query.property('echo:pose') >= 20 && query.property('echo:pose') <= 52) || (query.property('echo:pose') == 71) || (query.property('echo:pose') >= 84 && query.property('echo:pose') <= 85)"
+            },
+            {
+              "snap": "query.property('echo:pose') == 4"
+            },
+            {
+              "lunge": "query.property('echo:pose') == 9"
+            },
+            {
+              "scream": "query.property('echo:pose') == 10"
+            },
+            {
+              "spasm": "query.property('echo:pose') == 19"
+            },
+            {
+              "flicker": "query.property('echo:pose') == 53"
+            },
+            {
+              "leap": "query.property('echo:pose') == 54"
+            },
+            {
+              "land": "query.property('echo:pose') == 55"
+            },
+            {
+              "cling": "query.property('echo:pose') == 56"
+            },
+            {
+              "cling_stare": "query.property('echo:pose') == 57"
+            },
+            {
+              "drop": "query.property('echo:pose') == 58"
+            },
+            {
+              "peek_down": "query.property('echo:pose') == 59"
+            },
+            {
+              "climb_over": "query.property('echo:pose') == 60"
+            },
+            {
+              "burst": "query.property('echo:pose') == 61"
+            },
+            {
+              "grab": "query.property('echo:pose') == 62"
+            },
+            {
+              "crush": "query.property('echo:pose') == 63"
+            },
+            {
+              "neck": "query.property('echo:pose') == 64"
+            },
+            {
+              "maul": "query.property('echo:pose') == 65"
+            },
+            {
+              "pull": "query.property('echo:pose') == 66"
+            },
+            {
+              "reach_up": "query.property('echo:pose') == 67"
+            },
+            {
+              "mount": "query.property('echo:pose') == 68"
+            },
+            {
+              "lean": "query.property('echo:pose') == 69"
+            },
+            {
+              "whip": "query.property('echo:pose') == 70"
+            },
+            {
+              "twitch": "query.property('echo:pose') == 72"
+            },
+            {
+              "sway": "query.property('echo:pose') == 73"
+            },
+            {
+              "crawl_out": "query.property('echo:pose') == 74"
+            },
+            {
+              "headless": "query.property('echo:pose') == 75"
+            },
+            {
+              "rage": "query.property('echo:pose') == 76"
+            },
+            {
+              "hoist": "query.property('echo:pose') == 77"
+            },
+            {
+              "drown": "query.property('echo:pose') == 78"
+            },
+            {
+              "under": "query.property('echo:pose') == 79"
+            },
+            {
+              "tucked": "query.property('echo:pose') == 80"
+            },
+            {
+              "sit_up": "query.property('echo:pose') == 81"
+            },
+            {
+              "hunch": "query.property('echo:pose') == 82"
+            },
+            {
+              "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "pound": {
+          "animations": [
+            {
+              "pound_human": "variable.human"
+            },
+            {
+              "pound_watcher": "variable.watcher"
+            },
+            {
+              "pound_crawler": "variable.crawler"
+            },
+            {
+              "pound_hollow": "variable.hollow"
+            },
+            {
+              "pound_porter": "variable.porter"
+            }
+          ],
+          "transitions": [
+            {
+              "none": "(query.property('echo:pose') >= 0 && query.property('echo:pose') <= 3) || (query.property('echo:pose') >= 5 && query.property('echo:pose') <= 8) || (query.property('echo:pose') >= 11 && query.property('echo:pose') <= 18) || (query.property('echo:pose') >= 20 && query.property('echo:pose') <= 52) || (query.property('echo:pose') == 71) || (query.property('echo:pose') >= 84 && query.property('echo:pose') <= 85)"
+            },
+            {
+              "snap": "query.property('echo:pose') == 4"
+            },
+            {
+              "lunge": "query.property('echo:pose') == 9"
+            },
+            {
+              "scream": "query.property('echo:pose') == 10"
+            },
+            {
+              "spasm": "query.property('echo:pose') == 19"
+            },
+            {
+              "flicker": "query.property('echo:pose') == 53"
+            },
+            {
+              "leap": "query.property('echo:pose') == 54"
+            },
+            {
+              "land": "query.property('echo:pose') == 55"
+            },
+            {
+              "cling": "query.property('echo:pose') == 56"
+            },
+            {
+              "cling_stare": "query.property('echo:pose') == 57"
+            },
+            {
+              "drop": "query.property('echo:pose') == 58"
+            },
+            {
+              "peek_down": "query.property('echo:pose') == 59"
+            },
+            {
+              "climb_over": "query.property('echo:pose') == 60"
+            },
+            {
+              "burst": "query.property('echo:pose') == 61"
+            },
+            {
+              "grab": "query.property('echo:pose') == 62"
+            },
+            {
+              "crush": "query.property('echo:pose') == 63"
+            },
+            {
+              "neck": "query.property('echo:pose') == 64"
+            },
+            {
+              "maul": "query.property('echo:pose') == 65"
+            },
+            {
+              "pull": "query.property('echo:pose') == 66"
+            },
+            {
+              "reach_up": "query.property('echo:pose') == 67"
+            },
+            {
+              "mount": "query.property('echo:pose') == 68"
+            },
+            {
+              "lean": "query.property('echo:pose') == 69"
+            },
+            {
+              "whip": "query.property('echo:pose') == 70"
+            },
+            {
+              "twitch": "query.property('echo:pose') == 72"
+            },
+            {
+              "sway": "query.property('echo:pose') == 73"
+            },
+            {
+              "crawl_out": "query.property('echo:pose') == 74"
+            },
+            {
+              "headless": "query.property('echo:pose') == 75"
+            },
+            {
+              "rage": "query.property('echo:pose') == 76"
+            },
+            {
+              "hoist": "query.property('echo:pose') == 77"
+            },
+            {
+              "drown": "query.property('echo:pose') == 78"
+            },
+            {
+              "under": "query.property('echo:pose') == 79"
+            },
+            {
+              "tucked": "query.property('echo:pose') == 80"
+            },
+            {
+              "sit_up": "query.property('echo:pose') == 81"
+            },
+            {
+              "hunch": "query.property('echo:pose') == 82"
+            },
+            {
+              "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "warm": {
+          "animations": [
+            {
+              "warm_human": "variable.human"
+            }
+          ],
+          "transitions": [
+            {
+              "none": "(query.property('echo:pose') >= 0 && query.property('echo:pose') <= 3) || (query.property('echo:pose') >= 5 && query.property('echo:pose') <= 8) || (query.property('echo:pose') >= 11 && query.property('echo:pose') <= 18) || (query.property('echo:pose') >= 20 && query.property('echo:pose') <= 52) || (query.property('echo:pose') == 71) || (query.property('echo:pose') >= 84 && query.property('echo:pose') <= 85)"
+            },
+            {
+              "snap": "query.property('echo:pose') == 4"
+            },
+            {
+              "lunge": "query.property('echo:pose') == 9"
+            },
+            {
+              "scream": "query.property('echo:pose') == 10"
+            },
+            {
+              "spasm": "query.property('echo:pose') == 19"
+            },
+            {
+              "flicker": "query.property('echo:pose') == 53"
+            },
+            {
+              "leap": "query.property('echo:pose') == 54"
+            },
+            {
+              "land": "query.property('echo:pose') == 55"
+            },
+            {
+              "cling": "query.property('echo:pose') == 56"
+            },
+            {
+              "cling_stare": "query.property('echo:pose') == 57"
+            },
+            {
+              "drop": "query.property('echo:pose') == 58"
+            },
+            {
+              "peek_down": "query.property('echo:pose') == 59"
+            },
+            {
+              "climb_over": "query.property('echo:pose') == 60"
+            },
+            {
+              "burst": "query.property('echo:pose') == 61"
+            },
+            {
+              "grab": "query.property('echo:pose') == 62"
+            },
+            {
+              "crush": "query.property('echo:pose') == 63"
+            },
+            {
+              "neck": "query.property('echo:pose') == 64"
+            },
+            {
+              "maul": "query.property('echo:pose') == 65"
+            },
+            {
+              "pull": "query.property('echo:pose') == 66"
+            },
+            {
+              "reach_up": "query.property('echo:pose') == 67"
+            },
+            {
+              "mount": "query.property('echo:pose') == 68"
+            },
+            {
+              "lean": "query.property('echo:pose') == 69"
+            },
+            {
+              "whip": "query.property('echo:pose') == 70"
+            },
+            {
+              "twitch": "query.property('echo:pose') == 72"
+            },
+            {
+              "sway": "query.property('echo:pose') == 73"
+            },
+            {
+              "crawl_out": "query.property('echo:pose') == 74"
+            },
+            {
+              "headless": "query.property('echo:pose') == 75"
+            },
+            {
+              "rage": "query.property('echo:pose') == 76"
+            },
+            {
+              "hoist": "query.property('echo:pose') == 77"
+            },
+            {
+              "drown": "query.property('echo:pose') == 78"
+            },
+            {
+              "under": "query.property('echo:pose') == 79"
+            },
+            {
+              "tucked": "query.property('echo:pose') == 80"
+            },
+            {
+              "sit_up": "query.property('echo:pose') == 81"
+            },
+            {
+              "hunch": "query.property('echo:pose') == 82"
+            },
+            {
+              "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "doze": "query.property('echo:pose') == 96"
+            }
+          ],
+          "blend_transition": 0.3
+        },
+        "doze": {
+          "animations": [
+            {
+              "doze_human": "variable.human"
+            }
+          ],
+          "transitions": [
+            {
+              "none": "(query.property('echo:pose') >= 0 && query.property('echo:pose') <= 3) || (query.property('echo:pose') >= 5 && query.property('echo:pose') <= 8) || (query.property('echo:pose') >= 11 && query.property('echo:pose') <= 18) || (query.property('echo:pose') >= 20 && query.property('echo:pose') <= 52) || (query.property('echo:pose') == 71) || (query.property('echo:pose') >= 84 && query.property('echo:pose') <= 85)"
+            },
+            {
+              "snap": "query.property('echo:pose') == 4"
+            },
+            {
+              "lunge": "query.property('echo:pose') == 9"
+            },
+            {
+              "scream": "query.property('echo:pose') == 10"
+            },
+            {
+              "spasm": "query.property('echo:pose') == 19"
+            },
+            {
+              "flicker": "query.property('echo:pose') == 53"
+            },
+            {
+              "leap": "query.property('echo:pose') == 54"
+            },
+            {
+              "land": "query.property('echo:pose') == 55"
+            },
+            {
+              "cling": "query.property('echo:pose') == 56"
+            },
+            {
+              "cling_stare": "query.property('echo:pose') == 57"
+            },
+            {
+              "drop": "query.property('echo:pose') == 58"
+            },
+            {
+              "peek_down": "query.property('echo:pose') == 59"
+            },
+            {
+              "climb_over": "query.property('echo:pose') == 60"
+            },
+            {
+              "burst": "query.property('echo:pose') == 61"
+            },
+            {
+              "grab": "query.property('echo:pose') == 62"
+            },
+            {
+              "crush": "query.property('echo:pose') == 63"
+            },
+            {
+              "neck": "query.property('echo:pose') == 64"
+            },
+            {
+              "maul": "query.property('echo:pose') == 65"
+            },
+            {
+              "pull": "query.property('echo:pose') == 66"
+            },
+            {
+              "reach_up": "query.property('echo:pose') == 67"
+            },
+            {
+              "mount": "query.property('echo:pose') == 68"
+            },
+            {
+              "lean": "query.property('echo:pose') == 69"
+            },
+            {
+              "whip": "query.property('echo:pose') == 70"
+            },
+            {
+              "twitch": "query.property('echo:pose') == 72"
+            },
+            {
+              "sway": "query.property('echo:pose') == 73"
+            },
+            {
+              "crawl_out": "query.property('echo:pose') == 74"
+            },
+            {
+              "headless": "query.property('echo:pose') == 75"
+            },
+            {
+              "rage": "query.property('echo:pose') == 76"
+            },
+            {
+              "hoist": "query.property('echo:pose') == 77"
+            },
+            {
+              "drown": "query.property('echo:pose') == 78"
+            },
+            {
+              "under": "query.property('echo:pose') == 79"
+            },
+            {
+              "tucked": "query.property('echo:pose') == 80"
+            },
+            {
+              "sit_up": "query.property('echo:pose') == 81"
+            },
+            {
+              "hunch": "query.property('echo:pose') == 82"
+            },
+            {
+              "collapse": "query.property('echo:pose') == 83"
+            },
+            {
+              "peep": "query.property('echo:pose') == 86"
+            },
+            {
+              "kneel": "query.property('echo:pose') == 87"
+            },
+            {
+              "grope": "query.property('echo:pose') == 88"
+            },
+            {
+              "hark": "query.property('echo:pose') == 89"
+            },
+            {
+              "snatch": "query.property('echo:pose') == 90"
+            },
+            {
+              "loom": "query.property('echo:pose') == 91"
+            },
+            {
+              "asleep": "query.property('echo:pose') == 92"
+            },
+            {
+              "wedged": "query.property('echo:pose') == 93"
+            },
+            {
+              "pound": "query.property('echo:pose') == 94"
+            },
+            {
+              "warm": "query.property('echo:pose') == 95"
             }
           ],
           "blend_transition": 0.3

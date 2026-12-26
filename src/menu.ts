@@ -80,7 +80,7 @@ export async function menu(p: Player, r: Run) {
     await page(
       p,
       r,
-      "Следователь • 0.7",
+      "Следователь • 0.8",
       "День " +
         dateOf(r) +
         "  ·  Он знает тебя на " +
@@ -157,7 +157,7 @@ async function catalogue(p: Player, r: Run, from: number, list: readonly Happeni
         () => {
           if (c.day < h.day) return hint(p, "Это событие откроется на " + h.day + "-й день.");
           r.moment = abed;
-          if (!possible(scene(p, r), h, false)) hint(p, "Для этого события здесь не хватает условий. Попробуй у дома, у кровати, в шахте, в деревне, в лодке или ночью.");
+          if (!possible(scene(p, r), h, false)) hint(p, "Для этого события здесь не хватает условий. Попробуй у дома, у кровати, в шахте, внизу лестницы, в деревне, в лодке или ночью.");
           else if (!start(p, r, h)) hint(p, "Ему негде появиться незаметно. Отвернись или отойди к деревьям, стене или повороту.");
         },
       ];

@@ -43,7 +43,7 @@ group("правила: короткие, разные, проверяемые", 
 });
 
 group("страницы: длина, голоса, тексты", () => {
-  check("их от 18 до 24", pages.length >= 18 && pages.length <= 24, pages.length);
+  check("их от 18 до 26", pages.length >= 18 && pages.length <= 26, pages.length);
   for (const key of ["id", "title", "text"]) check("не повторяется " + key, new Set(pages.map((x) => x[key])).size === pages.length);
   const hands = {};
   for (const x of pages) {
@@ -123,6 +123,7 @@ function month(visit, wrong = () => [], from = 1, k = M.mind()) {
 const all = [{ inHome: true, dark: true }, { deep: true }, { open: true }, { copy: true, open: true }];
 const pets = () => Object.assign(M.mind(), { pets: [{ t: "minecraft:wolf", n: "" }] });
 group("за тридцать дней находится всё", () => {
+  const given = ["grisha_last", "vera_last"];
   const seen = new Set();
   const cases = {
     "ходит везде": [() => all, undefined, 1, pets()],
@@ -135,7 +136,7 @@ group("за тридцать дней находится всё", () => {
     const { m, got } = month(...args);
     m.pages.forEach((x) => seen.add(x));
     check(name + ": все правила", rules.every((x) => m.rules.includes(x.id)), rules.filter((x) => !m.rules.includes(x.id)).map((x) => x.id));
-    const miss = pages.filter((x) => !m.pages.includes(x.id)).map((x) => x.id);
+    const miss = pages.filter((x) => !m.pages.includes(x.id) && !given.includes(x.id)).map((x) => x.id);
     // One of the two last pages excludes the other. A page a day is not enough for those who came in the middle.
     check(name + ": все страницы, кроме одной из двух последних", miss.length === 1 ? /^(owed|honest)$/.test(miss[0]) : name.startsWith("обновил") && miss.length < 4, miss);
     check(name + ": ничего дважды", new Set(got.map((x) => x.kind + x.id)).size === got.length);
@@ -146,7 +147,12 @@ group("за тридцать дней находится всё", () => {
       check(name + ": настоящее раньше ложного «" + x.id + "»", at(x.against) < at(x.id));
     }
   }
-  check("каждую страницу хоть кто-то нашёл", pages.every((x) => seen.has(x.id)), pages.filter((x) => !seen.has(x.id)).map((x) => x.id));
+  check("каждую страницу хоть кто-то нашёл", pages.every((x) => seen.has(x.id) || given.includes(x.id)), pages.filter((x) => !seen.has(x.id)).map((x) => x.id));
+  // The guest and the house in the wood leave their pages only after they have been met.
+  check("листы гостя и чужого дома без встречи не находятся", !given.some((x) => seen.has(x)));
+  const met = M.fresh(), who = M.mind();
+  met.lodger = 3; who.seen.tenant = 9;
+  for (const id of given) check(id + ": после встречи находится", pageFor(id).when(met, who) && !pageFor(id).when(M.fresh(), M.mind()));
   check("без зверя лист про зверя не находится", !month(() => all).m.pages.includes("pet"));
   world.getDay = () => 0;
 });

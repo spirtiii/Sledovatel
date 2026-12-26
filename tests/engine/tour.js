@@ -40,7 +40,7 @@ async function dump(d) {
   const rows = [];
   for (let y = 36; y <= 80; y++) {
     if (y === 46) y = G - 1;
-    for (let x = -46; x <= 72; x++) for (let z = -44; z <= 32; z++) {
+    for (let x = -62; x <= 72; x++) for (let z = -44; z <= 46; z++) {
       let b; try { b = d.getBlock({ x, y, z }); } catch {}
       if (!b || b.isAir) continue;
       const n = b.typeId.slice(10), s = /bed$|door|stairs|slab|furnace|chest|button|ladder|gate/.test(n) ? b.permutation.getAllStates() : {};

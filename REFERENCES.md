@@ -1,6 +1,6 @@
 # Что повлияло на «Он учится»
 
-Для 0.4–0.7 изучены публичные описания модов и карт. Из описаний видно, что заявляют авторы, но не как это устроено. Код, модели, звуки и сцены других модов не использовались, всё написано для этого аддона.
+Для 0.4–0.8 изучены публичные описания модов и карт. Из описаний видно, что заявляют авторы, но не как это устроено. Код, модели, звуки и сцены других модов не использовались, всё написано для этого аддона.
 
 | Проект | Чему он учит | Что сделано здесь |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 ## Звуки
 
-Крики, рёв, дыхание, смех и хруст — настоящие записи из интернета: 52 отрывка с 20 страниц [OpenGameArt](https://opengameart.org). Каждую автор выложил с лицензией [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.ru): её можно менять и раздавать в составе мода, указывать автора не обязательно. Мы всё равно указываем. Лицензии проверены на страницах 25 декабря 2026. На двух страницах лицензий несколько, использована CC0.
+Крики, рёв, дыхание, смех и хруст — настоящие записи из интернета: 62 отрывка с 26 страниц [OpenGameArt](https://opengameart.org). Каждую автор выложил с лицензией [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.ru): её можно менять и раздавать в составе мода, указывать автора не обязательно. Мы всё равно указываем. Лицензии проверены на страницах 25 декабря 2026. На двух страницах лицензий несколько, использована CC0.
 
 | Страница | Автор | Что взято |
 | --- | --- | --- |
@@ -37,6 +37,12 @@
 | [creepy-incoherent-chanting](https://opengameart.org/content/creepy-incoherent-chanting) | OwlishMedia | шёпот, бормотание |
 | [voices-of-madness](https://opengameart.org/content/voices-of-madness) | eugeneloza | шёпот |
 | [4-atmospheric-ghostly-loops](https://opengameart.org/content/4-atmospheric-ghostly-loops) | independent.nu, выложил qubodup | гул паралича |
+| [old-man-cough](https://opengameart.org/content/old-man-cough) | AntumDeluge | кашель гостя |
+| [sick-noises](https://opengameart.org/content/sick-noises) | frosty ham | кашель гостя |
+| [breathing-tired](https://opengameart.org/content/breathing-tired) | mikeask | гость переводит дух |
+| [creaky-door-hinge-spooky](https://opengameart.org/content/creaky-door-hinge-spooky) | w.forster.1 | скрип двери |
+| [mech-stomp-step-sound](https://opengameart.org/content/mech-stomp-step-sound) | hc | шаг Высокого |
+| [undead-moans](https://opengameart.org/content/undead-moans) | AntumDeluge | стон на лестнице |
 
 Звуки не синтезированы и не смешаны. `sounds.py` скачивает оригиналы, вырезает кусок, убирает тишину в начале, сводит в моно, выравнивает громкость и пишет `RP/sounds/echo/*.ogg`. Там же записаны все файлы и секунды. Google только ищет записи, а не выдаёт на них разрешение. Условия его собственной библиотеки звуков выяснить не удалось, поэтому из неё ничего не взято. Freesound, Pixabay и BigSoundBank не разрешают скачивать скриптами.
 

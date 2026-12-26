@@ -84,6 +84,12 @@ export type Run = {
   hushed: number;
   // Where the player has died: his things are still there.
   fallen?: { p: V; at: number };
+  // Somebody else who listens now. True: the words were for him.
+  ear?: (text: string) => boolean;
+  // The next descent is looked at not earlier than this step.
+  below: number;
+  // The last stairs the player has gone down: which way, where from and where to.
+  slope?: { x: number; z: number; top: V; at: V };
 };
 export const sessions = new Map<string, Run>();
 export const rnd = (n: number) => Math.floor(Math.random() * n);
@@ -141,6 +147,7 @@ export function state(p: Player) {
       hit: 0,
       stick: 0,
       feather: 0,
+      below: 0,
       ask: 0,
       privateUntil: 0,
       slept: false,
@@ -221,6 +228,7 @@ export function rest(r: Run) {
   r.ask = 0;
   r.metAt = 0;
   r.reaction = false;
+  r.ear = undefined;
 }
 export function spawn(p: Player, r: Run, n: number, v: V, mode: Mode, sec: number) {
   remove(r);

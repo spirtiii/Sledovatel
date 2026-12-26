@@ -23,32 +23,33 @@ def label(d, p, s, n, col="#e9e5d6", bold=False, anchor="la"):
     d.text(p, s, font=ImageFont.truetype(fonts + ("-Bold" if bold else "") + ".ttf", n), anchor=anchor, fill=col)
 def stand(bg, cx, base, scale, **kw):
     """A figure with a shadow, its feet at base."""
-    size = (int(84 * scale), int(74 * scale))
-    pic = view.frame(size=size, scale=scale, ground=size[1] * .14, **kw)
+    ground = 10.4 * scale
+    size = (int(84 * scale), int(ground + (92 if kw.get("name") == "tall" else 64) * scale))
+    pic = view.frame(size=size, scale=scale, ground=ground, **kw)
     box = pic.getbbox()
     w = (box[2] - box[0]) if box else 60
     shadow = Image.new("RGBA", (bg.width, 130))
     ImageDraw.Draw(shadow).ellipse((cx - w * .5, 48, cx + w * .5, 84), fill=(3, 7, 12, 170))
     shadow = shadow.filter(ImageFilter.GaussianBlur(12))
     bg.paste(shadow, (0, base - 70), shadow)
-    bg.paste(pic, (cx - size[0] // 2, int(base - size[1] * .86)), pic)
+    bg.paste(pic, (cx - size[0] // 2, int(base - size[1] + ground)), pic)
 
 def forms():
-    W, H = 1920, 1340
+    W, H = 2280, 1420
     bg = field(W, H)
     d = ImageDraw.Draw(bg)
     label(d, (76, 45), "СЛЕДОВАТЕЛЬ", 53, bold=True)
-    label(d, (1844, 65), "ОН УЧИТСЯ    /    BEDROCK    0.7", 24, gold, True, "ra")
-    d.line((76, 133, 1844, 133), "#688290", 2)
+    label(d, (2204, 65), "ОН УЧИТСЯ    /    BEDROCK    0.8", 24, gold, True, "ra")
+    d.line((76, 133, 2204, 133), "#688290", 2)
     rows = [
-        [("double", "Незнакомец", "Твой рост и твоя походка", {}), ("watcher", "Наблюдатель", "Улыбка до самых ушей", {"pose": "tilt", "t": 1}), ("porter", "Привратник", "Открывает двери изнутри", {"t": 1}), ("faceless", "Безликий", "Лицо ещё не выбрано", {"t": .4})],
-        [("fracture", "Искажённый", "Отражение в окне", {"pose": "broken", "t": 1}), ("crawler", "Ползущий", "Ладони касаются земли", {"gait": "crawl", "pace": 25, "t": .3, "angle": -48}), ("hollow", "Пустая маска", "Последняя встреча", {"pose": "reach", "t": 1}), ("small", "Маленький", "Зовёт поиграть", {"pose": "beckon", "t": .5})],
+        [("double", "Незнакомец", "Твой рост и твоя походка", {}), ("watcher", "Наблюдатель", "Улыбка до самых ушей", {"pose": "tilt", "t": 1}), ("porter", "Привратник", "Открывает двери изнутри", {"t": 1}), ("faceless", "Безликий", "Лицо ещё не выбрано", {"t": .4}), ("guest", "Гриша", "Просит переночевать", {"t": .6})],
+        [("fracture", "Искажённый", "Отражение в окне", {"pose": "broken", "t": 1}), ("crawler", "Ползущий", "Ладони касаются земли", {"gait": "crawl", "pace": 25, "t": .3, "angle": -48}), ("hollow", "Пустая маска", "Последняя встреча", {"pose": "reach", "t": 1}), ("small", "Маленький", "Зовёт поиграть", {"pose": "beckon", "t": .5}), ("tall", "Высокий", "Не помещается в дверь", {"gait": "heron", "pace": 9, "t": .9, "angle": -40})],
     ]
     for j, row in enumerate(rows):
-        base = 630 if j == 0 else 1215
+        base = 610 if j == 0 else 1290
         for i, (name, title, sub, kw) in enumerate(row):
-            cx = 266 + i * 463
-            stand(bg, cx, base, 8.0, name=name, **{"angle": -26, "tilt": -6, **kw})
+            cx = 250 + i * 445
+            stand(bg, cx, base, 7.4, name=name, **{"angle": -26, "tilt": -6, **kw})
             label(d, (cx, base + 26), title, 28, bold=True, anchor="ma")
             label(d, (cx, base + 66), sub, 20, gold, anchor="ma")
     bg.save(out / "Forms.png", optimize=True)

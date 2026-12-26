@@ -62,6 +62,7 @@ export function state(p) {
             hit: 0,
             stick: 0,
             feather: 0,
+            below: 0,
             ask: 0,
             privateUntil: 0,
             slept: false,
@@ -147,6 +148,7 @@ export function rest(r) {
     r.ask = 0;
     r.metAt = 0;
     r.reaction = false;
+    r.ear = undefined;
 }
 export function spawn(p, r, n, v, mode, sec) {
     remove(r);

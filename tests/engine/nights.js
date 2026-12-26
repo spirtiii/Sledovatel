@@ -6,6 +6,7 @@ import { active, posing } from "../motion.js";
 import { cell } from "../cells.js";
 import { held, seize } from "../cinema.js";
 import { nights } from "../nights.js";
+import { wind } from "../places.js";
 import { route } from "../navigation.js";
 import { lent } from "../loan.js";
 import { start } from "../director.js";
@@ -71,7 +72,108 @@ const cases = {
   "siege.dark": { from: "room", max: 2800, before: noon, step: (s, p, o, r, k) => { watch(p, o, r, k); if (s === 10) torch(o, "air"); if (opened(o)) press(p, o); if (k.hp < 20 && !k.t) k.t = s; if (k.t && s === k.t + 20) world.setAbsoluteTime(24000 * 41 + 23100); }, want: (k) => spared(k) && k.locked && k.within, after: async (o) => { torch(o, "torch"); await noon(); } },
   "siege.out": { from: "room", max: 2800, before: noon, step: (s, p, o, r, k) => { watch(p, o, r, k); if (s === 80) spot(p, { x: o.x - 8.5, y: Y, z: o.z - 16.5 }); }, want: (k) => spared(k) && k.locked, after: noon },
   "siege.flee": { from: "room", max: 2800, before: noon, step: (s, p, o, r, k) => { watch(p, o, r, k); if (s === 80) spot(p, { x: o.x + 30.5, y: Y, z: o.z + 30.5 }); if (s === 110) spot(p, { x: o.x + 30.5, y: Y, z: o.z + 60.5 }); }, want: full, after: noon },
+  // ─── 0.8 ───
+  "escape.run": { from: "open", max: 900, step: (s, p, o, r, k) => { const v = light(o); if (v) { const kind = block(over(), v).typeId.slice(10); (k.lights ??= new Set()).add(kind + v.x + v.z); if (kind === "campfire") k.camp = 1; if (r.actor?.isValid && s > 24 && flat(p.location, v) > 1.6) stroll(p, { x: v.x + 0.5, y: v.y, z: v.z + 0.5 }, k.at === v.x + " " + v.z ? k : Object.assign(k, { at: v.x + " " + v.z, road: undefined }), 1.12); } }, want: (k, r) => (r.m.touch ? full(k) && k.camp && k.lights.size === 3 : k.hp >= 4) && k.bodies && !k.died },
+  "escape.stay": { from: "open", max: 900, step: () => {}, want: (k) => spared(k) && k.locked },
+  "escape.again": { from: "open", known: true, max: 900, step: () => {}, want: (k, r) => (r.m.hard && !r.m.soft ? k.died : two(k)) && k.locked },
+  "escape.home": { from: "open", max: 1200, step: (s, p, o, r, k) => { if (s === 34) { if (opened(o)) press(p, o); spot(p, inRoom(o)); } if (s > 34) { const b = block(over(), doorAt(o)); if (b?.isAir) k.broken = 1; const e = r.actor; if (k.broken && e?.isValid && s > (k.at ??= s) + 4 && !k.out && !held(p)) { k.out = s; spot(p, { x: o.x + 4.5, y: Y, z: o.z + 0.5 }); } } }, want: (k, r) => (r.m.touch ? full(k) && k.broken && k.out && !k.locked : k.hp >= 4 && !k.died) },
+  "tall_one.still": { from: "room", max: 900, never: (opt) => opt.includes("clean"), step: (s, p, o, r, k) => { see(r, k); const b = block(over(), pane(o)); if (b?.isAir) k.glass = 1; p.setRotation({ x: 0, y: 0 }); }, want: (k) => full(k) && k.poses.has("grope") && k.glass && !k.locked },
+  "tall_one.move": { from: "room", max: 900, never: (opt) => opt.includes("clean"), step: (s, p, o, r, k) => { see(r, k); if (k.poses.has("grope") && !held(p) && !k.locked) { const x = o.x - 17.5 + (s % 8 < 4 ? s % 4 : 4 - (s % 4)) * 0.8; spot(p, { x, y: Y + 1, z: o.z - 17.2 }); } }, want: (k, r) => spared(k) && k.locked && k.poses.has("hark") && k.poses.has("snatch") },
+  "tall_one.twitch": { from: "room", max: 900, never: (opt) => opt.includes("clean"), step: (s, p, o, r, k) => { see(r, k); const q = r.actor?.isValid && posing(r.actor); if (q === "grope" && s % 60 < 5 && !held(p)) spot(p, { ...p.location, x: o.x - 15.5 + (s % 2 ? 0.8 : 0) }); }, want: (k) => full(k) && !k.locked },
+  "tall_one.out": { from: "room", max: 900, never: (opt) => opt.includes("clean"), step: (s, p, o, r, k) => { see(r, k); if (k.poses.has("grope") && !k.out) { k.out = 1; spot(p, { x: o.x - 16.5, y: Y, z: o.z - 25.5 }); } }, want: (k) => full(k) },
+  "survivor.first": { from: "room", max: 2800, before: lodging(0), after: noon, step: (s, p, o, r, k) => { see(r, k); if (s === 34) press(p, o); if (s === 110) r.ear?.("кто ты такой"); if (s === 150) r.ear?.("ты любишь хлеб"); if (s === 700) world.setAbsoluteTime(24000 * 41 + 23100); }, want: (k, r, o) => full(k) && k.poses.has("warm") && k.poses.has("shush") && r.m.lodger === 1 && (!r.m.touch || inside(o) > 1 || note("things " + inside(o))) && r.m.rules.includes("knock") && !r.ear },
+  "survivor.no": { from: "room", max: 2800, before: lodging(0), after: noon, step: (s, p, o, r, k) => { see(r, k); if (s === 40) r.ear?.("нет, уходи"); }, want: (k, r) => full(k) && !k.poses.has("warm") && r.m.lodger === 0 && r.m.lodged > 0 && !r.ear },
+  "survivor.four": { from: "room", max: 2800, before: lodging(1), after: noon, step: (s, p, o, r, k) => { see(r, k); if (s === 34) r.ear?.("да заходи"); if (k.poses.has("warm") && k.poses.has("shush") && !k.t) { k.t = s; press(p, o); } if (k.t && s === k.t + 400) world.setAbsoluteTime(24000 * 41 + 23100); }, want: (k, r) => full(k) && k.t && k.poses.has("scream") && r.m.lodger === 2 && !r.ear },
+  "survivor.third": { from: "room", max: 2800, before: lodging(2), after: noon, step: (s, p, o, r, k) => { see(r, k); if (s === 48) press(p, o); if (k.poses.has("owl") && !k.t) k.t = s; if (k.t && s === k.t + 12) press(p, o); }, want: (k, r) => full(k) && k.poses.has("owl") && k.bodies >= 2 && r.m.lodger === 3 && !k.locked },
+  "survivor.shut": { from: "room", max: 2800, before: lodging(2), after: noon, step: (s, p, o, r, k) => { see(r, k); if (s === 48) press(p, o); }, want: (k, r) => spared(k) && k.poses.has("owl") && k.locked && r.m.lodger === 3 },
+  "survivor.count": { from: "room", max: 2800, before: lodging(2), after: noon, step: (s, p, o, r, k) => { see(r, k); if (s === 420) world.setAbsoluteTime(24000 * 41 + 23100); }, want: (k, r) => full(k) && r.m.lodger === 3 && !k.locked && r.m.rules.includes("knock") },
+  "tenant.quiet": { from: "open", max: 2400, never: (opt) => opt.includes("clean"), step: (s, p, o, r, k) => { visitor(s, p, o, r, k); if (k.down && s === k.down + 90) { k.top = s; spot(p, { ...k.under, y: k.under.y + 5 }); } if (k.top && s === k.top + 6) spot(p, k.door); if (k.top && s === k.top + 14) spot(p, { x: k.door.x + k.to.x * 3, y: Y, z: k.door.z + k.to.z * 3 }); if (k.top && s > k.top + 14) turn(p, { x: k.door.x + k.to.x * 30, y: Y, z: k.door.z + k.to.z * 30 }); if (k.top && s === k.top + 60) spot(p, { x: o.x + 0.5, y: Y, z: o.z + 0.5 }); }, want: (k, r) => full(k) && k.down && k.poses.has("corner") && !k.poses.has("owl") && k.signs >= 4 },
+  "tenant.wake": { from: "open", max: 2400, never: (opt) => opt.includes("clean"), step: (s, p, o, r, k) => { visitor(s, p, o, r, k); const e = body(r); if (k.down && e && s > k.down + 40 && !held(p) && k.hp === 20 && posing(e) === "corner") spot(p, { x: e.location.x * 0.5 + k.under.x * 0.5, y: k.under.y, z: e.location.z * 0.5 + k.under.z * 0.5 }); if (k.hp < 20 && !k.top) { k.top = s; } if (k.top && s === k.top + 10) spot(p, { x: o.x + 0.5, y: Y, z: o.z + 0.5 }); if (k.down && s > k.down + 500 && !k.top) { k.top = s; note("he did not catch"); } }, want: (k) => spared(k) && k.locked && k.poses.has("owl") },
+  "tenant.ignore": { from: "open", max: 1200, never: (opt) => opt.includes("clean"), step: (s, p, o) => { if (s === 60) spot(p, { x: o.x + 0.5, y: Y + 80, z: o.z + 0.5 }); }, after: (o) => {}, want: (k) => !k.died && !k.bodies },
+  "mine_bedroom.quiet": { from: "tunnel", max: 1600, never: (opt) => opt.includes("clean"), before: tunnelWall, after: heal, step: (s, p, o, r, k) => { miner(s, p, o, r, k); if (k.in && s === k.in + 40) spot(p, k.away); if (k.in && s > k.in + 40) p.setRotation({ x: 0, y: 90 }); }, want: (k) => full(k) && k.in && k.poses.has("asleep") && !k.poses.has("sit_up") && k.bed },
+  "mine_bedroom.wake": { from: "tunnel", max: 1600, never: (opt) => opt.includes("clean"), before: tunnelWall, after: heal, step: (s, p, o, r, k) => { miner(s, p, o, r, k); const e = body(r); if (k.in && s > k.in + 10 && e && !held(p) && !k.poses.has("sit_up")) spot(p, k.way(5)); if (k.hp < 20) { k.t ??= s; if (s === k.t + 8) spot(p, k.away); if (s > k.t + 8) p.setRotation({ x: 0, y: 90 }); } }, want: (k) => spared(k) && k.locked && k.poses.has("sit_up") },
+  "mine_bedroom.ignore": { from: "tunnel", max: 1600, never: (opt) => opt.includes("clean"), before: tunnelWall, step: (s, p, o, r, k) => { if (s === 50) spot(p, { x: p.location.x > o.x ? o.x - 22 : o.x + 22, y: 32, z: o.z + 0.5 }); }, want: (k) => full(k) },
+  "stairs.up": { from: "tunnel", max: 700, never: (opt) => opt.includes("clean"), before: descend, after: unstair, step: (s, p, o, r, k) => { flight(s, p, o, r, k); if (k.in && s < k.in + 60) pace(p, k, 0.55); else if (k.in && !k.out) pace(p, k, -0.7); }, want: (k, r, o) => full(k) && k.in && k.out && k.loops > 2 && k.near && voidAbove(o) },
+  "stairs.stay": { from: "tunnel", max: 700, never: (opt) => opt.includes("clean"), before: descend, after: unstair, step: flight, want: (k, r, o) => k.hp === 16 && k.in && k.out && k.near && voidAbove(o) },
+  // Steps dug by hand: there is nothing to copy them from.
+  "stairs.dug": { from: "tunnel", max: 700, never: (opt) => opt.includes("clean"), before: async (p, o, r) => { await descend(p, o, r); for (let i = 0; i < 8; i++) fill(o.x - 20 + i, 39 - i, o.z + 4, o.x - 20 + i, 39 - i, o.z + 6, "stone"); }, after: unstair, step: (s, p, o, r, k) => { flight(s, p, o, r, k); if (k.in && s > k.in + 25 && !k.out) pace(p, k, -0.7); }, want: (k, r, o) => full(k) && k.in && k.out && voidAbove(o) },
+  "stairs.again": { from: "tunnel", known: true, max: 700, never: (opt) => opt.includes("clean"), before: descend, after: unstair, step: flight, want: (k, r, o) => (r.m.soft ? k.hp === 16 : k.hp < 16 && k.locked && !k.died) && k.in && k.out && voidAbove(o) },
+  "music.wind": { from: "room", max: 1400, never: (opt) => opt.includes("clean"), step: (s, p, o, r, k) => { see(r, k); const v = jukebox(o); if (v) { k.box = 1; const q = block(over(), v).getComponent("minecraft:record_player"); if (q?.isPlaying?.()) k.plays = 1; const e = r.actor; if (e?.isValid && k.poses.has("sway") && posing(e) === "none" && s % 5 === 0) { k.wound = (k.wound ?? 0) + 1; wind(v); } } }, want: (k) => full(k) && k.box && k.plays && k.wound >= 3 && k.poses.has("bow") && !k.locked },
+  "music.leave": { from: "room", max: 1400, never: (opt) => opt.includes("clean"), step: (s, p, o, r, k) => { see(r, k); if (k.poses.has("sway") && s === 60) { spot(p, { x: o.x - 16.5, y: Y, z: o.z - 27.5 }); p.setRotation({ x: 0, y: 180 }); } }, want: (k) => full(k) && !k.locked },
+  "music.stay": { from: "room", max: 1400, never: (opt) => opt.includes("clean"), step: (s, p, o, r, k) => { see(r, k); const e = r.actor; if (e?.isValid && !held(p) && k.hp === 20) turn(p, at(e)); }, want: (k) => spared(k) && k.locked && k.poses.has("sway") },
+  "taken_place.back": { from: "open", max: 1200, before: cupboard, after: uncupboard, step: (s, p, o, r, k) => { see(r, k); const e = body(r); if (s === 20) spot(p, { x: o.x + 8.5, y: Y, z: o.z - 3 }); if (s === 60) spot(p, { x: o.x + 8.5, y: Y, z: o.z + 3 }); if (s < 60 && e) turn(p, at(e, 0.8)); if (s > 90) turn(p, { x: o.x + 8, y: Y, z: o.z + 30 }); }, want: (k) => full(k) && k.poses.has("wedged") && k.bodies },
+  "taken_place.open": { from: "open", max: 1200, before: cupboard, after: uncupboard, step: (s, p, o, r, k) => { see(r, k); const e = body(r); if (s === 20) spot(p, { x: o.x + 8.5, y: Y, z: o.z - 3 }); if (s === 50) spot(p, { x: o.x + 8.5, y: Y, z: o.z - 6 }); if (e) turn(p, at(e, 0.8)); }, want: (k, r) => (r.m.soft ? full(k) : k.hp === 16) && k.poses.has("wedged") },
+  "taken_place.again": { from: "open", known: true, max: 1200, before: cupboard, after: uncupboard, step: (s, p, o, r, k) => { see(r, k); const e = body(r); if (s === 20) spot(p, { x: o.x + 8.5, y: Y, z: o.z - 3 }); if (s === 50) spot(p, { x: o.x + 8.5, y: Y, z: o.z - 6 }); if (e && !held(p)) turn(p, at(e, 0.8)); }, want: (k, r) => (r.m.soft ? full(k) : r.m.hard ? k.died : two(k) && k.locked) },
 };
+const see = (r, k) => { k.poses ??= new Set(); for (const e of [r.actor, ...r.extras]) if (e?.isValid) k.poses.add(posing(e)); };
+const light = (o) => seek({ x: o.x - 34, y: Y - 1, z: o.z - 34 }, { x: o.x + 34, y: Y + 3, z: o.z + 34 }, ["minecraft:campfire", "minecraft:lantern"])[0];
+const pane = (o) => ({ x: o.x - 15, y: Y + 2, z: o.z - 20 });
+const inside = (o) => over().getEntities({ type: "minecraft:item", location: { x: o.x - 15.5, y: Y + 1, z: o.z - 16 }, maxDistance: 6 }).length;
+function lodging(n) { return async (p, o, r) => { r.m.lodger = n; r.m.lodged = 0; await noon(); }; }
+// Finds the door of the strange house, walks in and goes down.
+function visitor(s, p, o, r, k) {
+  see(r, k);
+  if (s === 30) {
+    const lid = seek({ x: o.x - 34, y: Y - 2, z: o.z - 34 }, { x: o.x + 34, y: Y + 1, z: o.z + 34 }, ["minecraft:spruce_trapdoor"])[0], d = seek({ x: o.x - 34, y: Y - 1, z: o.z - 34 }, { x: o.x + 34, y: Y + 3, z: o.z + 34 }, ["minecraft:spruce_door"]).sort((a, b) => a.y - b.y)[0];
+    k.signs = seek({ x: o.x - 34, y: Y - 9, z: o.z - 34 }, { x: o.x + 34, y: Y + 4, z: o.z + 34 }, ["minecraft:spruce_wall_sign"]).length;
+    if (!lid || !d) return note("no house " + JSON.stringify([lid, d]));
+    k.door = { x: d.x + 0.5, y: d.y, z: d.z + 0.5 }; k.lid = lid;
+    const dx = Math.sign(k.door.x - lid.x - 0.5), dz = Math.sign(k.door.z - lid.z - 0.5);
+    const ax = Math.abs(k.door.x - lid.x - 0.5), az = Math.abs(k.door.z - lid.z - 0.5); k.to = ax > az ? { x: dx, z: 0 } : { x: 0, z: dz };
+    k.under = { x: lid.x + 0.5 + dx * 0.9, y: lid.y - 4, z: lid.z + 0.5 + dz * 0.9 };
+  }
+  if (!k.door) return;
+  if (s === 34) spot(p, k.door);
+  if (s === 60) { spot(p, k.under); k.down = s; const c = cell(over(), { x: k.lid.x + 0.5, y: k.lid.y - 2, z: k.lid.z + 0.5 }); if (!c?.climb) note("no ladder " + JSON.stringify(c)); }
+}
+async function tunnelWall(p, o) { p.teleport({ x: o.x + 0.5 - 15, y: 32, z: o.z + 0.5 }, { rotation: { x: 0, y: 0 } }); await wait(6); }
+// Digs two blocks where the warm air comes from.
+function miner(s, p, o, r, k) {
+  see(r, k);
+  if (s === 12) {
+    const b = seek({ x: o.x - 26, y: 30, z: o.z - 12 }, { x: o.x + 26, y: 36, z: o.z + 12 }, ["minecraft:bed"]), l = world.getDynamicProperty("echo:loans"), back = JSON.parse(l)[0].back, box = JSON.parse(l)[0].box;
+    k.bed = b.length === 2;
+    const m = { x: (box.a.x + box.b.x + 1) / 2, z: (box.a.z + box.b.z + 1) / 2 }, dx = m.x - back.x, dz = m.z - back.z, [x, z] = Math.abs(dx) > Math.abs(dz) ? [Math.sign(dx), 0] : [0, Math.sign(dz)];
+    k.way = (n) => ({ x: back.x + x * n, y: 32, z: back.z + z * n });
+    k0.dug = k.way(1);
+    k.away = { x: Math.max(o.x - 23, back.x - 8), y: 32, z: o.z + 0.5 };
+  }
+  if (s === 24) for (const y of [32, 33]) set(Math.floor(k0.dug.x), y, Math.floor(k0.dug.z), "air");
+  if (s === 30) spot(p, k.way(2.6)), (k.in = s);
+  if (s >= 24 && s < 34) turn(p, k.way(6));
+}
+function heal(o) { if (k0.dug) for (const y of [32, 33]) set(Math.floor(k0.dug.x), y, Math.floor(k0.dug.z), "stone"); k0.dug = undefined; }
+// A real flight of stairs in the rock, and three seconds of walking down it.
+const shaft = (o) => [o.x - 24, 32, o.z + 4, o.x - 10, 45, o.z + 6];
+async function descend(p, o, r) {
+  fill(o.x - 24, 40, o.z + 4, o.x - 21, 43, o.z + 6, "air");
+  for (let i = 0; i < 8; i++) { fill(o.x - 20 + i, 39 - i, o.z + 4, o.x - 20 + i, 43 - i, o.z + 6, "air"); fill(o.x - 20 + i, 39 - i, o.z + 4, o.x - 20 + i, 39 - i, o.z + 6, "stone_brick_stairs"); }
+  fill(o.x - 12, 32, o.z + 4, o.x - 10, 35, o.z + 6, "air");
+  for (let i = 0; i < 17; i++) { p.teleport({ x: o.x - 21.5 + i * 0.42, y: 40 - Math.max(0, Math.floor(i * 0.42 - 0.5)), z: o.z + 5.5 }, { rotation: { x: 0, y: -90 } }); await wait(4); }
+}
+function unstair(o) { fill(...shaft(o), "stone"); }
+function flight(s, p, o, r, k) {
+  const up = p.location.y > 250, e = r.actor;
+  if (up && !k.in) k.in = s;
+  if (k.in && !up && !k.out) { k.out = s; if (!cell(over(), p.location)?.pass) note("came back into a wall " + JSON.stringify(p.location)); }
+  if (up && k.last && p.location.y > k.last + 4) k.loops = (k.loops ?? 0) + 1;
+  k.last = p.location.y;
+  if (e?.isValid && up) k.near = Math.min(k.near ?? 99, Math.round(dist(e.location, p.location)));
+}
+// Along the steps in the sky, always on the stairs.
+function pace(p, k, by) {
+  const v = p.location, x = v.x + by;
+  spot(p, { x, y: Math.floor(v.y + 0.2) - (Math.floor(x) - Math.floor(v.x)), z: v.z });
+  p.setRotation({ x: 0, y: by > 0 ? -90 : 90 });
+}
+const voidAbove = (o) => { const l = [...over().getBlocks(new BlockVolume({ x: o.x - 40, y: 270, z: o.z - 4 }, { x: o.x + 32, y: 316, z: o.z + 14 }), { excludeTypes: ["minecraft:air"] }, true).getBlockLocationIterator()]; if (l.length) note("in the sky " + l.length); return !l.length; };
+const jukebox = (o) => seek({ x: o.x - 19, y: Y + 1, z: o.z - 19 }, { x: o.x - 13, y: Y + 3, z: o.z - 14 }, ["minecraft:jukebox"])[0];
+async function cupboard(p, o, r) {
+  fill(o.x + 7, Y, o.z - 9, o.x + 9, Y + 2, o.z - 7, "oak_planks"); fill(o.x + 8, Y, o.z - 8, o.x + 8, Y + 1, o.z - 7, "air");
+  r.k.spots = [{ k: "hide", p: { x: o.x + 8.5, y: Y, z: o.z - 7.5 }, n: 5 }];
+  await wait(3);
+}
+function uncupboard(o) { fill(o.x + 7, Y, o.z - 9, o.x + 9, Y + 2, o.z - 7, "air"); }
 async function noon() { world.setAbsoluteTime(24000 * 40 + 15500); await wait(2); }
 function watch(p, o, r, k) {
   const e = r.actor;
@@ -163,7 +265,7 @@ async function suite(arg) {
   if (/^\d+\/\d+$/.test(names)) { const [i, n] = names.split("/").map(Number); list = list.filter((c) => !c.startsWith("siege")).filter((_, j) => j % n === i); }
   else if (names === "grips") list = [];
   else if (names) list = list.filter((c) => names.split("+").some((n) => c === n || c.startsWith(n + ".")));
-  const lots = [{ x: 0, z: 0 }, { x: 96, z: 0 }, { x: 0, z: 96 }].slice(0, names === "grips" ? 1 : list.some((n) => /^(siege|hatch|dream)/.test(n)) ? 1 : Math.min(3, list.length));
+  const lots = [{ x: 0, z: 0 }, { x: 96, z: 0 }, { x: 0, z: 96 }].slice(0, names === "grips" ? 1 : list.some((n) => /^(siege|hatch|dream|tenant|mine_bedroom|stairs|survivor|escape)/.test(n)) ? 1 : Math.min(3, list.length));
   for (const o of lots) await build(o);
   for (const h of nights) if (!Object.keys(cases).some((n) => n.startsWith(h.id + "."))) check(h.id + " has a test", false);
   const queue = list.slice();

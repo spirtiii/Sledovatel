@@ -12,6 +12,7 @@ const { exposure, listen, believe, doubt, expected, nobody } = await load("sense
 const { scenes } = await load("events");
 const { poses, gaits, once } = await load("poses");
 const { wrap, twist } = await load("replica");
+const { answer, topics } = await load("guest");
 const { cues } = await load("atmosphere");
 
 let good = 0, bad = 0;
@@ -51,6 +52,14 @@ group("отрицания, опечатки, раскладка, контекс�
   check("длинная строка не падает", typeof reply(talk(), "а".repeat(900)).line === "string");
   for (const s of ["constructor", "__proto__", "toString", "§k§l", "{name}", "$&"]) check("странный ввод " + s, typeof reply(talk(), s).line === "string" && !/undefined|\[object/.test(reply(talk(), s).line));
   check("форма разбора", !!parse("ты кто").norm);
+});
+group("гость Гриша: узнаёт вопросы, на третью ночь говорит «мы»", () => {
+  const cases = { "привет": "hello", "кто ты такой": "name", "как тебя зовут": "name", "что тебе нужно от него, кто он": "him", "дай совет": "rule", "как спастись": "rule", "ты голодный?": "eat", "хочешь хлеба": "eat", "а кто такая вера": "vera", "это твой дом?": "home", "мне страшно": "fear", "уходи": "bye", "вон отсюда": "bye", "расскажи анекдот": "joke", "можно я лягу спать": "sleep", "спасибо": "thanks", "докажи что ты человек": "real", "почему ты сказал мы": "real", "гриша": "grisha", "ываыва": "" };
+  for (const [q, id] of Object.entries(cases)) for (const n of [1, 2, 3]) { const a = answer(q, n); check(q + " · ночь " + n, a.id === id && a.line.length > 1, a.id + " " + a.line); }
+  const all = (n) => topics.flatMap((t) => (n === 3 ? t.three : n === 2 ? (t.two ?? t.one) : t.one));
+  for (const s of [...all(1), ...all(2), ...all(3)]) check("реплика помещается: " + s, s.length <= 160 && !/[a-z]/i.test(s), s.length);
+  check("в первую ночь он не говорит «мы»", !all(1).some((x) => /(^|[^а-яё])(мы|нам|нас)([^а-яё]|$)/i.test(x)), all(1).filter((x) => /(^|[^а-яё])(мы|нам|нас)([^а-яё]|$)/i.test(x)));
+  check("в третью ночь проговаривается", all(3).filter((x) => /(^|[^а-яё])(мы|нам|нас|нами)([^а-яё]|$)/i.test(x)).length >= 8);
 });
 group("он помнит, обижается, прощает и забывает", () => {
   const t = talk();

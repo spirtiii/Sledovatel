@@ -8,6 +8,23 @@ import { nextRule, remark, sins, teach, times } from "./rules.js";
 import { behindView } from "./stalking.js";
 const home = (c) => !!c.inHome, mine = (c) => !!c.deep, road = (c) => !!c.open, night = (c) => !!c.inHome && !!c.dark, copy = (c) => !!c.copy;
 export const pages = [
+    // These two are given by the scenes of 0.8. In the world they lie only after that.
+    {
+        id: "grisha_last",
+        day: 10,
+        hand: "grisha",
+        title: "Гриша • дальше я сам",
+        when: (m) => Number(m.lodger) >= 3,
+        text: "Лампу оставляю, мне светло. Я вспомнил, куда шёл: к тёте Нюре, предупредить. Веру там встречу, может.\n\nТы дверь держи и считай до трёх. И жуй при гостях погромче, пусть завидуют.\n\nГ.\n\nБуква моя. Проверил два раза.",
+    },
+    {
+        id: "vera_last",
+        day: 6,
+        hand: "vera",
+        title: "Тетрадь Веры • подвал",
+        when: (_, k) => k.seen.tenant !== undefined,
+        text: "Он сидит у печки и не ест. Я ему суп, а он ложку держит, как я её вчера держала.\n\nЖалко его. Пустила ночевать наверх, сама постелила внизу.\n\nСверху ходят. Походка моя.",
+    },
     {
         id: "grass",
         day: 1,

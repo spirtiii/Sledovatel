@@ -1,6 +1,6 @@
 // Builds the show map inside a real server. Runs once from maps.py, never ships with the add-on.
 import { BlockPermutation, BlockVolume, system, world } from "@minecraft/server";
-import { board, cave, forms, G, house, key, mark, pond, stage, zones } from "../tour.js";
+import { board, cave, closet, forms, G, house, key, mark, pond, stage, zones } from "../tour.js";
 
 const d = () => world.getDimension("overworld");
 const say = (s) => console.warn("MAP: " + s);
@@ -54,11 +54,11 @@ async function build() {
   for (const [x, z] of [[-9, 9], [9, 9], [0, 13]]) { fill(x, G, z, x, G + 2, z, "dark_oak_fence"); set(x, G + 3, z, "lantern"); }
   // Roads between the halls.
   const road = (x, z, i, k) => { fill(Math.min(x, i), G - 1, Math.min(z, k), Math.max(x, i), G - 1, Math.max(z, k), "gravel"); };
-  road(-2, -26, 2, -5); road(-50, 2, -13, 5); road(13, 2, 60, 5); road(-32, -28, 30, -25); road(29, 5, 33, 37); road(24, 33, 44, 37); road(1, 32, 24, 36); road(-31, 15, -14, 26); road(54, 5, 58, 28); road(-42, 6, -30, 12); road(7, -8, 33, -3); road(24, -5, 28, 2);
+  road(-2, -26, 2, -5); road(-50, 2, -13, 5); road(13, 2, 60, 5); road(-32, -28, 30, -25); road(29, 5, 33, 37); road(24, 33, 44, 37); road(1, 32, 24, 36); road(1, 39, 24, 43); road(23, 36, 25, 40); road(-31, 15, -14, 26); road(54, 5, 58, 28); road(-42, 6, -30, 12); road(7, -8, 33, -3); road(24, -5, 28, 2);
   // Exhibits behind bars.
-  fill(-50, G - 1, -7, -17, G - 1, 3, "polished_blackstone_bricks"); fill(-50, G, -7, -17, G + 4, -7, "deepslate_bricks"); fill(-50, G + 5, -7, -17, G + 5, -3, "dark_oak_slab");
+  fill(-58, G - 1, -7, -17, G - 1, 3, "polished_blackstone_bricks"); fill(-58, G, -7, -17, G + 4, -7, "deepslate_bricks"); fill(-58, G + 5, -7, -17, G + 5, -3, "dark_oak_slab");
   forms.forEach((_, i) => {
-    const x = -47 + i * 4;
+    const x = -55 + i * 4;
     fill(x - 1, G, -6, x + 1, G, -4, "smooth_stone"); fill(x - 2, G, -6, x - 2, G + 4, -4, "deepslate_bricks");
     fill(x - 1, G + 1, -3, x + 1, G + 3, -3, "iron_bars"); fill(x - 1, G, -3, x + 1, G, -3, "deepslate_bricks"); set(x, G + 4, -5, "soul_lantern", { hanging: true });
     sign(x, G, -2, forms[i][1]);
@@ -92,6 +92,8 @@ async function build() {
   }
   fill(-22, 38, 15, -15, 41, 21, "air");
   for (const [x, z] of [[-20, 22], [-29, 16], [-40, 20]]) if (d().getBlock({ x, y: 38, z })?.isAir) set(x, 38, z, "soul_lantern", { hanging: false });
+  // A closet in the yard: one place, one way in.
+  fill(closet.x - 1, G, closet.z - 1, closet.x + 1, G + 2, closet.z + 1, "stripped_dark_oak_log"); fill(closet.x, G, closet.z - 1, closet.x, G + 1, closet.z, "air");
   // The wood.
   for (let i = 0; i < 26; i++) { const x = 44 + Math.floor(rnd() * 26), z = -36 + Math.floor(rnd() * 26); if (Math.abs(x - 56) + Math.abs(z + 7) > 6 && d().getBlock({ x, y: G, z })?.isAir) tree(x, z, 5 + Math.floor(rnd() * 3)); if (i % 6 === 0) await wait(1); }
   // Dead trees, a fence and four graves, so that the night around is not an empty lawn.

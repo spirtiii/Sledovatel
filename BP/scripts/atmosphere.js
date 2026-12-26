@@ -76,6 +76,11 @@ export const voices = {
     fizz: [["random.fizz", 0.6]],
     baby: [["echo.kids", 1]],
     parrot: [["mob.parrot.idle", 1]],
+    // A living man at the door. The one who comes instead of him does not cough.
+    cough: [["echo.cough", 1]],
+    gasp: [["echo.gasp", 1]],
+    creak: [["echo.creak", 1, 0.95]],
+    groan: [["echo.groan", 1, 0.85]],
 };
 export const cues = Object.fromEntries(Object.entries(voices).map(([k, v]) => [k, v[0][0]]));
 // Played together with the cue: event, level, pitch, ticks later.
@@ -389,6 +394,23 @@ export const stings = {
             take("0 echo.growl .9 .9 | 6 echo.scream 1 1.05 face | 14 damage.fallsmall .7 .6 flat | 28+7*4 pumpkin.carve .8 .55 flat | 43 echo.yell .8 1.1 flat | 60 echo.crush 1 .9 flat"),
         ],
         soft: [take("0 mob.creaking.sway .7 .7 flat | 14 damage.fallsmall .6 .6 flat | 28+8*4 pumpkin.carve .5 .6 flat | 60 close.wooden_door .8 .55 flat")],
+    },
+    // Three tugs, 0.96, 1.62 and 2.3 seconds, then the feet leave the floor.
+    snatch: {
+        peak: 50,
+        held: true,
+        strong: true,
+        takes: [
+            take("0 item.trident.throw .8 .6 | 6 echo.yell 1 1 face | 19 dig.wood .9 .6 | 20 echo.bone .5 1.1 flat | 32 dig.wood 1 .55 | 34 echo.choke 1 1.05 flat | 46 dig.wood 1 .5 | 50 echo.scream 1 .8 | 56 echo.crush .8 .8"),
+            take("0 item.trident.throw .8 .55 | 5 echo.growl .8 .6 | 9 echo.scream 1 1.05 face | 19 dig.wood .9 .6 | 32 dig.wood 1 .55 | 33 echo.choke 1 .95 flat | 46 dig.wood 1 .5 | 50 echo.roar 1 .6 | 57 echo.bone 1 .7"),
+        ],
+        soft: [take("0 armor.equip_leather .9 .6 | 19 dig.wood .7 .6 | 32 dig.wood .7 .55 | 46 dig.wood .7 .5 | 54 item.trident.throw .6 .5")],
+    },
+    // Heard through the walls and felt in the floor. The dry crack is for the speaker of a phone.
+    tread: {
+        exact: true,
+        place: [120, 9, 0],
+        takes: [take("0 echo.stomp 1 .8 | 0 mob.irongolem.walk 1 .5 | 1 dig.wood .8 .5 | 3 dig.gravel .5 .6"), take("0 echo.stomp 1 .7 | 0 mob.irongolem.walk 1 .45 | 1 dig.stone .8 .5 | 4 dig.gravel .5 .55")],
     },
     // Always from where he is: the player goes by it, so the place is exact.
     giggle: {

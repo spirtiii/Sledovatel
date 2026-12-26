@@ -36,6 +36,12 @@ SOURCES = {
     "impacts": ("8-wet-squish-slurp-impacts", "independent.nu, выложил qubodup", "independent_nu_ljudbank-wet_squish_slurp_impacts.7z"),
     "madness": ("voices-of-madness", "eugeneloza", "preview_38.mp3"),
     "ritual": ("creepy-incoherent-chanting", "OwlishMedia", "preview_mixdown.ogg"),
+    "cough": ("old-man-cough", "AntumDeluge", "old-man-cough_0.ogg"),
+    "sick": ("sick-noises", "frosty ham", "sickness.wav"),
+    "tired": ("breathing-tired", "mikeask", "breathing tired.wav"),
+    "hinge": ("creaky-door-hinge-spooky", "w.forster.1", "creaky_door_hinge.wav"),
+    "mech": ("mech-stomp-step-sound", "hc", "stomp.flac"),
+    "undead": ("undead-moans", "AntumDeluge", "undead-moans.zip"),
     "moody": ("4-atmospheric-ghostly-loops", "independent.nu, выложил qubodup", "independent_nu_ljudbank-atmosphere_moody.7z"),
 }
 # event: loudness of the loudest half second in dB, then the pieces: key, file in the archive, from, to
@@ -56,6 +62,11 @@ CLIPS = {
     "flesh": (-12, [("impacts", "impactsplat03.mp3.flac", 0, 1), ("impacts", "impactsplat05.mp3.flac", 0, 1.8), ("impacts", "impactsplat08.mp3.flac", 0, 0.7)]),
     "whisper": (-16, [("ritual", "", 36, 40), ("madness", "", 11.95, 15.2), ("madness", "", 8.9, 11.95)]),
     "chant": (-15, [("beasts", "Demon Call.wav", 4, 8), ("ritual", "", 4, 8)]),
+    "cough": (-14, [("cough", "", 0.12, 1.55), ("cough", "", 1.5, 2.5), ("sick", "", 4.8, 7.4)]),
+    "gasp": (-17, [("tired", "", 0, 3.16)]),
+    "creak": (-14, [("hinge", "", 0.34, 3.3), ("hinge", "", 0.34, 1.35)]),
+    "stomp": (-9, [("mech", "", 0, 0.58)]),
+    "groan": (-14, [("undead", "undead-1.ogg", 0.15, 2.28), ("undead", "undead-2.ogg", 0.1, 1.87), ("undead", "undead-4.ogg", 0.1, 1.51)]),
     "drone": (-15, [("moody", "atmoseerie03.mp3.flac", 0, 10), ("moody", "atmoseerie04.mp3.flac", 0, 10)]),
 }
 

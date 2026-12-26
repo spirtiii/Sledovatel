@@ -174,21 +174,21 @@ def ground(lowest,forms):
     # Long feet dig into the floor at both ends of a step.
     k='walk_beast';pos=clips[k]['bones']['root']['position'];dig={}
     for f in forms:
-        if f in (2,3,13):continue
+        if f in (2,3,13,16):continue
         dig[f]=round(max((-lowest(f,k,t)-.2)/math.sin(math.radians(t*300))**2 for t in span(k) if abs(math.sin(math.radians(t*300)))>.55),1)
     both=sin(f'({ph} * variable.step)');pos[1]=f'{pos[1]} + {both} * {both} * {go} * ('+by_form({f:max(0,v) for f,v in dig.items()})+')'
     keys=clips['unfold']['bones']['root']['position'];lifts={t:{f:round(max(0,-min(lowest(f,'unfold',max(0,min(3,float(t)+d))) for d in (-.5,-.25,0,.25,.5))),1) for f in forms} for t in keys}
     for t,k in keys.items():k['post'][1]=f"{float(k['post'][1])} + "+by_form(lifts[t])
 # ── who plays what ───────────────────────────────────────────────────────
-bodies=('human','watcher','crawler','hollow','porter','small')
+bodies=('human','watcher','crawler','hollow','porter','small','tall')
 # These take the whole body: the gait under them fades away, so nothing shifts a hand from its place.
-solo=set('leap land cling cling_stare drop peek_down climb_over burst grab crush neck maul pull reach_up mount lean whip twitch sway crawl_out headless rage hoist drown under tucked sit_up hunch collapse peep'.split())
+solo=set('leap land cling cling_stare drop peek_down climb_over burst grab crush neck maul pull reach_up mount lean whip twitch sway crawl_out headless rage hoist drown under tucked sit_up hunch collapse peep kneel grope hark snatch loom asleep wedged pound warm doze'.split())
 # Quick to start. The rest dissolve softly.
 sharp=solo|{'snap','lunge','scream','flicker','spasm'}
 aloft={'wall','ceiling'}
 # While these play the head obeys the clip and not the player.
-blind={k:1. for k in solo-{'pull','sway','twitch','hunch','peep'}}|{'sway':.4,'twitch':.3,'hunch':.6,'peep':.7}
-blind_gait={'wall':1.,'ceiling':1.,'rush':.35,'stalk':0.,'jump':.6,'skip':.3}
+blind={k:1. for k in solo-{'pull','sway','twitch','hunch','peep','loom','wedged','warm'}}|{'sway':.4,'twitch':.3,'hunch':.6,'peep':.7,'loom':.5,'wedged':.5,'warm':.4}
+blind_gait={'wall':1.,'ceiling':1.,'rush':.35,'stalk':0.,'jump':.6,'skip':.3,'heron':.5}
 def within(prop,names,all_):
     """Molang: the property is one of these names."""
     ids=sorted(all_.index(n) for n in names);runs=[]
@@ -203,9 +203,9 @@ def dim(prop,table,all_):
         if v:by.setdefault(v,[]).append(k)
     return ' + '.join(f'{v} * ({within(prop,ks,all_)})' for v,ks in by.items())
 form="query.property('echo:form')"
-which=[f'variable.watcher = {form} == 0;',f'variable.crawler = {form} == 1;',f'variable.hollow = {form} == 11;',f'variable.porter = {form} == 12;',f'variable.small = {form} == 14;',
-    # Short legs step twice as often.
-    'variable.step = 1.0 + variable.small;']
+which=[f'variable.watcher = {form} == 0;',f'variable.crawler = {form} == 1;',f'variable.hollow = {form} == 11;',f'variable.porter = {form} == 12;',f'variable.small = {form} == 14;',f'variable.tall = {form} == 15;',
+    # Short legs step twice as often, very long ones half as often.
+    'variable.step = 1.0 + variable.small - 0.5 * variable.tall;']
 moods=[f"variable.free = math.clamp(variable.free + query.delta_time * (5.0 - 15.0 * ({within('pose',solo,poses)})), 0.0, 1.0);",
     f"variable.gaze = math.lerp(variable.gaze, math.max(0.0, 1.0 - ({dim('pose',blind,poses)}) - ({dim('gait',blind_gait,gaits)})), math.min(1.0, query.delta_time * 9.0));"]
 # The pose cling and the gait ceiling may be on together: then the gait wins. aloft is how much of the pose is hidden.

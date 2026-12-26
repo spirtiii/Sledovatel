@@ -11,7 +11,7 @@ import type { Place } from "./events.js";
 import { hostile, pets } from "./happenings.js";
 import { add, block, dist, floor, inside } from "./house.js";
 import { hunt, material, noise, onSurvive } from "./hunt.js";
-import { fetch } from "./loan.js";
+import { fetch, lent } from "./loan.js";
 import { cameHome, fade, habit, learn, note, react, usualReturn } from "./memory.js";
 import { menu, paper } from "./menu.js";
 import { advance, closeDoors, form, halt, id, pose } from "./motion.js";
@@ -21,6 +21,7 @@ import { scene } from "./stagecraft.js";
 import { animalTag, kinds, locals, overdue, replace, rustle } from "./stalking.js";
 import { find as pickUp, read, sheet, tale } from "./lore.js";
 import "./tour.js";
+import { descending } from "./places.js";
 import { onDiary, openLine, penalty, question } from "./talk.js";
 import { book, give, greet } from "./welcome.js";
 
@@ -53,7 +54,7 @@ function autoEvent(p: Player, r: Run) {
   if (n >= 7 && m.hunted !== today() && m.ending !== 4 && k.calm <= 0 && Math.random() < chance)
     if (hunt(p, r, k.anger > 70 ? "rage" : "game", true)) return;
   const c = scene(p, r),
-    due = ["returned", "revenge", "bedside", "sleep_talk", "late", "warned", "your_body", "passenger", "siege"].map(find).find((h) => h && possible(c, h));
+    due = ["returned", "revenge", "bedside", "sleep_talk", "late", "warned", "your_body", "passenger", "siege", "survivor", "taken_place"].map(find).find((h) => h && possible(c, h));
   if (due && rnd(4) && start(p, r, due)) return;
   const roll = rnd(100);
   if (roll < 58 && play(p, r, c)) return;
@@ -172,8 +173,8 @@ function tick(p: Player, r: Run) {
   }
   r.slept = p.isSleeping;
   if (r.now % 5 === 0) {
-    // What he does in a dream is not a habit, and the house there is not his.
-    if (!m.quiet && r.play?.id !== "dream") study(p, r, held);
+    // What he does in a dream or in a lent room is not a habit, and the house there is not his.
+    if (!m.quiet && !lent()) study(p, r, held);
     if (!m.quiet && r.mode === "idle" && !p.isSleeping && r.hushed <= r.now)
       ambience(p, { day: dateOf(r), dark: dark(), deep: a.y < 52, home: r.home, tension: k.tension, calm: k.calm > 0 || k.away > today(), soft: m.soft });
     if (overdue(p, r) && r.mode === "idle") r.next = Math.min(r.next, r.now + 5);
@@ -254,6 +255,16 @@ function tick(p: Player, r: Run) {
     if (h && r.now - r.warned > 900 && possible(scene(p, r), h, false) && start(p, r, h)) {
       r.warned = r.now;
       return;
+    }
+  }
+  // Stairs last three seconds, nobody would ever meet the event for them by accident.
+  const way = r.now % 4 === 0 && descending(r);
+  if (way) {
+    r.slope = way;
+    if (m.auto && k.away <= today() && r.now > r.below) {
+      r.below = r.now + 600;
+      const h = find("stairs");
+      if (h && rnd(m.pace === 2 ? 3 : 6) === 0 && possible(scene(p, r), h) && start(p, r, h)) return;
     }
   }
   if (r.now >= r.next) autoEvent(p, r);

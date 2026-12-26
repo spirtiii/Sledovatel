@@ -22,12 +22,12 @@ game() { run python3 tests/engine.py --server "$server" "$@"; }
 game --seconds 90 motion replica dialog restart
 game --seconds 180 hunt:open hunt:cupboard hunt:lure hunt:home
 game --seconds 90 chat ending sound start lore
-game --seconds 240 nights:grips nights:0/3 nights:1/3 nights:2/3
+game --seconds 330 nights:grips $(for i in $(seq 0 13); do echo "nights:$i/14"; done)
 game --seconds 330 nights:siege.close nights:siege.dark nights:siege.open nights:siege.out+flee
 game --seconds 90 acrobat acrobat:follow acrobat:look acrobat:early
 game --seconds 170 acrobat:cave acrobat:pillar scares:0/8 scares:1/8
 if [ "${CHAT_BETA:-1}" = "1" ]; then game --seconds 60 --beta chat:beta; fi
-if [ -f download/Echo-Map.mcworld ]; then game --seconds 170 --beta --world download/Echo-Map.mcworld tour:0/6 tour:1/6 tour:2/6 tour:3/6 tour:4/6 tour:5/6; fi
+if [ -f download/Echo-Map.mcworld ]; then game --seconds 170 --beta --world download/Echo-Map.mcworld $(for i in 0 1 2 3 4 5 6 7; do echo "tour:$i/8"; done); fi
 if [ "${1:-}" = "full" ]; then
   parts() { for i in 0 1 2 3 4 5; do echo "events:$i/6:$1"; done; }
   game --seconds 240 $(parts night:react)
@@ -37,8 +37,8 @@ if [ "${1:-}" = "full" ]; then
   game --seconds 110 days:1-6 days:7-12 days:13-19 days:20-26 days:26-32
   game --seconds 100 scenes:0/2 scenes:1/2
   game --seconds 170 hunt:wall hunt:bush
-  game --seconds 330 nights:0/3:soft nights:1/3:soft nights:2/3:soft nights:0/2:hard nights:1/2:hard
-  game --seconds 330 nights:0/2:abort nights:1/2:abort nights:0/2:clean nights:1/2:clean nights:siege.open:hard nights:siege.close:soft
+  game --seconds 330 $(for i in $(seq 0 13); do echo "nights:$i/14:soft nights:$i/14:hard nights:$i/14:abort nights:$i/14:clean"; done)
+  game --seconds 330 nights:siege.open:hard nights:siege.close:soft
   game --seconds 170 $(for i in 2 3 4 5 6 7; do echo "scares:$i/8"; done)
 fi
 [ $failed = 0 ] && echo "Всё прошло." || echo "Есть ошибки, журналы в testlog/."

@@ -47,6 +47,8 @@ export function respond(p, r, raw) {
     if (!text || p.dimension.id !== "minecraft:overworld" || p.getGameMode() === GameMode.Spectator)
         return;
     const m = r.m, t = talk(p, r);
+    if (r.ear?.(text))
+        return;
     if (r.mode === "knock") {
         const f = parse(text), n = understand(f, t);
         if (n.score < 80 || /^(два|три|четыре|пять|\d+)$/.test(f.norm)) {

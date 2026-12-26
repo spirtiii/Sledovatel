@@ -41,7 +41,7 @@ export type Air = "flight" | "ceiling" | "wall";
 export type Aloft = { e: Entity; how: Air; at: V; go?: () => boolean };
 export const aloft = new Map<string, Aloft>();
 // Where he looks from. Under a ceiling the head hangs below the body.
-export const eyes = (e: Entity): V => add(e.location, 0, aloft.get(e.id)?.how === "ceiling" ? 0.3 : 1.55);
+export const eyes = (e: Entity): V => add(e.location, 0, aloft.get(e.id)?.how === "ceiling" ? 0.3 : own(e) && trait(e, "form") === 15 ? 4.4 : 1.55);
 
 // First the head, then the body, never faster than a person would. quick is for jumps and scares.
 const aims = new Map<string, { e: Entity; p: V; left: number; v: number }>();
@@ -136,7 +136,7 @@ export function style(e: Entity, g?: Gait) {
   else styles.delete(e.id);
 }
 // Those who are not built like a person go up a wall like an insect.
-export const wild = (e: Entity) => own(e) && ![2, 3, 13].includes(trait(e, "form"));
+export const wild = (e: Entity) => own(e) && ![2, 3, 13, 15, 16].includes(trait(e, "form"));
 // speed is in blocks per mind step (a fifth of a second).
 export function gait(e: Entity, speed: number, forced?: Gait) {
   if (!own(e)) return;
@@ -146,7 +146,7 @@ export function gait(e: Entity, speed: number, forced?: Gait) {
   let s = forced;
   if (up === "ceiling") s = upside.includes(posing(e)) ? "idle" : "ceiling";
   else if (up === "wall") s = "wall";
-  else s ??= trait(e, "form") === 1 ? "crawl" : styles.get(e.id)?.g;
+  else s ??= trait(e, "form") === 1 ? "crawl" : (styles.get(e.id)?.g ?? (trait(e, "form") === 15 && pace < 42 && pace > 2 ? "heron" : undefined));
   // Running styles are only for running: at a walk he looks like everybody else.
   if (s === "rush" && !forced && pace < 38) s = undefined;
   prop(e, "pace", pace);

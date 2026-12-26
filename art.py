@@ -11,19 +11,19 @@ def save(file, data):
     # Thousands of keyframes: a list or a key on one line, not on five.
     if 'animations' in str(file):s=re.sub(r'\[\s+([^\[\]{}]*?)\s+\]',lambda m:'['+re.sub(r'\s*\n\s*',' ',m[1])+']',s);s=re.sub(r'\n +',lambda m:'\n'+' '*((len(m[0])-1)//2),s)
     p.write_text(s)
-V=[0,7,0]
+V=[0,8,0]
 rp='5d2f6ce4-19bc-4670-90cb-1126f717b35b'
 bp='fcae049d-bd29-4cb7-b7cb-a665d93f1219'
 for b in (True,False):
     name='BP' if b else 'RP'
-    m={'format_version':2,'header':{'name':'Следователь • Чужой дом | '+('Поведение' if b else 'Ресурсы'),'description':'0.7 • Не открывай на четыре','uuid':bp if b else rp,'version':V,'min_engine_version':[1,21,110]},'modules':[{'type':'data' if b else 'resources','uuid':'2273166f-eb74-44c8-ac8f-b7f47163f6ca' if b else '00eadfd3-a24b-4256-98a5-c16d164844b0','version':V}]}
+    m={'format_version':2,'header':{'name':'Следователь • Чужой дом | '+('Поведение' if b else 'Ресурсы'),'description':'0.8 • Не открывай на четыре','uuid':bp if b else rp,'version':V,'min_engine_version':[1,21,110]},'modules':[{'type':'data' if b else 'resources','uuid':'2273166f-eb74-44c8-ac8f-b7f47163f6ca' if b else '00eadfd3-a24b-4256-98a5-c16d164844b0','version':V}]}
     if b:
         m['modules'].append({'type':'script','language':'javascript','entry':'scripts/main.js','uuid':'c3e4ef63-d83a-4633-bae8-b0c152ea8522','version':V})
         m['dependencies']=[{'uuid':rp,'version':V},{'module_name':'@minecraft/server','version':'2.2.0'},{'module_name':'@minecraft/server-ui','version':'2.0.0'}]
     save(name+'/manifest.json',m)
 
-names=['watcher','crawler','fracture','double','hollow','porter','faceless','small']
-human=('double','fracture','faceless')
+names=['watcher','crawler','fracture','double','hollow','porter','faceless','small','tall','guest']
+human=('double','fracture','faceless','guest')
 # Slots 4-10 belong to vanilla animals in stalking.ts and never reach the client model.
 slots=names[:4]+['double']*7+names[4:]
 props={'echo:form':len(slots)-1,'echo:pose':len(moves.poses)-1,'echo:gait':len(moves.gaits)-1,'echo:pace':80,'echo:look':120,'echo:turn':180,'echo:duck':1,'echo:hit':1}
@@ -105,6 +105,9 @@ ART={
 # A child. The eyes were bigger than the holes for them, the milk teeth have never fallen out.
 ART['small']='''hhhhhhhhhhhhhhhh hhhhhhhhhhhhhhhh hhhhhhhhhhhhhhhh h;hh;hhh;hh;hh;h ,,;h;,h,,;,h,;,, ,:###:,..,:###:, :#####:..:#####: :##o##:..:##o##: :#####:..:#####: ,:###;,;;,;###:, ,,:r;,,::,,;r:,, #,,r,;,..,;,r,,# #:,;,,,;;,,,;,:# g#:;;;;::;;;;:#g :g#tTtTttTtTt#g: ,:g#t#t##t#t#g:,'''
 ART['small_jaw']=''':gtTt#tTTt#tTtg: ,:g#tt#tt#tt#g:, ,,:gg#gggg#gg:,, .,,;::rr:::;,,. ;,,..,,r,,..,,; ;;;,,,;;;;,,,;;;'''
+# The one who has never needed eyes. Somebody has sewn them up, neatly, a very long time ago.
+ART['tall']='''hhhhhhhhhhhhhh hhh;hh;hhh;hhh ;h;,,h,,;h,;h; ,,;.,,..,,.;,, ,;;:;,..,;:;;, ;:RRR:;;:RRR:; :R#R#R::R#R#R: ;:#R#:;;:#R#:; :R#R#R::R#R#R: ,;:r::,,::r:;, ,,;r;,;;,;r;,, ,.,r,:##:,r,., ,,,,;:##:;,,,, :;,,,;;;;,,,;: #:;,,,,,,,,;:# g#:;;::::;;:#g #tg#:rrrr:#gt# :#TtgTtTtgtT#:'''
+ART['tall_jaw']=''':#tTgtTtTgTt#: ,:#gt#gg#tg#:, ,,:#gggggg#:,, ,.,;:rRRr:;,., ;,,.,,rr,,.,,; ;;,,.,,r,.,,;; :;;,,,,,,,,;;: ;::;;;,,;;;::;'''
 INK.update({'d':'7a4c2e','D':'43290f','p':'94603b','M':'8d6b43'})
 def bone(name,point,parent='root',rot=(0,0,0)):
     b={'name':name,'pivot':list(point),'cubes':[]}
@@ -175,6 +178,30 @@ def skin(kind):
         for x,y in [(10,13),(13,14),(10,10)]:d.point((x,y),'#6b2a2a')
         d.line((9,12,10,12),'#0a070b');d.line((13,11,14,11),'#0a070b');d.line((13,12,14,12),'#7f6457');d.point((9,12),'#f7f3e8');d.point((14,11),'#f7f3e8')
         for i in range(9):d.line((29+i%3,20+i,31+i%2,20+i),'#241719')
+    if kind=='guest':
+        # A living man: tired, unshaven, with whites in his eyes. That is how he differs from the others.
+        patch(0,0,32,16,'3f2f22');patch(8,9,8,7,'b08c78');patch(0,8,8,8,'3f2f22')
+        for x in (2,3,4,5,6,17,18,19,20,21):d.line((x,11,x,14),'#a98573')
+        for x,n in zip(range(8,16),(2,1,2,1,1,3,1,2)):d.line((x,8,x,8+n-1),'#3a2a1e')
+        for x,y,q in [(9,12,'d9d4ca'),(10,12,'39503a'),(13,12,'39503a'),(14,12,'d9d4ca'),(9,11,'3a2a1e'),(10,11,'4a3728'),(13,11,'4a3728'),(14,11,'3a2a1e'),(9,13,'8d6a5e'),(10,13,'93705f'),(13,13,'93705f'),(14,13,'8d6a5e'),(11,13,'9c7866'),(12,13,'94705f'),(14,9,'8c3a34'),(14,10,'97483e')]:d.point((x,y),'#'+q)
+        # The beard of three weeks.
+        for x in range(8,16):
+            for y in (13,14,15):
+                if y>13 or x in (8,15):d.point((x,y),'#'+rng.choice(['4a3626','5a4431','6b513d','3f2d20']))
+        d.line((11,14,12,14),'#7a4a40')
+        for x,y in [(16,16)]:patch(x,y,24,16,'6a5238')
+        for x,y in [(40,16),(32,48)]:
+            patch(x,y,16,12,'6a5238');patch(x,y+12,16,4,'a98573');patch(x+8,y,4,4,'9a7768')
+            for q in range(y+4,y+12,2):d.line((x,q,x+15,q),'#5b4530')
+            d.line((x,y+11,x+15,y+11),'#4a3827')
+        # A knitted jersey, somebody else's scarf and a patch sewn on by a man.
+        for y in range(20,32,2):d.line((16,y,39,y),'#5b4530')
+        d.rectangle((16,20,39,21),'#7c2c2b');d.line((16,22,39,22),'#5e2022');d.rectangle((25,22,26,26),'#7c2c2b');d.line((25,24,26,24),'#94403a')
+        d.rectangle((21,26,23,28),'#7d7a5c')
+        for x,y in [(20,26),(24,27),(21,29),(23,25)]:d.point((x,y),'#cfc8ae')
+        for x,y in [(0,16),(16,48)]:
+            patch(x,y,16,14,'39424f');patch(x,y+11,16,5,'3a2a1f');d.line((x,y+11,x+15,y+11),'#5a4433')
+        d.rectangle((4,24,6,25),'#59503f')
     if kind=='faceless':
         patch(8,8,8,8,'ab9284')
         # Something is pressed against the skin from inside and shouts.
@@ -352,18 +379,46 @@ def porter():
     bone('jaw',(0,46,-1),'head')
     for i,k in SIDES:limb(i,k,6,39,14,14,3,'coat','dead',4,5)
     legs(2.6,23,11,3.2,'cloth','cloth','rot')
+def tall():
+    """Higher than the roof. Blind: he feels the world with his hands, and there is a lot of hand."""
+    bone('waist',(0,40,0));bone('body',(0,40,0),'waist',(9,0,0))
+    box(-3.4,38.6,-1.8,6.8,3.4,3.8,'dead');box(-2.1,41.6,-.6,4.2,9,2.6,'dead');box(-1.6,42,-1.1,3.2,8,.7,'gum')
+    box(-4.8,49.6,-2,9.6,9,4.4,'dead');box(-6,57.6,-2.6,12,4.6,5.2,'dead');cage(47.6,6,9.8,-2.4,.9,'dead')
+    for j in range(11):box(-.6,41+j*1.95,2.1,1.2,1.2,2+j%3*.8,'tooth',r=[-20,0,0])
+    # What is left of a shirt he has grown out of.
+    for i in range(7):box(-4.6+i*1.4,34.6-i%3*2.2,-2.1 if i%2 else 1.5,1.5,6+i%3*2.4,.8,'gown')
+    for i,_ in SIDES:box(i*5.2-.9,52,-2.4,1.8,9,5,'gown')
+    bone('neck',(0,61,-1),'body',(38,0,0));box(-1.4,60,-2.4,2.8,10.5,2.8,'dead')
+    for i,_ in SIDES:box(i*1.4-.3,60,-2.9,.6,9.6,.6,'gum')
+    for j in range(4):box(-.45,61.4+j*2.3,.2,.9,1,1.4,'tooth')
+    bone('head',(0,69.6,-1.4),'neck',(-44,0,6))
+    box(-3.5,70.6,-6.4,7,9,6.6,'dead','tall');box(-3,69.2,-5.8,6,1.8,5.4,'gum');box(-3.8,78.6,-6.6,7.6,2,7.4,'hair');box(-3.7,70.4,-.4,7.4,9.4,1.6,'hair')
+    for i,_ in SIDES:box(i*3.55-.2,71.6,-5.4,.4,8,2,'hair')
+    # The threads stick out.
+    for i,_ in SIDES:
+        for j in range(4):box(i*1.95-1.2+j*.75,74.2-j%2*.5,-6.75,.22,2.3+j%2*.7,.4,'black',r=[0,0,14-j*9])
+    for j in range(9):box(-2.95+j*.68,69.6+.3*(j%4==1)-.35*(j%3==0),-6.4,.5,1.8,.5,'tooth')
+    hair([(-3.9,80,15,.8,3),(-2.8,80.2,5,.6,8),(1.2,80.2,7,.6,-6),(2.9,80,19,.9,-3)],-6.9);hair([(-3.4,78,20,1.7,2),(-1.2,78,25,1.9,-1),(1.4,78,18,1.8,-3)],1.3)
+    bone('jaw',(0,70.6,-.8),'head');box(-3.2,66.6,-6.1,6.4,3.8,5.8,'dead','tall_jaw')
+    for j in range(8):box(-2.6+j*.68,69.8-.35*(j%3==1),-5.9,.5,1.7,.5,'tooth')
+    for i,k in SIDES:
+        limb(i,k,5.4,61.4,28,26,2.9,'dead','dead',5,5.2)
+        # Knuckles are worn down to the bone.
+        for j in range(5):box(i*6.85-.3,6.9,(j-2)*.95-.3,.6,.7,.6,'tooth')
+    legs(2.8,40,20,3.1,'dead','dead','bare')
+    for i,k in SIDES:box(i*2.8-1.75,29,-1.8,3.5,10,3.6,'cloth');next(b for b in bones if b['name']=='leg_'+k)['cubes'].append(bones[-1]['cubes'].pop())
 for name in names:
     # Whoever has joined later has dice of his own: the skins of the others stay as they were.
     dice=rng.getstate()
-    if name=='small':rng.seed(45)
+    if name in ('small','tall','guest'):rng.seed(45+('small','tall','guest').index(name))
     u=v=row=0;bones=[];wig=[];shared={};s=64 if name in human else 128
     im=Image.new('RGBA',(s,s));d=ImageDraw.Draw(im)
     bone('root',(0,0,0),parent=None)
-    person(name) if name in human else {'watcher':watcher,'crawler':crawler,'hollow':hollow,'porter':porter,'small':small}[name]()
+    person(name) if name in human else {'watcher':watcher,'crawler':crawler,'hollow':hollow,'porter':porter,'small':small,'tall':tall}[name]()
     if wig:bone('hair',next(b['pivot'] for b in bones if b['name']=='head'),'head');bones[-1]['cubes']=wig
-    save('RP/models/entity/'+name+'.geo.json',{'format_version':'1.12.0','minecraft:geometry':[{'description':{'identifier':'geometry.echo.'+name,'texture_width':s,'texture_height':s,'visible_bounds_width':7,'visible_bounds_height':7,'visible_bounds_offset':[0,1.7,0]},'bones':bones}]})
+    save('RP/models/entity/'+name+'.geo.json',{'format_version':'1.12.0','minecraft:geometry':[{'description':{'identifier':'geometry.echo.'+name,'texture_width':s,'texture_height':s,'visible_bounds_width':15 if name=='tall' else 10,'visible_bounds_height':14,'visible_bounds_offset':[0,1.2,0]},'bones':bones}]})
     im.save('RP/textures/entity/echo/'+name+'.png')
-    if name=='small':rng.setstate(dice)
+    if name in ('small','tall','guest'):rng.setstate(dice)
 # Hands and feet need finished skeletons, the list of clips needs finished movements.
 moves.perform()
 P=lambda k:f"query.property('echo:{k}')"
@@ -373,14 +428,14 @@ save('RP/entity/witness.entity.json',{'format_version':'1.10.0','minecraft:clien
     'textures':{k:'textures/entity/echo/'+k for k in names},'geometry':{k:'geometry.echo.'+k for k in names},
     'animations':{**{k:'animation.echo.'+k for k in moves.clips if not k.startswith('victim_')},**{k:'controller.animation.echo.'+k for k in ('gait','pose','quick')}},
     'scripts':{
-        'initialize':[f'variable.{k} = 0.0;' for k in ('look','turn','duck','hit','go','phase')]+['variable.free = 1.0;','variable.gaze = 1.0;','variable.aloft = 0.0;','variable.seed = math.random(0.0, 100.0);','variable.human = 1.0;','variable.beast = 0.0;','variable.watcher = 0.0;','variable.crawler = 0.0;','variable.hollow = 0.0;','variable.porter = 0.0;','variable.small = 0.0;','variable.step = 1.0;','variable.hip = 12.0;'],
+        'initialize':[f'variable.{k} = 0.0;' for k in ('look','turn','duck','hit','go','phase')]+['variable.free = 1.0;','variable.gaze = 1.0;','variable.aloft = 0.0;','variable.seed = math.random(0.0, 100.0);','variable.human = 1.0;','variable.beast = 0.0;','variable.watcher = 0.0;','variable.crawler = 0.0;','variable.hollow = 0.0;','variable.porter = 0.0;','variable.small = 0.0;','variable.tall = 0.0;','variable.step = 1.0;','variable.hip = 12.0;'],
         'pre_animation':[ease('look',P('look')+' - 60.0','9.0'),ease('turn',P('turn')+' - 90.0','5.0'),ease('duck',P('duck'),'10.0'),ease('hit',P('hit'),'16.0'),
             ease('go',f"math.min(1.0, {P('pace')} / 9.0)",'6.0'),
             # The step is counted from the real speed, so feet do not slide after a teleport.
             f"variable.phase = variable.phase + query.delta_time * {P('pace')} * 15.0;",
-            f"variable.human = ({P('form')} == 2) || ({P('form')} == 3) || ({P('form')} == 13);",'variable.beast = 1.0 - variable.human;',*moves.which,*moves.moods,
+            f"variable.human = ({P('form')} == 2) || ({P('form')} == 3) || ({P('form')} == 13) || ({P('form')} == 16);",'variable.beast = 1.0 - variable.human;',*moves.which,*moves.moods,
             # Height of the hips in pixels: crouching and sitting depend on the length of the legs.
-            f"variable.hip = 12.0 + 8.0 * ({P('form')} == 0) + 3.0 * ({P('form')} == 1) + 11.0 * ({P('form')} == 12) - 6.0 * ({P('form')} == 14);"],
+            f"variable.hip = 12.0 + 8.0 * ({P('form')} == 0) + 3.0 * ({P('form')} == 1) + 11.0 * ({P('form')} == 12) - 6.0 * ({P('form')} == 14) + 28.0 * ({P('form')} == 15);"],
         'animate':['gait','pose','quick',{'head':'variable.gaze'},'extra']},
     'render_controllers':[{'controller.render.echo':'variable.human > 0.5'},{'controller.render.echo_glow':'variable.human < 0.5'}]}}})
 form_of={k:slots.index(k) for k in names}

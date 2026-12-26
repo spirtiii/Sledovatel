@@ -123,7 +123,7 @@ def draw(faces,size,angle=-26,tilt=-8,scale=8.,ground=None,center=0.,light=1.):
 def load(name):
     geo=json.loads(Path(f'RP/models/entity/{name}.geo.json').read_text())['minecraft:geometry'][0]
     return geo,Image.open(f'RP/textures/entity/echo/{name}.png')
-SLOT={'watcher':0,'crawler':1,'fracture':2,'double':3,'hollow':11,'porter':12,'faceless':13,'small':14}
+SLOT={'watcher':0,'crawler':1,'fracture':2,'double':3,'hollow':11,'porter':12,'faceless':13,'small':14,'tall':15,'guest':16}
 NAME={v:k for k,v in SLOT.items()}
 @functools.lru_cache(None)
 def entity():
@@ -212,7 +212,7 @@ def frame(name,t=0.,pose='none',gait='idle',size=(150,190),scale=3.2,weight=1.,s
     return draw(mesh(geo,tex,static(name,t,pose,gait,since,weight,**pr)),size,scale=scale,**kw)
 def lowest(name,clip,t,pace=20):
     import moves
-    geo,tex=load(name);kind='_human' if name in ('double','fracture','faceless') else '_beast'
+    geo,tex=load(name);kind='_human' if name in ('double','fracture','faceless','guest') else '_beast'
     gait=clip.split('_')[0] in moves.gaits;first=[] if gait else ['idle'+kind]
     layers=[(moves.clips[k],t,1) for k in first+(['head'] if clip!='walk_beast' else [])+[clip]]
     f=mesh(geo,tex,sample(layers,env(t,form=SLOT[name],pace=pace if gait else 0)))

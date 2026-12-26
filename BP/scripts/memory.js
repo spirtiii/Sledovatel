@@ -38,6 +38,8 @@ export function fresh() {
         leaf: 0,
         called: 0,
         turn: 0,
+        lodger: 0,
+        lodged: 0,
     };
 }
 export function mind() {

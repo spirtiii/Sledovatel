@@ -1,6 +1,9 @@
 import { Player } from "@minecraft/server";
 import { happenings } from "./happenings.js";
 import { nights } from "./nights.js";
+import "./chase.js";
+import "./guest.js";
+import "./places.js";
 import { scares } from "./scares.js";
 import { dateOf, remove, rest, Run, today } from "./run.js";
 import { Ctx, Happening, scene } from "./stagecraft.js";

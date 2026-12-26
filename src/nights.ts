@@ -15,29 +15,29 @@ import { behindView, gaze } from "./stalking.js";
 // Long nights of 0.7. Nobody jumps out here at once: there is a sign, then time to understand it, then a choice.
 // Everything that is built for a scene is borrowed from the world, see loan.ts.
 export const nights: Happening[] = [];
-const late = (h: Happening) => void nights.push(h);
-const perm = (t: string, states?: Record<string, string | number | boolean>) => BlockPermutation.resolve("minecraft:" + t, states as never);
-const key = (v: V) => Math.floor(v.x) + " " + Math.floor(v.y) + " " + Math.floor(v.z);
-const yawOf = (x: number, z: number) => (-Math.atan2(x, z) * 180) / Math.PI;
-const four: [number, number][] = [
+export const late = (h: Happening) => void nights.push(h);
+export const perm = (t: string, states?: Record<string, string | number | boolean>) => BlockPermutation.resolve("minecraft:" + t, states as never);
+export const key = (v: V) => Math.floor(v.x) + " " + Math.floor(v.y) + " " + Math.floor(v.z);
+export const yawOf = (x: number, z: number) => (-Math.atan2(x, z) * 180) / Math.PI;
+export const four: [number, number][] = [
   [1, 0],
   [-1, 0],
   [0, 1],
   [0, -1],
 ];
-const doorway = (x: number, z: number): Record<string, string | number | boolean> => {
+export const doorway = (x: number, z: number): Record<string, string | number | boolean> => {
   // Older versions keep a number there, newer ones a word.
   const has = Object.keys(perm("spruce_door").getAllStates()).includes("minecraft:cardinal_direction");
   return has ? { "minecraft:cardinal_direction": x < 0 ? "west" : x > 0 ? "east" : z < 0 ? "north" : "south" } : { direction: x < 0 ? 0 : x > 0 ? 2 : z < 0 ? 1 : 3 };
 };
-const put = (c: Ctx, v: V, t: string | BlockPermutation) => {
+export const put = (c: Ctx, v: V, t: string | BlockPermutation) => {
   try {
     block(c.d, v)?.setPermutation(typeof t === "string" ? perm(t) : t);
   } catch {}
 };
 
 // He may appear only behind closed eyes. Without sharp effects they close slowly.
-function* wink(c: Ctx, sec: number): Script {
+export function* wink(c: Ctx, sec: number): Script {
   if (c.r.m.soft) black(c.p, 0.5, sec + 0.3, 0.8);
   else blink(c.p, false, sec);
   yield c.r.m.soft ? 3 : 2;
@@ -46,7 +46,7 @@ function* wink(c: Ctx, sec: number): Script {
 // ─── Somebody walks through the rooms ─────────────────────────────────────────────────────────────────────
 
 // Every place one can walk to from here, with the length of the way. Closed doors are open for whoever may open them.
-function* rooms(c: Ctx, from: V, box: Box, doors: boolean, limit = 700, out?: { gap?: V }): Generator<void, { v: V; n: number }[], void> {
+export function* rooms(c: Ctx, from: V, box: Box, doors: boolean, limit = 700, out?: { gap?: V }): Generator<void, { v: V; n: number }[], void> {
   const start = floor(from),
     seen = new Map<string, { v: V; n: number }>([[key(start), { v: start, n: 0 }]]),
     list = [...seen.values()];
@@ -85,7 +85,7 @@ function* rooms(c: Ctx, from: V, box: Box, doors: boolean, limit = 700, out?: { 
   return list;
 }
 // The whole of a slow count at once, for scenes which can wait for it.
-const all = <T>(g: Generator<unknown, T, void>) => {
+export const all = <T>(g: Generator<unknown, T, void>) => {
   for (;;) {
     const s = g.next();
     if (s.done) return s.value;
@@ -93,7 +93,7 @@ const all = <T>(g: Generator<unknown, T, void>) => {
 };
 type Prowl = { places: V[]; walk: number; run: number; sees: number; over: () => boolean; lost?: () => void };
 // Goes from place to place and listens. True: he has caught up with the player.
-function* prowl(c: Ctx, e: Entity, o: Prowl): Generator<number, boolean, void> {
+export function* prowl(c: Ctx, e: Entity, o: Prowl): Generator<number, boolean, void> {
   const { p, r } = c;
   let goal: V | undefined,
     was = p.location,
@@ -146,9 +146,9 @@ function* prowl(c: Ctx, e: Entity, o: Prowl): Generator<number, boolean, void> {
 
 // ─── In somebody else's bed ───────────────────────────────────────────────────────────────────────────────
 
-type Berth = { head: V; x: number; z: number };
+export type Berth = { head: V; x: number; z: number };
 // All beds around with a free place above them.
-function berths(c: Ctx, near: V, wide: number, high = 4) {
+export function berths(c: Ctx, near: V, wide: number, high = 4) {
   const out: Berth[] = [];
   for (const v of locate(c.d, "bed", near, wide, high)) {
     const b = block(c.d, v);
@@ -163,15 +163,15 @@ function berths(c: Ctx, near: V, wide: number, high = 4) {
   }
   return out;
 }
-const mattress = (b: Berth) => add(b.head, b.x * 0.5, 0.5625, b.z * 0.5);
-function tuck(c: Ctx, form: number, b: Berth, extra = false) {
+export const mattress = (b: Berth) => add(b.head, b.x * 0.5, 0.5625, b.z * 0.5);
+export function tuck(c: Ctx, form: number, b: Berth, extra = false) {
   const e = extra ? also(c, form, mattress(b)) : enter(c, form, mattress(b));
   e.setRotation({ x: 0, y: yawOf(b.x, b.z) });
   pose(e, "tucked", 400);
   return e;
 }
 // Lies there until somebody comes too close. Whoever leaves the room is left alone.
-function* sleeper(c: Ctx, e: Entity, b: Berth, max: number, known: boolean): Generator<number, "gone" | "left" | "end", void> {
+export function* sleeper(c: Ctx, e: Entity, b: Berth, max: number, known: boolean): Generator<number, "gone" | "left" | "end", void> {
   const { p, r } = c,
     at = mattress(b),
     far = () => dist(p.location, at),
@@ -641,7 +641,7 @@ late({
 
 // ─── A room under the floor ───────────────────────────────────────────────────────────────────────────────
 
-const furniture = /(crafting_table|furnace|smoker|chest|barrel|loom|smithing_table|cartography_table|fletching_table|stonecutter|grindstone|composter|cauldron|noteblock|jukebox|flower_pot|_wool|hay_block|bee_nest|bookshelf|enchanting_table|anvil)$/;
+export const furniture = /(crafting_table|furnace|smoker|chest|barrel|loom|smithing_table|cartography_table|fletching_table|stonecutter|grindstone|composter|cauldron|noteblock|jukebox|flower_pot|_wool|hay_block|bee_nest|bookshelf|enchanting_table|anvil)$/;
 // A piece of floor with untouched ground below: seven blocks across and six deep.
 function pit(c: Ctx, home: Box): V | undefined {
   const eye = c.p.getHeadLocation(),
@@ -815,7 +815,7 @@ late({
 
 const shell = 3;
 // As high as the world allows, above the same place: those chunks are loaded already.
-function sky(home: Box): V | undefined {
+export function sky(home: Box): V | undefined {
   const y = 316 - (home.b.y - home.a.y) - 2;
   return y - home.b.y > 24 ? { x: home.a.x, y, z: home.a.z } : undefined;
 }
@@ -1033,7 +1033,7 @@ late({
 
 // ─── The siege ────────────────────────────────────────────────────────────────────────────────────────────
 
-const nightfall = (since = 0) => {
+export const nightfall = (since = 0) => {
   // Somebody has stopped the clock: then the night is as long as three minutes.
   if (since > 900 && !world.gameRules.doDayLightCycle) return false;
   const t = world.getTimeOfDay();
@@ -1054,9 +1054,9 @@ function around(c: Ctx, { a, b }: Box) {
   }
   return out;
 }
-type Gate = { at: V; x: number; z: number; sill: V };
+export type Gate = { at: V; x: number; z: number; sill: V };
 // Wooden doors in the outer walls.
-function gates(c: Ctx, home: Box) {
+export function gates(c: Ctx, home: Box) {
   const out: Gate[] = [];
   for (const v of locate(c.d, "door", mid(home), 13, 9)) {
     if (!inside(home, v, -2) || block(c.d, v)?.permutation.getState("upper_block_bit")) continue;
@@ -1074,7 +1074,7 @@ function gates(c: Ctx, home: Box) {
 }
 const fitsAt = (c: Ctx, v: V) => passes(c.d, v) && passes(c.d, add(v, 0, 1));
 // Glass in the outer walls with somebody's height of ground below it on the outside.
-function panes(c: Ctx, home: Box) {
+export function panes(c: Ctx, home: Box) {
   const out: { v: V; stand: V }[] = [];
   for (const v of locate(c.d, "glass", mid(home), 13, 9)) {
     const wall = four.filter(([x, z]) => (x < 0 ? v.x === home.a.x : x > 0 ? v.x === home.b.x : z < 0 ? v.z === home.a.z : v.z === home.b.z));

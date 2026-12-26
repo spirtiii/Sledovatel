@@ -277,6 +277,71 @@
     }
    ]
   },
+  "echo.cough": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/cough1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/cough2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/cough3",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.gasp": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/gasp1",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.creak": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/creak1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/creak2",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.stomp": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/stomp1",
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "echo.groan": {
+   "category": "hostile",
+   "sounds": [
+    {
+     "name": "sounds/echo/groan1",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/groan2",
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/echo/groan3",
+     "load_on_low_memory": true
+    }
+   ]
+  },
   "echo.drone": {
    "category": "hostile",
    "sounds": [

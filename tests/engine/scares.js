@@ -33,7 +33,8 @@ export function watchCamera(p) {
   };
   const who = (c) => { for (const q of world.getAllPlayers()) if (q.camera === c) return film.get(q.id); return [...film.values()][0]; };
   const ok = [
-    wrap(cam, "setCamera", (c, a) => who(c)?.shots.push({ ...a[1], preset: a[0] })),
+    // Looked at right away: a room which was there for one scene is stone again when the scene is over.
+    wrap(cam, "setCamera", (c, a) => { const l = a[1]?.location, b = l && cell(over(), l); who(c)?.shots.push({ ...a[1], preset: a[0], in: l && !b?.pass && !/bed/.test(block(over(), l)?.typeId) ? String(block(over(), l)?.typeId) : undefined }); }),
     wrap(cam, "fade", (c, a) => who(c)?.fades.push(a[0].fadeTime.fadeInTime)),
     wrap(cam, "clear", (c) => { const f = who(c); if (f) f.clears++; }),
     wrap(me, "playSound", (q, a) => film.get(q.id)?.heard.push([a[0], system.currentTick])),
@@ -255,7 +256,7 @@ export async function one(p, o, name, opt, table = cases) {
   if (r.undo.length) odd.push("undo " + r.undo.length);
   if (changes.length) odd.push("blocks: " + changes.slice(0, 3).join("; "));
   for (const f of ["resistance", "night_vision"]) if (!k.died && p.getEffect(f)) odd.push(f + " stays");
-  for (const q of rec.shots) { const b = cell(d, q.location); if (!b?.pass && !/bed/.test(block(d, q.location)?.typeId)) odd.push("camera inside " + block(d, q.location)?.typeId); }
+  for (const q of rec.shots) if (q.in) odd.push("camera inside " + q.in);
   if (opt.includes("soft") && (rec.shakes || rec.fades.some((t) => t < 0.4))) odd.push("effects in the soft mode: shakes " + rec.shakes + " fades " + rec.fades);
   if (!opt.includes("hard") && k.died && !c.deadly) odd.push("killed on the calm setting");
   if (k.pop && !c.sudden) odd.push("appeared before the eyes at " + k.pop);

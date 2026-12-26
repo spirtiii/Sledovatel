@@ -29,6 +29,8 @@ export const forms = [
     [12, "Привратник"],
     [13, "Безликий"],
     [14, "Маленький"],
+    [15, "Высокий"],
+    [16, "Гриша"],
 ];
 export const poseNames = {
     none: "стоит", peek_left: "выглядывает слева", peek_right: "выглядывает справа", tilt: "наклоняет голову", snap: "дёргает головой", listen: "слушает", scan: "осматривает",
@@ -41,9 +43,10 @@ export const poseNames = {
     peek_down: "свесился сверху", climb_over: "переваливается через край", burst: "влетает в дверь", grab: "хватает", crush: "сдавливает голову", neck: "сворачивает шею", maul: "валит с ног", pull: "тащит за собой",
     reach_up: "рука из пола", mount: "сидит на груди", lean: "нависает", whip: "резко оборачивается", smile: "улыбка", twitch: "дёргается", sway: "качается", crawl_out: "вылезает", headless: "голова в руках", rage: "ярость",
     hoist: "утаскивает в потолок", drown: "топит", under: "тянет под кровать", tucked: "спит в чужой кровати", sit_up: "садится в кровати", hunch: "сидит за спиной в лодке", collapse: "падает, как тряпичный", hand_up: "держит за руку", rattle: "дёргает ручку двери", peep: "заглядывает в низкое окно",
+    kneel: "лицо во всё окно", grope: "шарит рукой в окне", hark: "рука слушает", snatch: "тащит в окно", loom: "согнулся пополам", asleep: "спит лицом к стене", wedged: "сидит в шкафу", pound: "ломает дверь", warm: "греет руки", doze: "клюёт носом",
 };
 const gaitNames = {
-    idle: "дышит", walk: "идёт", run: "бежит", sneak: "крадётся", crawl: "ползёт", climb: "лезет по лестнице", swim: "плывёт", rush: "несётся на тебя", wall: "по стене", ceiling: "по потолку", stalk: "подкрадывается", jump: "прыгает", skip: "бежит вприпрыжку",
+    idle: "дышит", walk: "идёт", run: "бежит", sneak: "крадётся", crawl: "ползёт", climb: "лезет по лестнице", swim: "плывёт", rush: "несётся на тебя", wall: "по стене", ceiling: "по потолку", stalk: "подкрадывается", jump: "прыгает", skip: "бежит вприпрыжку", heron: "переставляет длинные ноги",
 };
 // Clinging needs a ceiling, so these are shown one block under the beam above the stage.
 const upside = new Set(["cling", "cling_stare", "peek_down", "ceiling"]);
@@ -55,7 +58,7 @@ const acts = [
 export const stage = v(0.5, G + 2, -37.5);
 const beam = 5;
 const show = { form: 3, act: 0, loop: false, left: 0 };
-const exhibits = forms.map(([n, name], i) => ({ form: n, at: v(-46.5 + i * 4, G + 1, -4.5), yaw: 0, step: i, name }));
+const exhibits = forms.map(([n, name], i) => ({ form: n, at: v(-54.5 + i * 4, G + 1, -4.5), yaw: 0, step: i, name }));
 let figure;
 function place(n, at, yaw, name) {
     const e = world.getDimension("overworld").spawnEntity(id, at);
@@ -153,6 +156,14 @@ const tips = {
     small_one: "Он зовёт поиграть. Иди за ним — или стой.",
     your_body: "Здесь ты умер. Вещи лежат за спиной, в лесу.",
     passenger: "Плыви. И не оглядывайся. Или оглянись.",
+    escape: "Беги к огоньку, потом к следующему. Последний — костёр, там спасение.",
+    tall_one: "Слушай шаги. Когда рука влезет в окно — стой и не шевелись.",
+    survivor: "Сосчитай удары. Открой ему или напиши «нет». Внутри с ним можно говорить в чате.",
+    tenant: "Иди на стрелку. Внутри есть люк. Говорят, там кто-то спит стоя.",
+    music: "Он качается, пока играет пластинка. Замолчит — нажми на проигрыватель.",
+    mine_bedroom: "Копай там, где слышно дыхание. Кто спит — того не трогай.",
+    stairs: "Вниз не кончится. Поднимись на несколько ступеней.",
+    taken_place: "Твоё укрытие — шкаф за спиной. Подойди и посмотри на щель. Потом отойди.",
 };
 // Puts the player where the scene looks best, then starts it like the diary does.
 export function scenery(event, at, yaw, prepare) {
@@ -213,6 +224,21 @@ const fell = (p, r) => {
     for (const s of ["bread", "stone_sword", "torch"])
         d.spawnItem(new ItemStack("minecraft:" + s, 1), add(grave, Math.random() - 0.5, 0.4, Math.random() - 0.5)).clearVelocity();
     r.fallen = { p: grave, at: r.now };
+};
+// Every evening of the one who knocks can be seen at once, not after a week.
+const lodging = (n) => (p, r) => {
+    own(p, r);
+    r.m.lodger = n;
+};
+// There are no stairs on the map: the scene is told that the player has just gone down.
+const falling = (p, r) => {
+    r.slope = { x: -1, z: 0, top: p.location, at: inCave };
+};
+// The closet in the yard, where the player "has always hidden".
+export const closet = v(-15, G, 30);
+const hidden = (_, r) => {
+    r.k.spots = r.k.spots.filter((s) => s.k !== "hide" || dist(s.p, closet) > 3);
+    r.k.spots.push({ k: "hide", p: add(closet, 0.5, 0, 0.5), n: 5, d: today() });
 };
 const embark = (p) => {
     const d = p.dimension;
@@ -282,7 +308,7 @@ function law(p, r) {
 const soundRow = (title, name) => [title, (p, r) => sting(p, r.m.soft, name, add(p.location, 0, 0, 3))];
 export const zones = [
     { id: "hub", title: "Площадь", about: "Кнопка переносит к залу. Кнопка «Площадь» в каждом зале возвращает сюда.", at: v(0.5, G, 7.5), yaw: 180, rows: [] },
-    { id: "forms", title: "Кто он", about: "Восемь обличий", at: v(-32.5, G, 3.5), yaw: 180, rows: [] },
+    { id: "forms", title: "Кто он", about: "Десять обличий", at: v(-32.5, G, 3.5), yaw: 180, rows: [] },
     {
         id: "stage",
         title: "Все анимации",
@@ -358,6 +384,25 @@ zones.push({
         ["Маленький", scenery("small_one", inWood, 180)],
         ["Твоё тело", scenery("your_body", inWood, 0, fell)],
         ["Пассажир", scenery("passenger", v(pond.x + 0.5, G, pond.z + 0.5), 180, embark)],
+    ],
+}, {
+    id: "guests",
+    title: "Новое в 0.8",
+    about: "Побег, Высокий, гость",
+    at: v(11.5, G, 41.5),
+    yaw: 180,
+    panel: v(2, G + 1, 38),
+    rows: [
+        ["Побег", scenery("escape", v(84.5, G, 2.5), -90)],
+        ["Высокий", scenery("tall_one", inHouse, 0, own)],
+        ["Гость ночь 1", scenery("survivor", inHouse, 0, lodging(0))],
+        ["Гость ночь 2", scenery("survivor", inHouse, 0, lodging(1))],
+        ["Гость ночь 3", scenery("survivor", inHouse, 0, lodging(2))],
+        ["Дом жильца", scenery("tenant", v(96.5, G, 2.5), -90)],
+        ["Пластинка", scenery("music", inHouse, 0, own)],
+        ["Спальня в шахте", scenery("mine_bedroom", inCave, 0)],
+        ["Лестница", scenery("stairs", inCave, 90, falling)],
+        ["Шкаф занят", scenery("taken_place", inYard, 180, hidden)],
     ],
 }, {
     id: "cave",

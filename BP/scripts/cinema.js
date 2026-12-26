@@ -2,7 +2,7 @@ import { EasingType, EntityDamageCause, GameMode, InputPermissionCategory, syste
 import { darkness, sting, tremble } from "./atmosphere.js";
 import { cell, passes, sees, surface } from "./cells.js";
 import { add, block, dist, floor } from "./house.js";
-import { ahead, face, form, halt, pose, slide, style, whip, yawTo as yawOf } from "./motion.js";
+import { ahead, face, form, halt, pose, posing, slide, style, whip, yawTo as yawOf } from "./motion.js";
 export { whip, yawOf };
 import { once, victim } from "./poses.js";
 import { hint, rest, save, sessions, sound } from "./run.js";
@@ -253,10 +253,17 @@ export function* seize(c, e, kind, o = {}) {
     // A child does not lift anybody. He climbs on top.
     if (small(e))
         kind = "maul";
-    if (kind === "hoist" || kind === "drown" || kind === "under") {
-        const alive = yield* { hoist, drown, under: swallow }[kind](c, e, o.lethal ?? true);
+    // The highest one knows only one way: to reach out and take his hand back.
+    if (lofty(e))
+        kind = "snatch";
+    else if (kind === "snatch")
+        kind = "crush";
+    if (kind === "hoist" || kind === "drown" || kind === "under" || kind === "snatch") {
+        const alive = yield* { hoist, drown, under: swallow, snatch }[kind](c, e, o.lethal ?? true);
         if (alive !== undefined)
             return alive;
+        if (lofty(e))
+            form(e, 0);
         kind = "crush";
     }
     // Whatever he was in the middle of, a jump included.
@@ -333,6 +340,7 @@ export function* seize(c, e, kind, o = {}) {
 }
 // ─── Up, down and under ───────────────────────────────────────────────────────────────────────────────────
 const small = (e) => e.typeId === "echo:witness" && e.getProperty("echo:form") === 14;
+const lofty = (e) => e.typeId === "echo:witness" && e.getProperty("echo:form") === 15;
 const heading = (yaw) => ({ x: -Math.sin((yaw * Math.PI) / 180), z: Math.cos((yaw * Math.PI) / 180) });
 // A place for the camera around a point: turns are counted from the given yaw, the first one that is free is taken.
 function post(c, mid, yaw, turns, up = 0.2, wet = false) {
@@ -560,10 +568,66 @@ function* swallow(c, e, lethal) {
     }
     return yield* after(c, e, stop, lethal, stand);
 }
+// Through a window. The wall is one and a half blocks in front of him, the hand closes almost five blocks away:
+// those are PANE, OUT and PREY of acts.py. If he is already at a window, the player is put opposite it.
+export const arm = 4.9;
+function* snatch(c, e, lethal) {
+    const { p, r } = c, soft = r.m.soft, kneels = ["kneel", "grope", "hark"].includes(posing(e));
+    let yaw = kneels ? e.getRotation().y : yawOf(e.location, p.location), he = e.location, at = he;
+    const free = (v) => [0.1, 1.1].every((y) => passes(c.d, add(v, 0, y)));
+    if (kneels) {
+        const f = heading(yaw), v = add(he, f.x * arm, 0, f.z * arm), h = [0, -1, 1].map((y) => ({ y, h: surface((q) => cell(c.d, q), floor(add(v, 0, y + 0.1))) })).find((q) => q.h !== undefined);
+        if (!h)
+            return;
+        at = { ...v, y: Math.floor(v.y + h.y + 0.1) + h.h };
+    }
+    else {
+        // In the open he comes to the right distance himself.
+        at = p.location;
+        const t = [0, 20, -20, 45, -45, 75, -75, 110, -110, 180].find((q) => {
+            const f = heading(yaw + q);
+            return [1.2, 2.2, 3.2, 4.2, arm].every((k) => free(add(at, -f.x * k, 0.2, -f.z * k)));
+        });
+        if (t === undefined)
+            return;
+        yaw += t;
+        he = add(at, -heading(yaw).x * arm, 0, -heading(yaw).z * arm);
+    }
+    yield* cut(c, e);
+    const f = heading(yaw);
+    p.teleport(at, { rotation: { x: 0, y: yaw + 180 } });
+    e.teleport(he);
+    ahead(e);
+    e.setRotation({ x: 0, y: yaw });
+    pose(e, "snatch");
+    suffer(p, "snatch");
+    sting(p, soft, "snatch", add(at, -f.x * 1.5, 1, -f.z * 1.5));
+    glow(c, floor(add(at, f.x * 0.6, 1, f.z * 0.6)));
+    // From behind and from the side: the hole in the wall has to be in the picture.
+    const mid = add(at, -f.x * 1.1, 1.1, -f.z * 1.1), eye = post(c, add(at, 0, 1.2), yaw, [38, -38, 60, -60, 18, -18, 85, -85, 110, -110], 0.35), stop = lift(c, undefined, at, yaw + 180, () => 0);
+    if (eye)
+        shot(p, eye, mid);
+    else
+        p.camera.clear();
+    for (let i = 1; i <= 14; i++) {
+        yield 1;
+        if (!eye || soft)
+            continue;
+        if (i === 3)
+            shot(p, add(eye, (mid.x - eye.x) * 0.2, 0, (mid.z - eye.z) * 0.2), add(at, -f.x * 2, 1.2, -f.z * 2), 1.7);
+        if (i === 5 || i === 8 || i === 12)
+            tremble(p, false, 0.45, 0.25);
+        if (i === 13)
+            shot(p, eye, add(at, -f.x * 2.6, 1.5, -f.z * 2.6), 0.35, EasingType.OutCubic);
+    }
+    return yield* after(c, e, stop, lethal, at);
+}
 // What this place is good for. Whoever is caught in the same house twice is not caught twice in the same way.
 export function manner(c, e) {
     if (small(e))
         return "maul";
+    if (lofty(e))
+        return "snatch";
     const v = c.p.location, ways = ["crush", "crush", "neck", "neck"];
     if (depth(c, v) >= 1)
         return "drown";

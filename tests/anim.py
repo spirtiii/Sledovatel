@@ -94,14 +94,16 @@ def files():
 # These go into the ground on purpose or are pressed flat. The number is how deep, in pixels.
 UNDER = {'rise': 99, 'sink': 99, 'reach_up': 99, 'melt': 99, 'climb': 99, 'climb_over': 99, 'swim': 99, 'flicker': 4, 'drop': 14,
          # Below the feet there is water, the floor under a bed, a mattress, the bottom of a boat. Whoever has collapsed lies with the chin in the grass.
-         'drown': 99, 'under': 99, 'tucked': 9, 'sit_up': 9, 'hunch': 10.5, 'collapse': 6}
+         'drown': 99, 'under': 99, 'tucked': 9, 'sit_up': 9, 'hunch': 10.5, 'collapse': 6, 'asleep': 9, 'wedged': 3}
 # Legs of half the length and a head of the full size: every step and every ceiling is a little closer.
-SLACK = {'small': (.4, 1.6)}
+SLACK = {'small': (.4, 1.6), 'tall': (.9, 0)}
+# Arms and legs half as long again: the same turn moves the tips farther.
+LONG = {'tall': 1.7}
 # Held on to a ceiling one block above: palms and soles touch it, nothing else goes in.
 ABOVE = {'cling': 16, 'cling_stare': 16, 'ceiling': 16, 'peek_down': 16}
 # Jerks on purpose: pixels in one frame of 1/60 s. Everything else has to be under LIMIT.
 LIMIT = 7.
-JERK = {'collapse': 12, 'snap': 30, 'scream': 14, 'lunge': 14, 'flicker': 60, 'spasm': 30, 'laugh': 12, 'whip': 26, 'neck': 22, 'crush': 16, 'maul': 28, 'place': 9, 'grab': 14, 'rage': 21, 'burst': 16, 'leap': 16, 'land': 16, 'drop': 16, 'twitch': 18, 'headless': 16, 'peek_down': 16, 'cling_stare': 12, 'crawl_out': 18, 'jump': 14, 'rush': 14, 'run': 14, 'reach_up': 16, 'broken': 9, 'climb_over': 14, 'mount': 12, 'lean': 12, 'smile': 9, 'melt': 20, 'clap': 9, 'mine': 12, 'wave': 9, 'knock': 9, 'swing': 9}
+JERK = {'collapse': 12, 'snap': 30, 'scream': 14, 'lunge': 14, 'flicker': 60, 'spasm': 30, 'laugh': 12, 'whip': 26, 'neck': 22, 'crush': 16, 'maul': 28, 'place': 9, 'grab': 14, 'rage': 21, 'burst': 16, 'leap': 16, 'land': 16, 'drop': 16, 'twitch': 18, 'headless': 16, 'peek_down': 16, 'cling_stare': 12, 'crawl_out': 18, 'jump': 14, 'rush': 14, 'run': 14, 'reach_up': 16, 'broken': 9, 'climb_over': 14, 'mount': 12, 'lean': 12, 'smile': 9, 'melt': 20, 'clap': 9, 'mine': 12, 'wave': 9, 'knock': 9, 'swing': 9, 'pound': 9}
 def corners(rig, name, pose):
     W = view.skeleton(rig.geo, pose);out = {}
     for b, q in rig.corners().items():
@@ -109,8 +111,17 @@ def corners(rig, name, pose):
         if abs(np.linalg.det(m[:3, :3])) < 1e-4:continue
         out[b] = (q @ m[:3, :3].T + m[:3, 3]) * F
     return out
+def bounds(form):
+    d = json.loads(Path(f'RP/models/entity/{form}.geo.json').read_text())['minecraft:geometry'][0]['description'];return d['visible_bounds_width'], d['visible_bounds_height'], d['visible_bounds_offset'][1]
 def loops(k):
-    c = view.built();n = next(x for x in (k, k + '_human', k + '_beast') if x in c);return c[n].get('loop') is True, c[n].get('animation_length'), 'anim_time_update' in c[n]
+    c = view.built();n = next(x for x in (k, k + '_human', k + '_beast', k + '_tall') if x in c);return c[n].get('loop') is True, c[n].get('animation_length'), 'anim_time_update' in c[n]
+def has(form, k):
+    """The highest body has only what he needs, see TALL in acts.py."""
+    c = view.built();kinds = ('human', 'beast') if KEY[form] == 'human' else ('beast', KEY[form])
+    if form == 'tall':return k in c and k not in SMALL or k + '_tall' in c or k + '_beast' in c and not any(k + '_' + b in c for b in BODIES)
+    return k in c or any(k + '_' + b in c for b in ('human',) if KEY[form] == 'human') or any(k + '_' + b in c for b in ('beast', KEY[form]) if KEY[form] != 'human')
+# Poses drawn for bodies of an ordinary height, `compact` in src/poses.ts keeps the highest one away from them.
+SMALL = set(re.findall(r'"(\w+)"', re.search(r'const compact = new Set<Pose>\(\[(.*?)\]\)', Path('src/poses.ts').read_text(), re.S)[1] + re.search(r'const grown = new Set<Pose>\(\[(.*?)\]\)', Path('src/poses.ts').read_text(), re.S)[1]))
 def play(job):
     """One movement on one body: list of complaints and the numbers for the table."""
     form, k = job;rig = Rig(KEY[form]);rig.geo = view.load(form)[0];gait = k in moves.gaits;out = [];loop, long, phased = loops(k)
@@ -119,13 +130,13 @@ def play(job):
         # One full cycle (or two for the rush) at the speed of an ordinary walk or of a real rush.
         pace = {'rush': 62, 'run': 40, 'jump': 40, 'stalk': 14}.get(k, 20);span = 2.4 if k != 'jump' else .9
     if k == 'idle':pace = 0;span = 8.
-    n = int(span * FPS);low, high, fast, when = 9e9, -9e9, 0., 0.;last = None;who = ['', '', ''];touch = [];still = 3 if k in ('idle', 'smile', 'mount', 'lean', 'twitch', 'reach_up') and k not in ('twitch',) else 1
+    n = int(span * FPS);low, high, fast, when = 9e9, -9e9, 0., 0.;last = None;who = ['', '', ''];wide = 0.;touch = [];still = 3 if k in ('idle', 'smile', 'mount', 'lean', 'twitch', 'reach_up') and k not in ('twitch',) else 1
     for i in range(0, n + 1):
         t = i / FPS;args = dict(gait=k, pace=pace) if gait else dict(pose=k)
         if i % still and k in ('idle', 'smile'):continue
         P = corners(rig, form, view.static(form, t, **args));A = np.concatenate(list(P.values()))
         if not np.isfinite(A).all():out.append(f'{k} {form} {t:.2f}: не число');break
-        lo, hi = A[:, 1].min(), A[:, 1].max()
+        lo, hi = A[:, 1].min(), A[:, 1].max();wide = max(wide, float(np.hypot(A[:, 0], A[:, 2]).max()))
         name = lambda y:next(b for b, q in P.items() if (q[:, 1] == y).any()) + f', {t:.2f} с'
         if lo < low and (t > .12 or k not in ('land', 'drop')):low, who[0] = lo, name(lo)
         if hi > high:high, who[1] = hi, name(hi)
@@ -141,9 +152,12 @@ def play(job):
             tips = [P[b][:, 1].max() for b in (('hand_r', 'hand_l') if KEY[form] != 'human' else ('fore_r', 'fore_l')) + ('shin_r', 'shin_l')];touch.append(tips)
         if k in ('wall',):touch.append([-P[b][:, 2].min() for b in (('hand_r', 'hand_l') if KEY[form] != 'human' else ('fore_r', 'fore_l')) + ('shin_r', 'shin_l')])
     if low < -1.5 - SLACK.get(form, (0, 0))[0] and k not in UNDER and k not in ABOVE or low < -UNDER.get(k, 99):out.append(f'{k} {form}: под полом на {-low:.1f} px ({who[0]})')
+    # The game draws a body only while this box is on the screen: a hand outside of it disappears at the edge of the view.
+    w, h, mid = bounds(form)
+    if wide > w * 8 or high > (mid + h / 2) * 16 or low < (mid - h / 2) * 16:out.append(f'{k} {form}: выходит из видимой рамки, вбок {wide / 16:.1f} из {w / 2:.1f}, по высоте {low / 16:.1f}–{high / 16:.1f} из {mid - h / 2:.1f}–{mid + h / 2:.1f}')
     if k in ABOVE and high > ABOVE[k] + 2. + SLACK.get(form, (0, 0))[1]:out.append(f'{k} {form}: в потолке на {high - ABOVE[k]:.1f} px ({who[1]})')
     if k in ('sit', 'rock', 'squat', 'crawl', 'lie', 'bridge', 'land') and low > 2.:out.append(f'{k} {form}: висит над полом на {low:.1f} px')
-    if fast > JERK.get(k, LIMIT):out.append(f'{k} {form}: скачок {fast:.1f} px за кадр на {when:.2f} с ({who[2]})')
+    if fast > JERK.get(k, LIMIT) * LONG.get(form, 1):out.append(f'{k} {form}: скачок {fast:.1f} px за кадр на {when:.2f} с ({who[2]})')
     if touch:
         T = np.array(touch);want = 16. if k in ABOVE else 8.
         # On the move two of four hold, at rest all of them.
@@ -180,11 +194,11 @@ PLANS = [
     [('ползёт', dict(gait=G('ceiling'), pace=20, pose=0), .6, 12), ('висит', dict(gait=0, pace=0, pose=P('cling')), .8, 14), ('ползёт дальше', dict(gait=G('ceiling'), pace=20, pose=0), .5, 14), ('замер', dict(pose=P('cling')), .5, 14), ('смотрит', dict(gait=0, pace=0, pose=P('cling_stare'), look=110), 3.6, 28), ('падает', dict(pose=P('drop')), .5, 20), ('приземлился', dict(pose=P('land')), 1.3, 75), ('бежит', dict(pose=0, gait=G('rush'), pace=62), .8, 20)]]
 def main(names):
     t0 = time.time();n = files();seams();print(f'{"✘" if bad else "✔"} файлы: {n} анимаций, схема, molang, ссылки, швы');rows = [];first = len(bad)
-    jobs = [(f, k) for k in (names or moves.poses[1:] + moves.gaits) for f in FORMS if not (KEY[f] == 'human' and f != 'double' and k not in ('crawl', 'sit', 'lie'))]
+    jobs = [(f, k) for k in (names or moves.poses[1:] + moves.gaits) for f in FORMS if has(f, k) and not (KEY[f] == 'human' and f != 'double' and k not in ('crawl', 'sit', 'lie'))]
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         for out, row in pool.map(play, jobs, chunksize=4):bad.extend(out);rows.append(row)
         if not names:
-            for out in pool.map(chain, [(f, p) for p in PLANS for f in FORMS if f not in ('fracture', 'faceless')]):bad.extend(out)
+            for out in pool.map(chain, [(f, p) for p in PLANS for f in FORMS if f not in ('fracture', 'faceless', 'guest', 'tall')]):bad.extend(out)
     print(f'{"✘" if len(bad) > first else "✔"} движения: {len(rows)} на {len(FORMS)} телах, пол, потолок, рывки, сцепки')
     if '-v' in sys.argv:
         for k in dict.fromkeys(r[0] for r in rows):

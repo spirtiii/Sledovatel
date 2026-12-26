@@ -123,6 +123,9 @@ export type Diary = {
   leaf: number;
   called: number;
   turn: number;
+  // 0.8. How many nights the one who knocks has spent here, and the day of his last visit.
+  lodger: number;
+  lodged: number;
 };
 export function fresh(): Diary {
   return {
@@ -163,6 +166,8 @@ export function fresh(): Diary {
     leaf: 0,
     called: 0,
     turn: 0,
+    lodger: 0,
+    lodged: 0,
   };
 }
 export function mind(): Mind {

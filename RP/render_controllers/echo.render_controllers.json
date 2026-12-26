@@ -19,7 +19,9 @@
             "Geometry.hollow",
             "Geometry.porter",
             "Geometry.faceless",
-            "Geometry.small"
+            "Geometry.small",
+            "Geometry.tall",
+            "Geometry.guest"
           ]
         },
         "textures": {
@@ -38,7 +40,9 @@
             "Texture.hollow",
             "Texture.porter",
             "Texture.faceless",
-            "Texture.small"
+            "Texture.small",
+            "Texture.tall",
+            "Texture.guest"
           ]
         }
       },
@@ -70,7 +74,9 @@
             "Geometry.hollow",
             "Geometry.porter",
             "Geometry.faceless",
-            "Geometry.small"
+            "Geometry.small",
+            "Geometry.tall",
+            "Geometry.guest"
           ]
         },
         "textures": {
@@ -89,7 +95,9 @@
             "Texture.hollow",
             "Texture.porter",
             "Texture.faceless",
-            "Texture.small"
+            "Texture.small",
+            "Texture.tall",
+            "Texture.guest"
           ]
         }
       },
