@@ -1,0 +1,75 @@
+{
+  "format_version": "1.21.100",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "echo:gore",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "properties": {
+        "echo:kind": {
+          "type": "int",
+          "range": [
+            0,
+            6
+          ],
+          "default": 0,
+          "client_sync": true
+        }
+      }
+    },
+    "component_groups": {
+      "echo:over": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "echo_gore",
+          "inanimate"
+        ]
+      },
+      "minecraft:collision_box": {
+        "height": 0.1,
+        "width": 0.1
+      },
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": false
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "all",
+            "deals_damage": "no"
+          }
+        ]
+      },
+      "minecraft:health": {
+        "value": 1,
+        "max": 1
+      },
+      "minecraft:fire_immune": {},
+      "minecraft:timer": {
+        "looping": false,
+        "time": 1200,
+        "time_down_event": {
+          "event": "echo:gone"
+        }
+      }
+    },
+    "events": {
+      "echo:gone": {
+        "add": {
+          "component_groups": [
+            "echo:over"
+          ]
+        }
+      }
+    }
+  }
+}

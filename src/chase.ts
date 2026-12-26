@@ -230,7 +230,7 @@ late({
       // The farther, the faster. Whoever runs without stopping always stays a little ahead.
       const speed = (far > 22 ? 1.3 : far > 13 ? 1.12 : far > 6 ? 0.98 : 0.9) - (known ? 0 : 0.06);
       style(e, r.m.soft ? "stalk" : "rush");
-      const s = go(e, p.location, r.m.soft ? speed * 0.94 : speed, { near: 1, climb: 4 });
+      const s = go(e, p.location, r.m.soft ? speed * 0.94 : speed, { near: 1, climb: 20, squeeze: true });
       if (s === "near" || s === "stuck") still++;
       else still = Math.max(0, still - 0.3);
       if (still > 45) {
@@ -277,7 +277,7 @@ late({
   },
 });
 // The player has got home, but he has not got rid of him: the door is only a door.
-function* storm(c: Ctx, e: Entity, home: Box, known: boolean): Script {
+export function* storm(c: Ctx, e: Entity, home: Box, known: boolean): Script {
   const { p, r, d } = c,
     indoors = () => inside(home, p.location, -1);
   hint(p, "Ты дома. Он бежал следом. Закрой дверь и отойди от неё.");

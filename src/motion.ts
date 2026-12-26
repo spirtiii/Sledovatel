@@ -1,7 +1,7 @@
 import { Dimension, Entity, Vector3 as V, system } from "@minecraft/server";
 import { airborne, climbOver, down, vault } from "./acrobat.js";
 import { add, block, dist, floor } from "./house.js";
-import { ajar, cell, sees, standing, footing } from "./cells.js";
+import { lying, ajar, cell, sees, standing, footing } from "./cells.js";
 import { Finder, Hop } from "./navigation.js";
 import { Gait, Pose, gaits, once, poses } from "./poses.js";
 export const id = "echo:witness";
@@ -41,7 +41,9 @@ export type Air = "flight" | "ceiling" | "wall";
 export type Aloft = { e: Entity; how: Air; at: V; go?: () => boolean };
 export const aloft = new Map<string, Aloft>();
 // Where he looks from. Under a ceiling the head hangs below the body.
-export const eyes = (e: Entity): V => add(e.location, 0, aloft.get(e.id)?.how === "ceiling" ? 0.3 : own(e) && trait(e, "form") === 15 ? 4.4 : 1.55);
+export const eyes = (e: Entity): V => add(e.location, 0, aloft.get(e.id)?.how === "ceiling" ? 0.3 : own(e) && trait(e, "form") === 15 ? 4.4 : flattened(e) ? 0.45 : 1.55);
+// On the belly, in a hole one block high.
+export const flattened = (e: Entity) => own(e) && gaits[trait(e, "gait")] === "belly";
 
 // First the head, then the body, never faster than a person would. quick is for jumps and scares.
 const aims = new Map<string, { e: Entity; p: V; left: number; v: number }>();
@@ -194,6 +196,12 @@ type Plan = {
   v: number;
   facing?: V;
   climb?: number;
+  squeeze?: boolean;
+  // The way over the walls has been looked for already.
+  tried?: boolean;
+  // Whether the last cell was one block high, and whether he hangs on a wall.
+  low?: boolean;
+  hung?: boolean;
   back?: number;
 };
 const plans = new Map<string, Plan>();
@@ -228,6 +236,8 @@ export type Way = {
   facing?: V;
   // Climb walls up to this height if there is no other way.
   climb?: number;
+  // Crawl through holes one block high.
+  squeeze?: boolean;
 };
 export function go(e: Entity, goal: V, speed: number, o: Way = {}): Status {
   const at = e.location,
@@ -267,6 +277,7 @@ export function go(e: Entity, goal: V, speed: number, o: Way = {}): Status {
   p.avoid = o.avoid;
   p.facing = o.facing;
   p.climb = o.climb;
+  p.squeeze = o.squeeze && own(e) && trait(e, "form") !== 15;
   // A moving target is followed without starting the search over at every step.
   const moved = dist(p.goal, goal);
   if (moved > 0.8 && !p.finder && (moved > dist(at, goal) * 0.22 || p.path.length < 3)) {
@@ -274,17 +285,21 @@ export function go(e: Entity, goal: V, speed: number, o: Way = {}): Status {
     p.known = false;
   }
   if (!p.finder && (!p.known || (p.path.length && p.fresh > 160))) search(p);
+  // The foot of the wall is not the end for somebody who climbs.
+  if (!p.finder && p.known && !p.path.length && !p.complete && p.climb && !p.tried) search(p);
   if (p.trouble >= 4) return "stuck";
   if (!p.finder && p.known && !p.path.length) return p.complete ? "here" : "near";
   return "go";
 }
 function search(p: Plan) {
   // Continue from the next foothold, so a new route does not pull the body back.
-  const desperate = p.trouble > 1 || (!!p.climb && p.known && !p.complete);
+  const desperate = p.trouble > 1 || (p.hung && (p.climb ?? 0) > 8) || (!!p.climb && p.known && !p.complete);
+  p.tried = desperate;
   p.finder = new Finder(p.e.dimension, p.e.location, p.goal, desperate ? 1500 : 900, {
     avoid: p.avoid,
     scramble: desperate,
     climb: p.climb,
+    squeeze: p.squeeze,
     jump: own(p.e) ? (p.speed > 0.7 ? "hurry" : "yes") : undefined,
   });
 }
@@ -320,7 +335,7 @@ export function closeDoors() {
   if (!doors.length && tidy.size > 40) tidy.clear();
 }
 export const turn = (from: number, to: number, max: number) => wrap(from + Math.max(-max, Math.min(max, wrap(to - from))));
-const plain = (h: Hop) => !h.door && !h.climb && !h.swim && !h.leap;
+const plain = (h: Hop) => !h.door && !h.climb && !h.swim && !h.leap && !h.low;
 // Is the floor level and free between two points, for the whole width of the body?
 function straight(d: Dimension, a: V, b: V, memo: Map<string, boolean>) {
   const r = Math.hypot(b.x - a.x, b.z - a.z),
@@ -410,7 +425,7 @@ function stride(p: Plan) {
     quick = p.speed > 0.7;
   // The world could have changed since the route was found: under the next cell and right in front of the feet.
   const front = flat > 1.6 && plain(hop) ? floor(add(a, (dx / flat) * 0.9, 0.05, (dz / flat) * 0.9)) : undefined;
-  if (p.tick & 1 && standing(d, front ?? hop.at) === undefined) {
+  if (p.tick & 1 && standing(d, front ?? hop.at) === undefined && !(hop.low && lying(d, hop.at) !== undefined)) {
     p.trouble += 0.35;
     again(p);
     stop();
@@ -427,7 +442,7 @@ function stride(p: Plan) {
       }
   if (own(e)) {
     // Over a gap, up a block at a run, over the edge of a wall: all of this is done in the air.
-    const step = !hop.climb && !hop.swim && quick && rise > 0.6 && rise < 1.3 && flat < 1.5;
+    const step = !hop.climb && !hop.swim && !hop.low && quick && rise > 0.6 && rise < 1.3 && flat < 1.5;
     if (hop.leap || step) {
       const n = hop.leap ? vault(e, t, 0.45 + 0.2 * hop.leap, 0.36) : vault(e, t, 0.22, Math.max(0.17, Math.min(0.3, p.v)));
       if (n) {
@@ -448,7 +463,7 @@ function stride(p: Plan) {
     }
   }
   // Slows down in sharp turns and before the end of the road, except on a chase.
-  const base = (p.speed / 4) * (hop.swim ? 0.55 : hop.climb ? 0.5 : 1) * (off > 100 ? 0.3 : off > 50 ? 0.65 : 1),
+  const base = (p.speed / 4) * (hop.swim ? 0.55 : hop.climb ? 0.5 : hop.low || p.low ? 0.5 : 1) * (off > 100 ? 0.3 : off > 50 ? 0.65 : 1),
     left = p.path.length < 3 && p.speed < 0.9 ? flat + (p.path[1] ? dist(t, p.path[1].p) : 0) : 9,
     top = own(e) ? Math.min(base, 0.05 + 0.3 * left) : base;
   p.v = own(e) ? p.v + Math.max(-0.07, Math.min(quick ? 0.045 : 0.03, top - p.v)) : top;
@@ -477,7 +492,9 @@ function stride(p: Plan) {
     next.x += ((n.x - next.x) / f) * Math.min(f, pace - flat);
     next.z += ((n.z - next.z) / f) * Math.min(f, pace - flat);
   }
-  const aim = hop.climb && rise < -0.5 && !outside && p.back !== undefined ? p.back : flat > 0.04 || p.facing ? want : yaw,
+  // On a ladder and on a vine the face is to what they hang on.
+  const rung = hop.climb && flat < 0.3 && Math.abs(rise) > 0.2 ? [[0, 1], [1, 0], [0, -1], [-1, 0]].find(([x, z]) => cell(d, add(floor(a), x, 0, z))?.pass === false) : undefined;
+  const aim = rung ? yawTo(a, add(a, rung[0], 0, rung[1])) : hop.climb && rise < -0.5 && !outside && p.back !== undefined ? p.back : flat > 0.04 || p.facing ? want : yaw,
     gap = Math.abs(wrap(aim - yaw));
   if (gap > 0.5) e.setRotation({ x: 0, y: turn(yaw, aim, own(e) ? Math.min(quick ? 24 : 15, 3 + gap * 0.3) : 24) });
   aims.delete(e.id);
@@ -490,12 +507,14 @@ function stride(p: Plan) {
   }
   shift(e, a, next);
   const up = hop.climb && Math.abs(rise) > 0.3;
+  p.hung = hanging;
   gait(
     e,
     up ? Math.max(0.3, pace * 4) : own(e) ? pace * 4 : p.speed,
-    hop.climb ? (wild(e) ? "wall" : "climb") : hop.swim ? "swim" : p.vy > 0.34 ? "jump" : undefined,
+    hop.climb ? (wild(e) ? "wall" : "climb") : hop.swim ? "swim" : hop.low || p.low ? "belly" : p.vy > 0.34 ? "jump" : undefined,
   );
   if (arrived) {
+    p.low = hop.low;
     p.path.shift();
     if (p.path.length) cut(p);
     else p.wait = 1;

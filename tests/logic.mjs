@@ -152,7 +152,7 @@ group("события", () => {
   check("номера не повторяются", new Set(ids).size === ids.length, ids.filter((x, i) => ids.indexOf(x) !== i));
   check("названия не повторяются", new Set(events.map((e) => e.title)).size === events.length);
   for (const e of events) {
-    check(e.id + " описан", e.title && [1, 2, 3, 4].includes(e.rare) && e.day >= 1 && e.rest >= 1 && e.heat >= 0 && e.moods.length && e.moods.every((m) => names[m]), e);
+    check(e.id + " описан", e.title && [1, 2, 3, 4].includes(e.rare) && e.day >= 1 && (e.rest >= 1 || e.need) && e.heat >= 0 && e.moods.length && e.moods.every((m) => names[m]), e);
     if (e.day < 3) check(e.id + " спокойное", e.heat <= 8, e.heat);
   }
   check("в первые два дня почти ничего", events.filter((e) => e.day < 3).length <= 2);

@@ -152,7 +152,7 @@ def main():
                 s, folder, p, path, t0 = r
                 text = path.read_text(errors="replace")
                 again = re.search(r"TEST: RESTART", text) and not re.search(r"TEST: (DONE|FAILED)", text.split("TEST: RESTART", 1)[1])
-                if p.poll() is not None or re.search(r"TEST: (DONE|FAILED)", text) or time.time() - t0 > o.seconds + 40:
+                if p.poll() is not None or re.search(r"TEST: (DONE|FAILED)|test\.js\] ran with error", text) or time.time() - t0 > o.seconds + 40:
                     stop(p); open_runs.remove(r)
                 elif again and not getattr(p, "second", False):
                     # The same world after a real restart of the server.

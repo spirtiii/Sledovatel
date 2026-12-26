@@ -114,6 +114,15 @@ export type Diary = {
   wins: number;
   // How many times he has freed a friend.
   saves: number;
+  // 1.0. The frightening game: he chases from the first night. Off is the slow one, as it was before.
+  wild: boolean;
+  // Day of the last chase, and whether the player has been told once how to survive it.
+  chased: number;
+  fled: boolean;
+  // Hunger and thirst, 0..100. Nobody is ever told about them. gore: whether this player wants to see blood.
+  food: number;
+  water: number;
+  gore: boolean;
   // 0.6. Rules he left, those which the player has broken and how often, pages found in the world.
   rules: string[];
   sins: Record<string, number>;
@@ -148,6 +157,12 @@ export function fresh(): Diary {
     fast: false,
     pace: 1,
     hard: 1,
+    wild: true,
+    chased: -1,
+    fled: false,
+    food: 40,
+    water: 30,
+    gore: true,
     touch: true,
     age: 0,
     trails: {},

@@ -1,0 +1,40 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.echo_gore": {
+      "arrays": {
+        "geometries": {
+          "Array.forms": [
+            "Geometry.puddle",
+            "Geometry.splash",
+            "Geometry.smear",
+            "Geometry.pig",
+            "Geometry.cow",
+            "Geometry.sheep",
+            "Geometry.bones"
+          ]
+        },
+        "textures": {
+          "Array.skins": [
+            "Texture.puddle",
+            "Texture.splash",
+            "Texture.smear",
+            "Texture.pig",
+            "Texture.cow",
+            "Texture.sheep",
+            "Texture.bones"
+          ]
+        }
+      },
+      "geometry": "Array.forms[query.property('echo:kind')]",
+      "textures": [
+        "Array.skins[query.property('echo:kind')]"
+      ],
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ]
+    }
+  }
+}

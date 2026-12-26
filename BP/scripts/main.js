@@ -3,7 +3,7 @@ import { fly } from "./acrobat.js";
 import { animal, haunt, mirror, patrol, stamp, struck, tickActor, watch } from "./actor.js";
 import { ambience } from "./atmosphere.js";
 import { decide, lull, mood } from "./brain.js";
-import { release } from "./cinema.js";
+import { whole } from "./cinema.js";
 import { breathe, dismiss, keeper, quit, taken } from "./company.js";
 import { feel } from "./dialogue.js";
 import { find, pause, play, possible, start } from "./director.js";
@@ -34,6 +34,8 @@ function autoEvent(p, r) {
     }
     r.next = r.now + pause(r);
     system.run(() => r.mode !== "idle" && p.isValid && breathe(p, r.next - r.now));
+    if (m.wild)
+        return hungry(p, r);
     // The first two days he only studies.
     if (n < 3) {
         const h = find("tree_shadow"), shown = (!rnd(4) && !!h && possible(scene(p, r), h) && start(p, r, h)) || watch(p, r);
@@ -73,6 +75,54 @@ function autoEvent(p, r) {
     if (!haunt(p, r))
         watch(p, r);
 }
+// 1.0. The frightening game: something every minute or two, by day he is seen, and every night he runs.
+const dusk = () => world.getTimeOfDay() >= 12200 && world.getTimeOfDay() < 23000;
+function hungry(p, r) {
+    const m = r.m, c = scene(p, r), n = c.day, go = (id) => {
+        const h = find(id);
+        return !!h && possible(c, h, false) && start(p, r, h);
+    };
+    if (dusk() && m.ending !== 4) {
+        if (m.chased !== today() && r.now - r.chase > 400 && rnd(3) && go("pursuit"))
+            return;
+        if (n >= 2 && m.hunted !== today() && rnd(5) === 0 && hunt(p, r, r.k.anger > 70 ? "rage" : "game", true))
+            return;
+    }
+    // An empty stomach does not wait for its turn.
+    if (m.food > 70 && rnd(3) && (go(rnd(3) ? "prey" : "remains") || go("remains")))
+        return;
+    if (m.water > 70 && rnd(2) && go("thirst"))
+        return;
+    const roll = rnd(100);
+    // The first day belongs to the eyes behind the trees.
+    if (n < 2 && !c.dark) {
+        if (roll < 62 && go("tree_peek"))
+            return;
+        if (roll < 88 && go("wrong_beast"))
+            return;
+        if (go("tree_peek") || go("wrong_beast") || watch(p, r))
+            return;
+    }
+    else {
+        const due = ["revenge", "bedside", "sleep_talk", "late", "warned", "your_body", "passenger", "siege", "survivor", "taken_place"].map(find).find((h) => h && possible(c, h));
+        if (due && rnd(4) && start(p, r, due))
+            return;
+        if (roll < 14 && go("tree_peek"))
+            return;
+        if (roll < 24 && go("wrong_beast"))
+            return;
+        if (roll < 84 && play(p, r, c))
+            return;
+        if (roll < 90 && n >= 3)
+            return question(p, r);
+        if (roll < 94 && n >= 3 && patrol(p, r, true))
+            return;
+        if (go("tree_peek") || haunt(p, r) || watch(p, r))
+            return;
+    }
+    rustle(p, r);
+    r.next = r.now + 90 + rnd(60);
+}
 function occasion(p, r, place) {
     if (r.m.quiet || r.mode !== "idle" || r.ask || r.busy || p.dimension.id !== "minecraft:overworld")
         return;
@@ -85,7 +135,7 @@ function reflect(p, r) {
     const m = r.m, k = r.k, c = scene(p, r), u = usualReturn(k), health = p.getComponent("minecraft:health");
     k.tension = Math.max(0, k.tension - 5);
     const next = decide(k, m, {
-        day: c.day,
+        day: m.wild ? c.day + 5 : c.day,
         dark: c.dark,
         home: c.inHome,
         deep: c.deep,
@@ -182,6 +232,18 @@ function tick(p, r) {
             start(p, r, pick(list));
     }
     r.slept = p.isSleeping;
+    // In the frightening game nobody goes on leave, and a night never passes without him.
+    // Nine minutes from a meal to the next hunt, seven to the next drink.
+    if (r.now % 25 === 0 && !m.quiet) {
+        m.food = Math.min(100, m.food + 0.4);
+        m.water = Math.min(100, m.water + 0.55);
+    }
+    if (m.wild && r.now % 25 === 0) {
+        k.calm = 0;
+        k.away = -1;
+        if (dusk() && m.chased !== today() && !m.quiet && r.mode === "idle")
+            r.next = Math.min(r.next, r.now + 200);
+    }
     if (r.now % 5 === 0) {
         // What he does in a dream or in a lent room is not a habit, and the house there is not his.
         if (!m.quiet && !lent())
@@ -320,7 +382,7 @@ onSurvive((p, r) => {
 // ─── The world tells about the player ─────────────────────────────────────────────────────────────────────
 world.afterEvents.playerSpawn.subscribe(({ player: p, initialSpawn }) => {
     const r = state(p);
-    release(p);
+    whole(p);
     if (!initialSpawn) {
         quit(p, r);
         rest(r);

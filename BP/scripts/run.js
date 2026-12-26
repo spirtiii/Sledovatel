@@ -9,7 +9,7 @@ export const rnd = (n) => Math.floor(Math.random() * n);
 export const pick = (a) => a[rnd(a.length)];
 export const today = () => world.getDay();
 export const dateOf = (r) => day(r.m, today());
-export const canHunt = (r) => dateOf(r) >= 7;
+export const canHunt = (r) => dateOf(r) >= (r.m.wild ? 2 : 7);
 export function state(p) {
     let r = sessions.get(p.id);
     if (!r) {
@@ -78,6 +78,7 @@ export function state(p) {
             cameLate: -9999,
             hushed: 0,
             guests: new Set(),
+            chase: -9999,
         };
         sessions.set(p.id, r);
     }

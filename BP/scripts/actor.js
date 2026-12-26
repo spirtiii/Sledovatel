@@ -1,7 +1,7 @@
 import { sting, tremble } from "./atmosphere.js";
 import { passes, standing } from "./cells.js";
-import { fate, held, manner, seize, whip } from "./cinema.js";
-import { find, start, tickEvent } from "./director.js";
+import { fate, held, hurt, manner, seize, whip } from "./cinema.js";
+import { chase, find, start, tickEvent } from "./director.js";
 import { anchor, nearby, perform, sidePoint } from "./encounter.js";
 import { choose, line, scenes } from "./events.js";
 import { pets } from "./happenings.js";
@@ -9,7 +9,7 @@ import { add, block, dist, mid, pos, stand } from "./house.js";
 import { material, tickHunt } from "./hunt.js";
 import { react, roads } from "./memory.js";
 import { face, form, gait, go, halt, own, pose, posing, prop, slide, spot, style, trouble } from "./motion.js";
-import { canHunt, dateOf, hint, name, night, pick, rest, rnd, save, say, sessions, sound, spawn, tell, today, } from "./run.js";
+import { canHunt, dark, dateOf, hint, name, night, pick, rest, rnd, save, say, sessions, sound, spawn, tell, today, } from "./run.js";
 import { broke } from "./rules.js";
 import { scene } from "./stagecraft.js";
 import { aimed, approachSpot, beast, behindView, hiding, kinds, lookout, replace, rescue, shadow, tamed } from "./stalking.js";
@@ -93,6 +93,8 @@ function stalk(p, r, e) {
         if (r.now - r.metAt < 4)
             return;
         r.metAt = 0;
+        if (r.m.wild && dark() && rnd(2))
+            return void chase(p, r, e);
         if (dateOf(r) < 3 || rnd(2))
             return disguise(p, r);
         // Runs like nothing that has lived with a skeleton.
@@ -502,7 +504,7 @@ export function answerBeats(p, r, text) {
 }
 // ─── One step of whatever is going on ─────────────────────────────────────────────────────────────────────
 export function tickActor(p, r) {
-    const e = r.actor;
+    const e = r.actor, m = r.m;
     if (r.mode === "knock")
         return beatsTick(p, r);
     if (r.mode === "event") {
@@ -516,7 +518,14 @@ export function tickActor(p, r) {
     if (r.mode === "scene")
         return sceneTick(p, r);
     if (r.mode === "flash") {
-        if (r.now >= r.until)
+        if (r.now < r.until)
+            return;
+        // A face right before the eyes, and now it has hands too.
+        if (m.wild && !m.soft)
+            hurt(p, 4, e);
+        if (m.wild && rnd(3) && canHunt(r))
+            chase(p, r);
+        else
             rest(r);
         return;
     }
@@ -577,11 +586,13 @@ export function struck(p, r, e, by = p) {
     react(mine.k, "hit", today(), "удар");
     if (["hide", "search", "scare", "flash"].includes(r.mode) || held(p) || held(by))
         return;
+    if (r.play?.id === "pursuit" || (r.m.wild && r.mode === "event" && own(e)))
+        r.struck = r.now;
     if (!own(e)) {
         // The animal does not bleed. It gets up.
         const v = e.location;
         broke(by, mine, "beast");
-        if (canHunt(r)) {
+        if (canHunt(r) || r.m.wild) {
             const next = replace(p, e, 1);
             if (r.actor?.id === e.id || !r.actor?.isValid)
                 r.actor = next;
@@ -593,10 +604,14 @@ export function struck(p, r, e, by = p) {
             r.goal = undefined;
             r.until = r.now + 70;
             tell(by, pick(["Больно. Ты бил по-настоящему.", "Животное бы убежало."]));
+            if (r.m.wild && r.actor?.id === next.id)
+                chase(p, r, next);
         }
         sound(p, "refusal", v, 0.6);
         return;
     }
+    if (r.play?.id === "pursuit")
+        return;
     pose(e, "broken", 1.5);
     sound(p, "rattle", e.location, 1.2);
     if (r.mode !== "event") {

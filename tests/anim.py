@@ -92,7 +92,7 @@ def files():
 
 # ── movements ────────────────────────────────────────────────────────────
 # These go into the ground on purpose or are pressed flat. The number is how deep, in pixels.
-UNDER = {'rise': 99, 'sink': 99, 'reach_up': 99, 'melt': 99, 'climb': 99, 'climb_over': 99, 'swim': 99, 'flicker': 4, 'drop': 14,
+UNDER = {'belly': 5, 'rise': 99, 'sink': 99, 'reach_up': 99, 'melt': 99, 'climb': 99, 'climb_over': 99, 'swim': 99, 'flicker': 4, 'drop': 14,
          # Below the feet there is water, the floor under a bed, a mattress, the bottom of a boat. Whoever has collapsed lies with the chin in the grass.
          'drown': 99, 'under': 99, 'tucked': 9, 'sit_up': 9, 'hunch': 10.5, 'collapse': 6, 'asleep': 9, 'wedged': 3}
 # Legs of half the length and a head of the full size: every step and every ceiling is a little closer.
@@ -103,7 +103,7 @@ LONG = {'tall': 1.7}
 ABOVE = {'cling': 16, 'cling_stare': 16, 'ceiling': 16, 'peek_down': 16}
 # Jerks on purpose: pixels in one frame of 1/60 s. Everything else has to be under LIMIT.
 LIMIT = 7.
-JERK = {'collapse': 12, 'snap': 30, 'scream': 14, 'lunge': 14, 'flicker': 60, 'spasm': 30, 'laugh': 12, 'whip': 26, 'neck': 22, 'crush': 16, 'maul': 28, 'place': 9, 'grab': 14, 'rage': 21, 'burst': 16, 'leap': 16, 'land': 16, 'drop': 16, 'twitch': 18, 'headless': 16, 'peek_down': 16, 'cling_stare': 12, 'crawl_out': 18, 'jump': 14, 'rush': 14, 'run': 14, 'reach_up': 16, 'broken': 9, 'climb_over': 14, 'mount': 12, 'lean': 12, 'smile': 9, 'melt': 20, 'clap': 9, 'mine': 12, 'wave': 9, 'knock': 9, 'swing': 9, 'pound': 9, 'recoil': 15}
+JERK = {'gorge': 9, 'rip': 14, 'behead': 14, 'collapse': 12, 'snap': 30, 'scream': 14, 'lunge': 14, 'flicker': 60, 'spasm': 30, 'laugh': 12, 'whip': 26, 'neck': 22, 'crush': 16, 'maul': 28, 'place': 9, 'grab': 14, 'rage': 21, 'burst': 16, 'leap': 16, 'land': 16, 'drop': 16, 'twitch': 18, 'headless': 16, 'peek_down': 16, 'cling_stare': 12, 'crawl_out': 18, 'jump': 14, 'rush': 14, 'run': 14, 'reach_up': 16, 'broken': 9, 'climb_over': 14, 'mount': 12, 'lean': 12, 'smile': 9, 'melt': 20, 'clap': 9, 'mine': 12, 'wave': 9, 'knock': 9, 'swing': 9, 'pound': 9, 'recoil': 15}
 def corners(rig, name, pose):
     W = view.skeleton(rig.geo, pose);out = {}
     for b, q in rig.corners().items():
@@ -157,6 +157,7 @@ def play(job):
     if wide > w * 8 or high > (mid + h / 2) * 16 or low < (mid - h / 2) * 16:out.append(f'{k} {form}: выходит из видимой рамки, вбок {wide / 16:.1f} из {w / 2:.1f}, по высоте {low / 16:.1f}–{high / 16:.1f} из {mid - h / 2:.1f}–{mid + h / 2:.1f}')
     if k in ABOVE and high > ABOVE[k] + 2. + SLACK.get(form, (0, 0))[1]:out.append(f'{k} {form}: в потолке на {high - ABOVE[k]:.1f} px ({who[1]})')
     if k in ('sit', 'rock', 'squat', 'crawl', 'lie', 'bridge', 'land') and low > 2.:out.append(f'{k} {form}: висит над полом на {low:.1f} px')
+    if k == 'belly' and high > 16.4:out.append(f'{k} {form}: не помещается в один блок, верх {high:.1f} px ({who[1]})')
     if fast > JERK.get(k, LIMIT) * LONG.get(form, 1):out.append(f'{k} {form}: скачок {fast:.1f} px за кадр на {when:.2f} с ({who[2]})')
     if touch:
         T = np.array(touch);want = 16. if k in ABOVE else 8.

@@ -1,0 +1,32 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "echo:gore",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "puddle": "textures/entity/echo/gore_puddle",
+        "splash": "textures/entity/echo/gore_splash",
+        "smear": "textures/entity/echo/gore_smear",
+        "pig": "textures/entity/echo/gore_pig",
+        "cow": "textures/entity/echo/gore_cow",
+        "sheep": "textures/entity/echo/gore_sheep",
+        "bones": "textures/entity/echo/gore_bones"
+      },
+      "geometry": {
+        "puddle": "geometry.echo.gore_puddle",
+        "splash": "geometry.echo.gore_splash",
+        "smear": "geometry.echo.gore_smear",
+        "pig": "geometry.echo.gore_pig",
+        "cow": "geometry.echo.gore_cow",
+        "sheep": "geometry.echo.gore_sheep",
+        "bones": "geometry.echo.gore_bones"
+      },
+      "render_controllers": [
+        "controller.render.echo_gore"
+      ]
+    }
+  }
+}

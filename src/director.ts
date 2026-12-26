@@ -1,41 +1,55 @@
-import { Player } from "@minecraft/server";
+import { Entity, Player } from "@minecraft/server";
 import { happenings } from "./happenings.js";
 import { nights } from "./nights.js";
-import { others, willing } from "./company.js";
+import { alive, hostOf, others, willing } from "./company.js";
 import { parties } from "./party.js";
 import "./chase.js";
 import "./guest.js";
 import "./places.js";
+import { after, pursuits } from "./pursuit.js";
+import { feasts } from "./feast.js";
 import { scares } from "./scares.js";
+import { aloft, halt, own } from "./motion.js";
 import { dateOf, remove, rest, Run, today } from "./run.js";
 import { Ctx, Happening, scene } from "./stagecraft.js";
 import { behindView } from "./stalking.js";
 import { stage, stages } from "./story.js";
 import { villages, populated } from "./village.js";
 
-export const events: readonly Happening[] = [...happenings, ...villages, ...scares, ...nights, ...parties];
+export const events: readonly Happening[] = [...happenings, ...villages, ...scares, ...nights, ...parties, ...pursuits, ...feasts];
 export const find = (id: string) => events.find((e) => e.id === id);
 // Common events are for every evening, a rare one is remembered for the whole story.
 const chance = [0, 10, 5.5, 2.4, 1];
-export function weight(h: Happening, state: string, day: number, seen: boolean, tension: number) {
+export function weight(h: Happening, state: string, day: number, seen: boolean, tension: number, wild = false) {
   let w = chance[h.rare];
   w *= h.moods.includes(state as never) ? 2.3 : 0.55;
   if (h.moods.some((m) => stages[stage(day)].likes.includes(m))) w *= 1.35;
   if (!seen) w *= 1.7;
   // The more he has frightened already, the quieter the next one.
-  if (tension > 30) w *= Math.max(0.05, 1 - (h.heat * (tension - 30)) / 700);
+  if (wild) w *= h.heat < 8 ? 0.35 : 1.5;
+  else if (tension > 30) w *= Math.max(0.05, 1 - (h.heat * (tension - 30)) / 700);
   return w;
 }
+// In the frightening game everything opens three times sooner.
+export const opens = (h: Happening, wild: boolean) => (!wild ? h.day : (h.early ?? (h.day > 2 ? Math.max(2, Math.ceil(h.day / 3)) : h.day)));
+// From here on he looks for food or water.
+const eager = 45;
+const slow = new Set(["absence"]);
 export function possible(c: Ctx, h: Happening, strict = true) {
   const k = c.r.k;
-  if (c.day < h.day || (h.till && c.day > h.till)) return false;
+  if (c.day < opens(h, c.r.m.wild) || (h.till && c.day > h.till)) return false;
   if (h.crowd && (others(c.p, 40).length < h.crowd - 1 || 1 + willing(c.p, c.r, 40, strict ? { day: 3, today: dateOf } : {}).length < h.crowd)) return false;
-  if (strict) {
+  if (strict && h.need) {
+    if (c.r.m[h.need] < eager) return false;
+  } else if (strict) {
     const last = k.seen[h.id];
-    if (last !== undefined && today() - last < h.rest) return false;
+    if (last !== undefined && today() - last < (c.r.m.wild ? Math.ceil(h.rest / 3) : h.rest)) return false;
     if (k.recent.includes(h.id)) return false;
-    if (k.calm > 0 && h.heat > 7) return false;
-    if (k.tension > 60 && h.heat > 12) return false;
+    if (c.r.m.wild) {
+      // He does not go away for days, and a short scene of two events is not a reason to be quiet.
+      if (slow.has(h.id)) return false;
+    } else if (k.calm > 0 && h.heat > 7) return false;
+    if (!c.r.m.wild && k.tension > 60 && h.heat > 12) return false;
   }
   try {
     return h.when ? h.when(c) : true;
@@ -47,7 +61,7 @@ export function choose(c: Ctx, skip?: Set<string>, random = Math.random): Happen
   const k = c.r.k,
     crowd = populated(c);
   const list = events.filter((h) => !skip?.has(h.id) && possible(c, h));
-  const w = list.map((h) => weight(h, k.state, c.day, k.seen[h.id] !== undefined, k.tension) * (crowd && h.id.startsWith("v_") ? 2.6 : 1) * (h.crowd ? 2.4 : 1));
+  const w = list.map((h) => weight(h, k.state, c.day, k.seen[h.id] !== undefined, k.tension, c.r.m.wild) * (crowd && h.id.startsWith("v_") ? 2.6 : 1) * (h.crowd ? 2.4 : 1) * (h.need ? c.r.m[h.need] / 30 : 1));
   let roll = random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < list.length; i++) if ((roll -= w[i]) <= 0) return list[i];
   return list[list.length - 1];
@@ -104,11 +118,38 @@ export function tickEvent(r: Run) {
   if (s.done) finish(r);
   else q.wake = r.now + Math.max(1, Math.round(s.value || 1));
 }
+// Whatever has frightened the player may be only the beginning.
+function follows(r: Run, h?: Happening) {
+  const p = hostOf(r);
+  if (!r.m.wild || !p || !h || h.crowd || h.long || h.heat < 7 || h.id.startsWith("v_") || p.isSleeping || !alive(p) || r.busy || r.with || r.m.ending === 4) return false;
+  if (!r.show) {
+    const c = scene(p, r);
+    if (r.now - r.chase < 500 || Math.random() > (c.dark || c.deep ? 0.6 : c.day < 2 ? 0 : 0.3)) return false;
+  } else if (Math.random() > 0.85) return false;
+  return chase(p, r, r.actor);
+}
+// He comes out of the scene which is being played, or from nowhere if there is no body for it.
+export function chase(p: Player, r: Run, e?: Entity) {
+  const keep = e?.isValid && own(e) && !aloft.has(e.id) && r.actor?.id === e.id ? e : undefined;
+  if (keep) {
+    for (const f of r.undo.splice(0).reverse())
+      try {
+        f();
+      } catch {}
+    for (const x of r.extras.splice(0)) if (x.isValid) x.remove();
+    halt(keep);
+  } else rest(r);
+  r.mode = "event";
+  r.play = { id: "pursuit", g: after(scene(p, r), keep), wake: r.now, end: r.now + 1000 };
+  return true;
+}
 // Nothing just pops out of existence in front of the player.
 export function finish(r: Run) {
-  const e = r.actor;
+  const e = r.actor,
+    done = r.play && find(r.play.id);
+  if (r.play?.id !== "pursuit" && follows(r, done)) return;
   // After a long night there is a pause, whatever has been planned before.
-  if (r.play && find(r.play.id)?.long) r.next = Math.max(r.next, r.now + 500);
+  if (done?.long) r.next = Math.max(r.next, r.now + (r.m.wild ? 250 : 500));
   r.play = undefined;
   if (e?.isValid) {
     r.mode = "away";
@@ -125,6 +166,10 @@ export const unseen = (p: Player, r: Run) => {
 };
 // Steps until the next event: five a second. Quiet hours are a part of the story, not a failure.
 export function pause(r: Run, random = Math.random) {
+  if (r.m.wild) {
+    const [low, high] = [[900, 1800], [300, 600], [100, 220]][r.m.pace] ?? [300, 600];
+    return Math.round(low + random() * (high - low));
+  }
   const [low, high] = [
     [1500, 3200],
     [700, 1700],

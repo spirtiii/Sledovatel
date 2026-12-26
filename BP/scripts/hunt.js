@@ -17,7 +17,7 @@ const length = { game: 75, rage: 95, trap: 80 };
 export function hunt(p, r, kind = "game", quiet = false) {
     if (!canHunt(r)) {
         if (!quiet)
-            hint(p, "Прятки откроются на седьмой день.");
+            hint(p, r.m.wild ? "Прятки откроются на второй день." : "Прятки откроются на седьмой день.");
         return false;
     }
     const m = r.m, k = r.k, d = p.dimension;
@@ -903,7 +903,7 @@ function chase(p, r, h, e, range, caught) {
     }
     // He runs in bursts and gets out of breath between them. On average it is the same speed as before.
     const burst = n % 34 < 18 ? 1.08 : 0.9;
-    const s = go(e, h.visible ? goal : (expected(h.b, r.now) ?? goal), speed(r, h) * burst, { near: 0.6, climb: wild(e) ? 6 : 3 });
+    const s = go(e, h.visible ? goal : (expected(h.b, r.now) ?? goal), speed(r, h) * burst, { near: 0.6, climb: wild(e) ? 16 : 12, squeeze: true });
     if (grounded(e))
         step(p, r, e, 1);
     h.blocked = s !== "go" && h.visible && range > 1.75 ? h.blocked + 1 : airborne(e) ? h.blocked : Math.max(0, h.blocked - 1);

@@ -1,9 +1,9 @@
 import { Entity, Player, Vector3 as V } from "@minecraft/server";
 import { sting, tremble } from "./atmosphere.js";
 import { passes, standing } from "./cells.js";
-import { fate, held, Kill, manner, seize, whip } from "./cinema.js";
+import { fate, held, hurt, Kill, manner, seize, whip } from "./cinema.js";
 import type { Action } from "./dialogue.js";
-import { find, start, tickEvent } from "./director.js";
+import { chase, find, start, tickEvent } from "./director.js";
 import { anchor, nearby, perform, sidePoint } from "./encounter.js";
 import { choose, line, scenes } from "./events.js";
 import { pets } from "./happenings.js";
@@ -14,6 +14,7 @@ import { face, form, gait, go, halt, own, pose, posing, prop, slide, spot, style
 import type { Pose } from "./poses.js";
 import {
   canHunt,
+  dark,
   dateOf,
   hint,
   name,
@@ -111,6 +112,7 @@ function stalk(p: Player, r: Run, e: Entity) {
   if (r.metAt) {
     if (r.now - r.metAt < 4) return;
     r.metAt = 0;
+    if (r.m.wild && dark() && rnd(2)) return void chase(p, r, e);
     if (dateOf(r) < 3 || rnd(2)) return disguise(p, r);
     // Runs like nothing that has lived with a skeleton.
     style(e, "rush");
@@ -496,7 +498,8 @@ export function answerBeats(p: Player, r: Run, text: string) {
 // ─── One step of whatever is going on ─────────────────────────────────────────────────────────────────────
 
 export function tickActor(p: Player, r: Run) {
-  const e = r.actor;
+  const e = r.actor,
+    m = r.m;
   if (r.mode === "knock") return beatsTick(p, r);
   if (r.mode === "event") {
     if (e?.isValid && dist(e.location, p.location) > 72) return rest(r);
@@ -506,7 +509,11 @@ export function tickActor(p: Player, r: Run) {
   if (r.hunt?.crew) return tickHunt(p, r, () => undefined);
   if (r.mode === "scene") return sceneTick(p, r);
   if (r.mode === "flash") {
-    if (r.now >= r.until) rest(r);
+    if (r.now < r.until) return;
+    // A face right before the eyes, and now it has hands too.
+    if (m.wild && !m.soft) hurt(p, 4, e);
+    if (m.wild && rnd(3) && canHunt(r)) chase(p, r);
+    else rest(r);
     return;
   }
   if (r.mode === "scare") {
@@ -550,11 +557,12 @@ export function struck(p: Player, r: Run, e: Entity, by = p) {
   }
   react(mine.k, "hit", today(), "удар");
   if (["hide", "search", "scare", "flash"].includes(r.mode) || held(p) || held(by)) return;
+  if (r.play?.id === "pursuit" || (r.m.wild && r.mode === "event" && own(e))) r.struck = r.now;
   if (!own(e)) {
     // The animal does not bleed. It gets up.
     const v = e.location;
     broke(by, mine, "beast");
-    if (canHunt(r)) {
+    if (canHunt(r) || r.m.wild) {
       const next = replace(p, e, 1);
       if (r.actor?.id === e.id || !r.actor?.isValid) r.actor = next;
       pose(next, "unfold", 2);
@@ -565,10 +573,12 @@ export function struck(p: Player, r: Run, e: Entity, by = p) {
       r.goal = undefined;
       r.until = r.now + 70;
       tell(by, pick(["Больно. Ты бил по-настоящему.", "Животное бы убежало."]));
+      if (r.m.wild && r.actor?.id === next.id) chase(p, r, next);
     }
     sound(p, "refusal", v, 0.6);
     return;
   }
+  if (r.play?.id === "pursuit") return;
   pose(e, "broken", 1.5);
   sound(p, "rattle", e.location, 1.2);
   if (r.mode !== "event") {

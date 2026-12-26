@@ -112,8 +112,17 @@ export const poses = [
     "tally",
     "warden",
     "recoil",
+    // 1.0. Noticed behind a tree: the head goes back slowly, the fingers are the last.
+    "hide_left",
+    "hide_right",
+    // Blood: both halves, the head, a meal, the face over it, a drink. The first two have twins among the victims.
+    "rip",
+    "behead",
+    "gorge",
+    "gorge_look",
+    "lap",
 ];
-export const gaits = ["idle", "walk", "run", "sneak", "crawl", "climb", "swim", "rush", "wall", "ceiling", "stalk", "jump", "skip", "heron"];
+export const gaits = ["idle", "walk", "run", "sneak", "crawl", "climb", "swim", "rush", "wall", "ceiling", "stalk", "jump", "skip", "heron", "belly"];
 // Length of one-shot animations in seconds. Everything else plays until it is replaced.
 export const once = {
     snap: 1.6,
@@ -152,10 +161,14 @@ export const once = {
     collapse: 1.6,
     snatch: 3.4,
     recoil: 1.4,
+    hide_left: 1.7,
+    hide_right: 1.7,
+    rip: 3.6,
+    behead: 3.4,
 };
 // Animations of the player's own body: animation.echo.victim_*. Bones are those of the vanilla player.
 // Those which have the name of a pose last exactly as long as that pose.
-export const victims = ["crush", "neck", "maul", "drag", "held", "sleep", "fall", "hoist", "drown", "under", "snatch", "bound"];
+export const victims = ["crush", "neck", "maul", "drag", "held", "sleep", "fall", "hoist", "drown", "under", "snatch", "bound", "rip", "behead"];
 export const victim = (v) => "animation.echo.victim_" + v;
 // Not every body can do everything: a child does not reach the head of a grown up, a long one does not fit into a bed.
 const bodies = {
@@ -172,7 +185,7 @@ const bodies = {
     snatch: [15],
     loom: [15],
 };
-const grown = new Set(["grab", "crush", "neck", "pull", "lean", "hoist", "drown", "peep", "pound"]);
+const grown = new Set(["grab", "crush", "neck", "rip", "behead", "pull", "lean", "hoist", "drown", "peep", "pound"]);
 // The highest one neither climbs nor lies on anybody.
-const compact = new Set([...grown, "cling", "cling_stare", "drop", "peek_down", "climb_over", "maul", "reach_up", "mount", "burst", "crawl_out", "headless", "hunch", "collapse", "stretch", "stride", "tiptoe", "tally", "warden", "recoil"]);
+const compact = new Set([...grown, "cling", "cling_stare", "drop", "peek_down", "climb_over", "maul", "gorge", "gorge_look", "lap", "reach_up", "mount", "burst", "crawl_out", "headless", "hunch", "collapse", "stretch", "stride", "tiptoe", "tally", "warden", "recoil"]);
 export const able = (form, pose) => (bodies[pose] ? bodies[pose].includes(form) : form === 14 ? !grown.has(pose) : form !== 15 || !compact.has(pose));

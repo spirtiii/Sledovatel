@@ -54,7 +54,7 @@ async function build() {
   for (const [x, z] of [[-9, 9], [9, 9], [0, 13]]) { fill(x, G, z, x, G + 2, z, "dark_oak_fence"); set(x, G + 3, z, "lantern"); }
   // Roads between the halls.
   const road = (x, z, i, k) => { fill(Math.min(x, i), G - 1, Math.min(z, k), Math.max(x, i), G - 1, Math.max(z, k), "gravel"); };
-  road(-2, -26, 2, -5); road(-50, 2, -13, 5); road(13, 2, 60, 5); road(-32, -28, 30, -25); road(29, 5, 33, 37); road(24, 33, 44, 37); road(1, 32, 24, 36); road(1, 39, 24, 43); road(1, 46, 24, 50); road(23, 36, 25, 47); road(-31, 15, -14, 26); road(54, 5, 58, 28); road(-42, 6, -30, 12); road(7, -8, 33, -3); road(24, -5, 28, 2);
+  road(-2, -26, 2, -5); road(-50, 2, -13, 5); road(13, 2, 60, 5); road(-32, -28, 30, -25); road(29, 5, 33, 37); road(24, 33, 44, 37); road(1, 32, 24, 36); road(1, 39, 24, 43); road(1, 46, 24, 50); road(-16, 46, 1, 50); road(23, 36, 25, 47); road(-31, 15, -14, 26); road(54, 5, 58, 28); road(-42, 6, -30, 12); road(7, -8, 33, -3); road(24, -5, 28, 2);
   // Exhibits behind bars.
   fill(-58, G - 1, -7, -17, G - 1, 3, "polished_blackstone_bricks"); fill(-58, G, -7, -17, G + 4, -7, "deepslate_bricks"); fill(-58, G + 5, -7, -17, G + 5, -3, "dark_oak_slab");
   forms.forEach((_, i) => {

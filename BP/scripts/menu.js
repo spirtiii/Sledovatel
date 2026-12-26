@@ -4,7 +4,7 @@ import { animal, farewell, faceFlash, haunt, knocking, mirror, orders, patrol, w
 import { names, thoughts } from "./brain.js";
 import { others, quit } from "./company.js";
 import { forget, forms } from "./dialogue.js";
-import { events, find, play, possible, start } from "./director.js";
+import { events, find, opens, pause, play, possible, start } from "./director.js";
 import { atWindow, finish, restart } from "./ending.js";
 import { raise } from "./estate.js";
 import { choose as pickScene, scenes } from "./events.js";
@@ -17,6 +17,8 @@ import { steps } from "./replica.js";
 import { dateOf, hint, name, rest, save, sessions, tell, today } from "./run.js";
 import { rulebook } from "./rules.js";
 import { nights } from "./nights.js";
+import { pursuits } from "./pursuit.js";
+import { feasts } from "./feast.js";
 import { parties } from "./party.js";
 import { lair, scares } from "./scares.js";
 import { scene } from "./stagecraft.js";
@@ -86,7 +88,7 @@ export async function menu(p, r) {
     if (dateOf(r) < 7)
         rows.splice(1, 0, ["Сразу к страшному", () => skip(p, r)]);
     try {
-        await page(p, r, "Следователь • 0.9", "День " +
+        await page(p, r, "Следователь • 1.0", "День " +
             dateOf(r) +
             "  ·  Он знает тебя на " +
             portrait(k, m) +
@@ -134,7 +136,7 @@ export async function paper(p, r, id) {
 }
 // The first week is slow on purpose. Whoever wants to see everything at once may say so.
 async function skip(p, r) {
-    await page(p, r, "Пропустить тихие дни?", "Первые два дня он только смотрит издалека, а прятки начинаются с седьмого. Можно начать сразу с седьмого дня. Вернуть назад нельзя.", [
+    await page(p, r, "Пропустить тихие дни?", "События открываются по дням. Можно начать сразу с седьмого: тогда открыто почти всё. Вернуть назад нельзя.", [
         ["Оставить как есть", () => undefined],
         [
             "Начать с седьмого дня",
@@ -162,8 +164,8 @@ async function catalogue(p, r, from, list = events, title = "События") {
         return [
             (ok ? "" : "§8") + h.title + (r.k.seen[h.id] !== undefined ? " §2•" : ""),
             () => {
-                if (c.day < h.day)
-                    return hint(p, "Это событие откроется на " + h.day + "-й день.");
+                if (c.day < opens(h, r.m.wild))
+                    return hint(p, "Это событие откроется на " + opens(h, r.m.wild) + "-й день.");
                 r.moment = abed;
                 if (!possible(scene(p, r), h, false))
                     hint(p, "Для этого события здесь не хватает условий. Попробуй у дома, у кровати, в шахте, внизу лестницы, в деревне, в лодке или ночью.");
@@ -174,7 +176,7 @@ async function catalogue(p, r, from, list = events, title = "События") {
     });
     r.moment = moment;
     if (!from && list === events)
-        rows.unshift(["§6Долгие ночи§r §7новое", () => catalogue(p, r, 0, nights, "Долгие ночи")], ["§6Внезапные сцены", () => catalogue(p, r, 0, scares, "Внезапные сцены")]);
+        rows.unshift(["§6Долгие ночи§r §7новое", () => catalogue(p, r, 0, nights, "Долгие ночи")], ["§cПогоня и слежка§r §7новое", () => catalogue(p, r, 0, pursuits, "Погоня и слежка")], ["§4Кровь и голод§r §7новое", () => catalogue(p, r, 0, feasts, "Кровь и голод")], ["§6Внезапные сцены", () => catalogue(p, r, 0, scares, "Внезапные сцены")]);
     if (from + size < list.length)
         rows.push(["Дальше →", () => catalogue(p, r, from + size, list, title)]);
     if (from || list !== events)
@@ -193,8 +195,8 @@ async function company(p, r) {
             return [
                 (ok ? "" : "§8") + h.title + (h.crowd > 2 ? " • от троих" : "") + (r.k.seen[h.id] !== undefined ? " §2•" : ""),
                 () => {
-                    if (c.day < h.day)
-                        hint(p, "Откроется на " + h.day + "-й день.");
+                    if (c.day < opens(h, r.m.wild))
+                        hint(p, "Откроется на " + opens(h, r.m.wild) + "-й день.");
                     else if (list.length < h.crowd - 1)
                         hint(p, "Нужно игроков: " + h.crowd + ".");
                     else if (!possible(scene(p, r), h, false))
@@ -305,6 +307,14 @@ async function settings(p, r) {
             },
         ],
         [
+            "Игра · " + (m.wild ? "страшная" : "спокойная"),
+            () => {
+                m.wild = !m.wild;
+                r.next = r.now + pause(r);
+                hint(p, m.wild ? "События каждую минуту-две, погони каждую ночь. Догонит — ударит, второй раз убьёт." : "Как раньше: он долго следит издалека, прятки с седьмого дня.");
+            },
+        ],
+        [
             "Частота · " + ["редкие", "обычная", "частая"][m.pace],
             () => {
                 m.pace = (m.pace + 1) % 3;
@@ -318,6 +328,13 @@ async function settings(p, r) {
             () => {
                 m.soft = !m.soft;
                 hint(p, m.soft ? "Без резких приближений, тряски и затемнений. Звук тише." : "Полные скримеры включены.");
+            },
+        ],
+        [
+            "Кровь · " + (m.gore ? "есть" : "нет"),
+            () => {
+                m.gore = !m.gore;
+                hint(p, m.gore ? "Следы, туши и страшные поимки включены. Без резких эффектов крови нет." : "Крови не будет: ни следов, ни оторванных голов. Рядом с тобой её не увидят и друзья.");
             },
         ],
         [

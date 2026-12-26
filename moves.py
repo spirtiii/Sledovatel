@@ -90,6 +90,13 @@ for side,k,z in (('left','r',1),('right','l',-1)):
     # Only the head, a shoulder and four fingers come out from behind the edge.
     pose('peek_'+side,root=at(position=[0,'-0.05 * '+hip,0]),waist=[8,0,f'{z*24} + {z*1.5} * {slow}'],neck=[0,0,f'{-z*4}'],head=[4,0,f'{z*13} + 2.0 * {lag}'],
         **{'arm_'+o:[-64,z*22,-z*8],'fore_'+o:[-58,0,-z*20],'hand_'+o:[-34,0,0],'arm_'+k:[8,0,z*6],'leg_'+k:[-6,0,-z*4],'leg_'+o:[4,0,-z*12]})
+for side,k,z in (('left','r',1),('right','l',-1)):
+    o='l' if k=='r' else 'r'
+    # He has been noticed. For a moment the head is straight and still, then it goes back behind the trunk, and the hand stays longest.
+    pose('hide_'+side,1.7,root=at(position=K((0,[0,-.05*12,0]),(.4,[0,-.05*12,0]),(1.7,[0,0,0]))),waist=K((0,[8,0,z*24]),(.3,[9,0,z*25]),(.95,[5,z*6,z*11]),(1.5,[0,0,0]),(1.7,[0,0,0])),
+        neck=K((0,[0,0,-z*4]),(.3,[2,0,-z*12]),(1.2,[2,0,-z*3]),(1.7,[0,0,0])),head=K((0,[4,0,z*13]),(.28,[6,0,-z*6]),(.6,[6,0,-z*6]),(1.2,[3,-z*10,z*4]),(1.7,[0,0,0])),
+        **{'arm_'+o:K((0,[-64,z*22,-z*8]),(1.05,[-62,z*24,-z*6]),(1.4,[-30,z*10,-z*4]),(1.7,[0,0,0])),'fore_'+o:K((0,[-58,0,-z*20]),(1.05,[-66,0,-z*20]),(1.7,[0,0,0])),'hand_'+o:K((0,[-34,0,0]),(.5,[-46,0,0]),(1.1,[-30,0,0]),(1.7,[0,0,0])),
+        'arm_'+k:K((0,[8,0,z*6]),(1.7,[0,0,0])),'leg_'+k:K((0,[-6,0,-z*4]),(1.5,[0,0,0])),'leg_'+o:K((0,[4,0,-z*12]),(1.5,[0,0,0]))})
 pose('tilt',7,neck=K((0,[0,0,0]),(2.6,[6,0,26]),(5.2,[8,0,34]),(7,[0,0,0])),head=K((0,[0,0,0]),(2.6,[0,0,24]),(5.2,[0,0,42]),(5.35,[0,0,37]),(7,[0,0,0])),waist=K((0,[0,0,0]),(3.5,[0,0,-5]),(7,[0,0,0])))
 pose('snap',neck=H((0,[0,0,0]),(.07,[4,-22,20]),(.12,[4,-16,14]),(.18,[4,-19,17]),(1.6,[3,-18,16])),head=H((0,[0,0,0]),(.07,[8,-44,30]),(.12,[4,-34,22]),(.18,[6,-39,27]),(1.6,[5,-38,26])),waist=H((0,0),(.09,[5,-6,0]),(1.6,[4,-5,0])),arm_l=H((0,0),(.06,[-20,0,-9]),(1.6,[-8,0,-5])))
 pose('listen',5,waist=K((0,[4,0,0]),(1.4,[10,24,6]),(3.4,[11,-22,-6]),(5,[4,0,0])),neck=K((0,[0,0,0]),(1.4,[0,30,15]),(3.4,[0,-30,-15]),(5,[0,0,0])),head=[f"1.2 * {sin(L+' * 210.0')}",0,0],arm_r=[-102,-16,24],fore_r=[-116,0,0],hand_r=[-20,0,30],arm_l=[-12,0,-14])
@@ -182,7 +189,7 @@ def ground(lowest,forms):
 # ── who plays what ───────────────────────────────────────────────────────
 bodies=('human','watcher','crawler','hollow','porter','small','tall')
 # These take the whole body: the gait under them fades away, so nothing shifts a hand from its place.
-solo=set('leap land cling cling_stare drop peek_down climb_over burst grab crush neck maul pull reach_up mount lean whip twitch sway crawl_out headless rage hoist drown under tucked sit_up hunch collapse peep kneel grope hark snatch loom asleep wedged pound warm doze stride tiptoe tally warden recoil'.split())
+solo=set('leap land cling cling_stare drop peek_down climb_over burst grab crush neck maul pull reach_up mount lean whip twitch sway crawl_out headless rage hoist drown under tucked sit_up hunch collapse peep kneel grope hark snatch loom asleep wedged pound warm doze stride tiptoe tally warden recoil rip behead gorge gorge_look lap'.split())
 # Quick to start. The rest dissolve softly.
 sharp=solo|{'snap','lunge','scream','flicker','spasm'}
 aloft={'wall','ceiling'}
@@ -247,4 +254,4 @@ def write(save):
         'controller.animation.echo.pose':blend(slow,'pose',poses,{'tilt':.6,'bridge':.7,'squat':.4,'hang':.6,'owl':.16,'stretch':.5,'smile':.5}),
         # The time is that of leaving a state, so sharp poses have a controller of their own with a short way in.
         'controller.animation.echo.quick':blend(fast,'pose',poses,{'none':BACK,'snap':.5,'lunge':.12,'scream':.1,'flicker':.05,'spasm':.12,
-            'leap':.1,'drop':.05,'land':.4,'cling':OVER,'cling_stare':OVER,'peek_down':.25,'climb_over':.25,'burst':.2,'grab':.1,'crush':.45,'neck':.45,'maul':.4,'pull':.3,'reach_up':.35,'mount':.3,'lean':.3,'whip':.12,'hoist':.05,'drown':.12,'under':.05,'tucked':.1,'sit_up':.5,'hunch':.6,'collapse':.5,'twitch':.3,'sway':.45,'crawl_out':.3,'headless':.35,'rage':.3,'stride':.5,'tiptoe':.5,'tally':.4,'warden':.5,'recoil':.5})}})
+            'leap':.1,'drop':.05,'land':.4,'cling':OVER,'cling_stare':OVER,'peek_down':.25,'climb_over':.25,'burst':.2,'grab':.1,'crush':.45,'neck':.45,'maul':.4,'rip':.4,'behead':.4,'gorge':.35,'gorge_look':.3,'lap':.5,'pull':.3,'reach_up':.35,'mount':.3,'lean':.3,'whip':.12,'hoist':.05,'drown':.12,'under':.05,'tucked':.1,'sit_up':.5,'hunch':.6,'collapse':.5,'twitch':.3,'sway':.45,'crawl_out':.3,'headless':.35,'rage':.3,'stride':.5,'tiptoe':.5,'tally':.4,'warden':.5,'recoil':.5})}})

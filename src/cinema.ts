@@ -2,6 +2,7 @@ import { EasingType, Entity, EntityDamageCause, GameMode, InputPermissionCategor
 import { darkness, sting, tremble } from "./atmosphere.js";
 import { cell, passes, sees, surface } from "./cells.js";
 import { everybody, others } from "./company.js";
+import { slaughter, spurt, squeamish, lay } from "./gore.js";
 import { add, block, dist, floor } from "./house.js";
 import { ahead, face, form, halt, own, pose, posing, slide, style, whip, yawTo as yawOf } from "./motion.js";
 export { whip, yawOf };
@@ -10,7 +11,7 @@ import { hint, rest, Run, save, say, sessions, sound, tell } from "./run.js";
 import { borrow, Ctx, leave, locate, under } from "./stagecraft.js";
 
 // Moments when the camera and the body do not belong to the player. Whatever is taken here is returned by rest(r).
-type Blow = "crush" | "neck" | "maul";
+type Blow = "crush" | "neck" | "maul" | "rip" | "behead";
 export type Kill = Blow | "drag" | "hoist" | "drown" | "under" | "snatch";
 const locks = [InputPermissionCategory.Movement, InputPermissionCategory.Jump, InputPermissionCategory.Sneak];
 // Who is being held right now: the watchdog of the lock.
@@ -19,6 +20,12 @@ export const held = (p: Player) => guards.has(p.id);
 const posed = new Set<string>();
 const track = "echo.victim";
 
+// Somebody who has been torn stays torn until he comes back to life.
+const torn = new Set<string>();
+export function whole(p: Player) {
+  torn.delete(p.id);
+  release(p);
+}
 // Also called on joining the world: the game keeps permissions even if the world was closed in the middle of a scene.
 export function release(p: Player) {
   const g = guards.get(p.id);
@@ -35,7 +42,7 @@ export function release(p: Player) {
     try {
       p.removeEffect("resistance");
     } catch {}
-  if (posed.delete(p.id))
+  if (!torn.has(p.id) && posed.delete(p.id))
     try {
       // The vanilla neutral pose on the same track replaces whatever is still playing there.
       p.playAnimation("animation.humanoid.base_pose", { controller: track, blendOutTime: 0.2 });
@@ -153,6 +160,18 @@ export function hurt(p: Player, n: number, e?: Entity) {
     p.applyDamage(Math.min(n, left), { cause: EntityDamageCause.entityAttack, ...(e?.isValid ? { damagingEntity: e } : {}) });
   } catch {}
 }
+// A real blow takes a part of what is left, and at least three hearts, but it is never the last one.
+export function wound(p: Player, part: number, e?: Entity) {
+  const now = p.getComponent("minecraft:health")?.currentValue ?? 0;
+  if (!mortal(p) || now <= 2) return;
+  const n = Math.min(now - 2, Math.max(6, Math.ceil(now * part)));
+  try {
+    p.applyDamage(n, { cause: EntityDamageCause.entityAttack, ...(e?.isValid ? { damagingEntity: e } : {}) });
+    const v = add(p.location, 0, 1.1);
+    spurt(p.dimension, v);
+    lay(p.dimension, p.location, "splash");
+  } catch {}
+}
 // The end of every capture. True means that the player is alive and the scene may go on.
 export function fate(p: Player, r: Run, lethal: boolean) {
   // From here on nobody can help.
@@ -165,6 +184,7 @@ export function fate(p: Player, r: Run, lethal: boolean) {
   if (lethal && m.hard > 0) {
     if (r.owner === p.id) rest(r);
     release(p);
+    m.food = 0;
     save(p, r);
     p.kill();
     return false;
@@ -224,13 +244,13 @@ const airy = (c: Ctx, v: V) => {
 };
 type Film = { wide: V; near: V; close: V; mid: V; head: V };
 // A side of the pair with enough room for a camera. Undefined means a hole in the ground: first person then.
-export function frame(c: Ctx, at: V, he: V, low = false): Film | undefined {
+export function frame(c: Ctx, at: V, he: V, low = false, turns = [0, 3.14, 0.45, -0.45, 2.7, -2.7, 0.9, -0.9, 2.25, -2.25]): Film | undefined {
   const mid = add(at, (he.x - at.x) / 2, low ? 0.75 : 1.35, (he.z - at.z) / 2),
     n = Math.hypot(he.x - at.x, he.z - at.z) || 1,
     x = -(he.z - at.z) / n,
     z = (he.x - at.x) / n;
   for (const far of [3.3, 2.7, 2.1])
-    for (const t of [0, 3.14, 0.45, -0.45, 2.7, -2.7, 0.9, -0.9, 2.25, -2.25]) {
+    for (const t of turns) {
       const s = spin(x, z, t),
         wide = add(mid, s.x * far, low ? 0.75 : 0.3, s.z * far);
       if (!roomy(c, wide) || !sees(c.d, mid, wide)) continue;
@@ -242,9 +262,9 @@ export function frame(c: Ctx, at: V, he: V, low = false): Film | undefined {
     }
 }
 // Second at which everything happens, counted from the beginning of the pose.
-const peak: Record<Blow, number> = { crush: 2.2, neck: 1.5, maul: 1.6 };
+const peak: Record<Blow, number> = { crush: 2.2, neck: 1.5, maul: 1.6, rip: 2.05, behead: 2.05 };
 // How far his feet are from the feet of the player. The animations are drawn for these distances.
-export const reach: Record<Blow, number> = { crush: 1, neck: 0.75, maul: 1 };
+export const reach: Record<Blow, number> = { crush: 1, neck: 0.75, maul: 1, rip: 1, behead: 1 };
 
 // He has caught the player. Returns false if this was the end: then the scene is already over.
 // The result is `any` and not `boolean`, so that it can also be a whole scene, see tour.ts.
@@ -337,6 +357,9 @@ function* clutch(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = {}): G
     if (lofty(e)) form(e, 0);
     kind = "crush";
   }
+  // To be torn one has to be mortal, seen from aside and not against it.
+  const bleeds = () => (o.lethal ?? true) && !squeamish(p) && mortal(p) && (sessions.get(p.id) ?? r).m.hard > 0;
+  if ((kind === "rip" || kind === "behead") && !bleeds()) kind = "crush";
   // Whatever he was in the middle of, a jump included.
   halt(e, true);
   style(e);
@@ -344,7 +367,9 @@ function* clutch(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = {}): G
   hold(p, r, true);
   let at = p.location,
     he = stance(c, e, reach[kind]);
-  const film = frame(c, at, he, kind === "maul");
+  // In two is wide, so it is shown from behind the shoulder of the victim.
+  let film = kind === "rip" ? frame(c, at, he, false, [0.95, 2.2, 0.75, 2.4, 1.2, 1.95, 0.5, 2.65, -0.6, -2.5]) : frame(c, at, he, kind === "maul");
+  if (!film && (kind === "rip" || kind === "behead")) kind = "crush";
   // Without a camera the neck from behind is only a black screen, so he comes from the front.
   if (!film && kind === "neck") {
     kind = "crush";
@@ -380,8 +405,9 @@ function* clutch(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = {}): G
     }
     if (!film || soft) continue;
     if (i === 2) shot(p, film.near, film.head, Math.max(0.4, top / 5 - 1));
-    if (i === top - 3) shot(p, film.close, film.head, 0.45, EasingType.OutCubic);
+    if (i === top - 3 && kind !== "rip" && kind !== "behead") shot(p, film.close, film.head, 0.45, EasingType.OutCubic);
   }
+  if (kind === "rip" || kind === "behead") return yield* gush(c, e, at, he, kind, end - top, o.lethal ?? true);
   // The jerk and the dark come together with the crunch. Everything important happens behind closed eyes.
   if (!soft) {
     if (film) shot(p, add(film.close, (film.head.x - film.close.x) * 0.25, -0.12, (film.head.z - film.close.z) * 0.25), add(film.head, 0, -0.25));
@@ -389,9 +415,48 @@ function* clutch(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = {}): G
     black(p, 0.08, 1.3, 0.9);
   } else black(p, 0.7, 0.8, 1);
   yield soft ? 4 : 2;
-  if (!fate(p, r, o.lethal ?? true)) return false;
+  if (!fate(p, r, o.lethal ?? true)) {
+    if (kind !== "neck") slaughter(c.d, at);
+    return false;
+  }
   // Alive: he is gone when the eyes open.
   for (let i = top; i < end - 2; i += 2) yield 2;
+  if (e.isValid) {
+    halt(e);
+    e.remove();
+  }
+  release(p);
+  yield 3;
+  return true;
+}
+
+// Nothing is hidden: everybody around sees it to the end, and only then it gets dark.
+function* gush(c: Ctx, e: Entity, at: V, he: V, kind: "rip" | "behead", left: number, lethal: boolean): Generator<number, boolean, void> {
+  const { p, r, d } = c,
+    n = Math.hypot(he.x - at.x, he.z - at.z) || 1,
+    // Across the line between the two: that is how he pulls.
+    x = -(he.z - at.z) / n,
+    z = (he.x - at.x) / n,
+    wound_ = add(at, 0, kind === "rip" ? 1.5 : 1.45);
+  tremble(p, false, 0.9, 0.5);
+  spurt(d, wound_, true, 3);
+  slaughter(d, at);
+  for (let i = 0; i < left; i++) {
+    yield 1;
+    if (!p.isValid || !e.isValid) break;
+    if (kind === "rip") {
+      const low = i > 5 ? 0.3 : 1.5;
+      for (const s of [-0.55, 0.55]) spurt(d, add(at, x * s, low, z * s), i < 3);
+    } else {
+      // The neck, until the body has fallen, and what he holds in his hands.
+      if (i < 4) spurt(d, wound_, i < 3);
+      spurt(d, add(at, (he.x - at.x) * 0.2, 1.75, (he.z - at.z) * 0.2), false);
+    }
+    if (i === left - 2) black(p, 0.35, 1.2, 0.9);
+  }
+  torn.add(p.id);
+  if (!fate(p, r, lethal)) return false;
+  torn.delete(p.id);
   if (e.isValid) {
     halt(e);
     e.remove();
@@ -685,7 +750,7 @@ export function manner(c: Ctx, e: Entity): Kill {
   if (small(e)) return "maul";
   if (lofty(e)) return "snatch";
   const v = c.p.location,
-    ways: Kill[] = ["crush", "crush", "neck", "neck"];
+    ways: Kill[] = ["crush", "neck", "rip", "rip", "behead", "behead"];
   if (depth(c, v) >= 1) return "drown";
   const top = lid(c, column(v));
   if (top && top >= 1.9 && top <= 4.7) ways.push("hoist", "hoist");

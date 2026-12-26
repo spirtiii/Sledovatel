@@ -123,6 +123,14 @@ export function surface(at: (v: V) => Cell | undefined, v: V) {
   // A closed trapdoor or a slab one cell lower is a step down, not a floor for this cell.
   return !under.pass && under.hold >= 0.8 ? 0 : undefined;
 }
+// The same for somebody who lies on his belly: one free block is enough, whatever is above it.
+export function flatly(at: (v: V) => Cell | undefined, v: V) {
+  const foot = at(v);
+  if (!foot?.pass || foot.water || foot.door || foot.climb || foot.hold > 0.12) return;
+  const under = at(add(v, 0, -1));
+  return under && !under.bad && !under.tall && !under.pass && under.hold >= 0.8 ? foot.hold : undefined;
+}
+export const lying = (d: Dimension, v: V) => flatly((p) => cell(d, p), v);
 export const standing = (d: Dimension, v: V) => surface((p) => cell(d, p), v);
 
 // Clear glass, bars and fences do not hide anybody.

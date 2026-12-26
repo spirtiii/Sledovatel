@@ -143,6 +143,7 @@ const kinds = {
     chest: /^minecraft:(chest|barrel|trapped_chest)$/,
     trunk: /^minecraft:.*_log$/,
     bell: /^minecraft:bell$/,
+    water: /^minecraft:(flowing_)?water$/,
     bed: /^minecraft:bed$/,
 };
 // Native search in a box around a point, nearest first.

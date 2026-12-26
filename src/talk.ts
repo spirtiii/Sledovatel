@@ -69,7 +69,7 @@ export function respond(p: Player, r: Run, raw: string, aloud = false) {
   if (a !== "forget" && m.words.length) stamp(p, r, "word");
   if (out.ask) r.ask = r.now + 200;
   if (a === "hunt" && !canHunt(r)) {
-    tell(p, "Ты ещё не знаешь, где здесь прятаться. До седьмого дня.");
+    tell(p, "Ты ещё не знаешь, где здесь прятаться. До " + (r.m.wild ? "второго" : "седьмого") + " дня.");
     save(p, r);
     return;
   }

@@ -56,6 +56,9 @@ def thing(kind):
     for y in range(2, 14):
         for x in range(2, 14):v = rng.gauss(0, 12) + (13 - y) * 3;im.putpixel((x, y), (*[max(0, min(255, int(q + v))) for q in c], 255))
     return {'bones': [{'name': 'body', 'pivot': [0, 0, 0], 'cubes': [{'origin': [-2.4, 0, -.4], 'size': [4.8, 4.8, .8], 'uv': {q: {'uv': [0, 0], 'uv_size': [16, 16]} for q in FACES}}]}]}, im
+def drop():
+    """One drop of blood: a cube smaller than a pixel of the game."""
+    return {'bones': [{'name': 'body', 'pivot': [0, 0, 0], 'cubes': [{'origin': [-.5, -.5, -.5], 'size': [1, 1, 1], 'uv': {q: {'uv': [0, 0], 'uv_size': [2, 2]} for q in FACES}}]}]}, Image.new('RGBA', (4, 4), (122, 14, 16, 255))
 def stroll(phase, k, two):
     """Swing of the legs, and of the arms if there are any."""
     a = 34 * k * math.sin(phase);r = lambda x:{'rotation': np.array([x, 0., 0.]), 'position': np.zeros(3), 'scale': np.ones(3)}
@@ -63,7 +66,7 @@ def stroll(phase, k, two):
 @functools.lru_cache(None)
 def model(name):
     """Faces of every bone and the picture split into colour and glow."""
-    geo, tex = player(name[7:]) if name.startswith('player') else mob(name[4:]) if name.startswith('mob:') else thing(name[5:]) if name.startswith('item:') else view.load(name)
+    geo, tex = player(name[7:]) if name.startswith('player') else mob(name[4:]) if name.startswith('mob:') else thing(name[5:]) if name.startswith('item:') else drop() if name == 'drop' else view.load(name)
     t = np.array(tex.convert('RGBA'));H, W = t.shape[:2];a = t[..., 3]
     glow = np.zeros_like(t);glow[..., 3] = 255;lamp = (a > 0) & (a < 250);glow[lamp, :3] = t[lamp, :3];t[a > 0, 3] = 255
     out = []
@@ -389,7 +392,7 @@ mix = lambda a, b, k: a + (b - a) * k
 class Reel:
     """Turns a record (20 frames a second) into pictures of FPS: positions between ticks, poses through the controllers."""
     def __init__(self, rec, **look):
-        self.rec = rec;self.look = look;self.world = World(rec['blocks']);self.mesh = self.world.mesh();self.cast = {};self.steps = {};self.heard = []
+        self.rec = rec;self.look = look;self.world = World(rec['blocks']);self.mesh = self.world.mesh();self.cast = {};self.steps = {};self.heard = [];self.drops = []
     def dye(self, dark):
         """Colour of the sky light and of the air."""
         d = min(1, max(0, dark));sky = [mix(1.05, .035, d ** .6), mix(1.08, .05, d ** .6), mix(1.12, .085, d ** .6)];air = [int(mix(a, b, d ** .7)) for a, b in ((150, 6), (178, 9), (205, 14))]
@@ -417,6 +420,7 @@ class Reel:
                 if b.get('type') == 'item':
                     # A thing on the ground hangs a little and turns round.
                     pos = [pos[0], pos[1] + .1 + .06 * math.sin(i / FPS * 2.4), pos[2]];bodies.append(self.body('item:' + (b.get('item') or 'paper'), {}, pos, i / FPS * 60 % 360, sky));continue
+                if b.get('type') == 'gore':bodies.append(self.body('gore_' + b['kind'], {}, pos, turned, sky));continue
                 if 'form' not in b:
                     name = 'mob:' + b.get('type', 'cow');bodies.append(self.body(name, self.walk(b['id'], pos, 'leg0' not in {x['name'] for x in model(name)[0]['bones']}), pos, turned, sky));tags.append((b.get('name'), pos, 1.6));continue
                 props = {'form': b.get('form', 0), 'pose': moves.poses.index(b.get('pose', 'none')), 'gait': moves.gaits.index(b.get('gait', 'idle')), **{f: b.get(f, d) for f, d in (('pace', 0), ('look', 60), ('turn', 90), ('duck', 0), ('hit', 0))}}
@@ -440,6 +444,15 @@ class Reel:
                 act = victim(b['anim'], b['since'] + k / rate) if b.get('anim') else self.walk(b['id'], pos, True)
                 if b.get('sneak') and not b.get('anim'):act = {**act, 'waist': {'rotation': np.array([26., 0., 0.]), 'position': np.array([0., -1.5, 0.]), 'scale': np.ones(3)}}
                 bodies.append(self.body('player:' + ('red', 'green')[sorted(q['name'] for q in A['friends']).index(b['name']) % 2], act, pos, b['yaw'] + wrap(c['yaw'] - b['yaw']) * kk, sky, .9375));tags.append((b.get('name'), pos, 1.5 if b.get('anim') == 'bound' else 2.1))
+            if k < rate / FPS:
+                # The same numbers as in RP/particles: a burst of drops which fall and stay for a moment.
+                for x_, y_, z_, big in A.get('spray') or []:
+                    rng = random.Random(f'{i}{x_}');floor_ = min([b['p'][1] for b in A.get('bodies', [])] + [y_]) + .02
+                    for _ in range(26 if big else 5):
+                        u = np.array([rng.gauss(0, 1) for _ in range(3)]);u /= np.linalg.norm(u) + 1e-6;self.drops.append([i, np.array([x_, y_, z_]) + u * .1, u * (rng.uniform(1.2, 4.2) if big else rng.uniform(.1, .7)), rng.uniform(.7, 1.6), rng.uniform(.5, 1.5), floor_])
+            self.drops = [x for x in self.drops if (i - x[0]) / FPS < x[3]]
+            for at_, o_, v_, _, w_, fl in self.drops:
+                s_ = (i - at_) / FPS;q_ = o_ + v_ * s_ * .85 + np.array([0, -5.5 * s_ * s_, 0]);bodies.append(self.body('drop', {}, [float(q_[0]), float(max(fl, q_[1])), float(q_[2])], w_ * 200, sky, w_))
             if k < rate / FPS:self.heard += [(i, x) for x in A.get('sound') or []]
             self.heard = [x for x in self.heard if i - x[0] < 36][-40:];sounds = list(dict.fromkeys(x if x.startswith('♪') else '♪ ' + x for _, x in self.heard))[-4:]
             if 'to' in ca and a == x and self.world.solid[tuple(np.clip(np.floor(p).astype(int) - self.world.lo, 0, np.array(self.world.solid.shape) - 1))]:inside.append(a)
@@ -477,7 +490,7 @@ class Reel:
 # ── storyboards ──────────────────────────────────────────────────────────
 STAGE = {'cling': 'ceiling', 'cling_stare': 'ceiling', 'ceiling': 'ceiling', 'drop': 'ceiling', 'peek_down': 'ceiling', 'wall': 'wall', 'climb': 'wall', 'climb_over': 'ledge', 'burst': 'plain', 'mount': 'bed', 'lean': 'lean', 'hoist': 'low', 'under': 'under', 'tucked': 'bunk', 'sit_up': 'bunk', 'asleep': 'bunk'}
 # Where the player is for each grip: distance ahead in blocks, does he look the same way, height of the floor under him.
-PAIR = {'crush': ('crush', 1, 0, 0), 'grab': ('', 1, 0, 0), 'neck': ('neck', .75, 1, 0), 'maul': ('maul', 1, 0, 0), 'pull': ('drag', -1.25, 1, 0), 'mount': ('sleep', 0, 0, 0), 'lean': ('sleep', 1, 2, .5625), 'hoist': ('hoist', 0, 0, 0), 'drown': ('drown', 0, 1, 0), 'under': ('under', 1.25, 1, 0), 'snatch': ('snatch', 4.9, 0, 0)}
+PAIR = {'crush': ('crush', 1, 0, 0), 'grab': ('', 1, 0, 0), 'neck': ('neck', .75, 1, 0), 'maul': ('maul', 1, 0, 0), 'pull': ('drag', -1.25, 1, 0), 'mount': ('sleep', 0, 0, 0), 'lean': ('sleep', 1, 2, .5625), 'hoist': ('hoist', 0, 0, 0), 'drown': ('drown', 0, 1, 0), 'under': ('under', 1.25, 1, 0), 'snatch': ('snatch', 4.9, 0, 0), 'rip': ('rip', 1, 0, 0), 'behead': ('behead', 1, 0, 0)}
 @functools.lru_cache(None)
 def stage(kind):
     b = [[x, -1, z, 'stone'] for x in range(-4, 5) for z in range(-4, 5)]
@@ -501,6 +514,7 @@ def still(name, pose='none', gait='idle', t=0., az=25., el=8., zoom=1., victim_=
         v, d, same, h = PAIR[act];yaw = [180, 0, 90][same] if act != 'mount' else 180;q = [0, h, d]
         if act == 'lean':q = [.7, h, d];yaw = 90 + 180
         bodies.append({'model': 'player', 'm': place(model('player')[0], victim(v, t), q, yaw, .9375), 'amb': [.34, .36, .42]})
+    if act in ('gorge', 'gorge_look'):bodies += [{'model': 'gore_' + k, 'm': place(model('gore_' + k)[0], {}, [0, h, 1.], 90, 1.), 'amb': [.34, .36, .42]} for k, h in (('puddle', .01), ('pig', .02))]
     a, e = math.radians(az), math.radians(el);tall = {'watcher': 1.35, 'porter': 1.55, 'crawler': 1.1, 'small': .6, 'tall': 2.4}.get(name, .95);c = at or {'ceiling': (0, .1, .1), 'wall': (0, tall, .2), 'mount': (0, .7, .3)}.get(act if act == 'mount' else st, (0, tall * .85, .45 if act in PAIR else 0));R = (2.5 + 1.5 * tall) / zoom
     if st == 'wall':a += math.pi
     cam = [c[0] + R * math.sin(a) * math.cos(e), c[1] + R * math.sin(e), c[2] + R * math.cos(a) * math.cos(e)]

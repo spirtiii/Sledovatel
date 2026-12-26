@@ -2,12 +2,12 @@
   "format_version": 2,
   "header": {
     "name": "Следователь • Чужой дом | Поведение",
-    "description": "0.9 • Посчитайтесь",
+    "description": "1.0 • Беги",
     "uuid": "fcae049d-bd29-4cb7-b7cb-a665d93f1219",
     "version": [
+      1,
       0,
-      9,
-      4
+      0
     ],
     "min_engine_version": [
       1,
@@ -20,9 +20,9 @@
       "type": "data",
       "uuid": "2273166f-eb74-44c8-ac8f-b7f47163f6ca",
       "version": [
+        1,
         0,
-        9,
-        4
+        0
       ]
     },
     {
@@ -31,9 +31,9 @@
       "entry": "scripts/main.js",
       "uuid": "c3e4ef63-d83a-4633-bae8-b0c152ea8522",
       "version": [
+        1,
         0,
-        9,
-        4
+        0
       ]
     }
   ],
@@ -41,9 +41,9 @@
     {
       "uuid": "5d2f6ce4-19bc-4670-90cb-1126f717b35b",
       "version": [
+        1,
         0,
-        9,
-        4
+        0
       ]
     },
     {

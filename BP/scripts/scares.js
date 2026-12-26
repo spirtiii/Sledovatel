@@ -24,7 +24,8 @@ export const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const swung = (c, yaw) => Math.abs(((c.p.getRotation().y - yaw + 540) % 360) - 180);
 // Knew and did it anyway, or did it and will know from now on.
 export const lesson = (c, id) => (knows(c.r, id) ? broke(c.p, c.r, id) : teach(c.p, c.r, id));
-export const again = (c, id) => c.r.k.seen[id] !== undefined;
+// In the frightening game there are no lessons for free.
+export const again = (c, id) => c.r.m.wild || c.r.k.seen[id] !== undefined;
 export const away = (c, min = 12, max = 20) => lookout(c.p, false) ?? approachSpot(c.p, min, max);
 export const wet = (c) => c.p.isInWater;
 export const braver = (c, n) => void (c.r.k.brave += (1 - c.r.k.brave) * n);

@@ -1,0 +1,61 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "echo:blood",
+      "basic_render_parameters": {
+        "material": "particles_alpha",
+        "texture": "textures/particle/echo_blood"
+      }
+    },
+    "components": {
+      "minecraft:emitter_rate_instant": {
+        "num_particles": 34
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 1
+      },
+      "minecraft:emitter_shape_sphere": {
+        "radius": 0.12,
+        "direction": "outwards"
+      },
+      "minecraft:particle_initial_speed": "math.random(1.2, 4.2)",
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.random(0.7, 1.6)"
+      },
+      "minecraft:particle_motion_dynamic": {
+        "linear_acceleration": [
+          0,
+          -11,
+          0
+        ],
+        "linear_drag_coefficient": 0.7
+      },
+      "minecraft:particle_motion_collision": {
+        "collision_drag": 24,
+        "coefficient_of_restitution": 0,
+        "collision_radius": 0.03
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "0.03 + 0.07 * variable.particle_random_1",
+          "0.03 + 0.07 * variable.particle_random_1"
+        ],
+        "facing_camera_mode": "rotate_xyz",
+        "uv": {
+          "texture_width": 16,
+          "texture_height": 16,
+          "uv": [
+            "8.0 * math.floor(variable.particle_random_2 * 1.99)",
+            "8.0 * math.floor(variable.particle_random_3 * 1.99)"
+          ],
+          "uv_size": [
+            8,
+            8
+          ]
+        }
+      },
+      "minecraft:particle_appearance_lighting": {}
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import { GameMode, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+import { state } from "../run.js";
 
 export const log = (s) => console.warn("TEST: " + s);
 export const wait = (n) => new Promise((done) => system.runTimeout(done, n));
@@ -62,6 +63,8 @@ export function player(x = 0.5, y = Y, z = 0.5, mode = GameMode.Survival, name =
   const p = spawnSimulatedPlayer({ x, y, z, dimension: over() }, name, mode);
   // In 1.21.111 the object of a simulated player always calls itself invalid, although it works.
   if (!p.isValid) Object.defineProperty(p, "isValid", { get: () => world.getAllPlayers().some((q) => q.id === p.id) });
+  // Most suites look at one scene by itself. The game in which everything may end with a chase has a suite of its own.
+  state(p).m.wild = !!globalThis.WILD;
   return p;
 }
 export function clean(keep = []) {

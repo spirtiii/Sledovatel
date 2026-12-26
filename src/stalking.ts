@@ -52,7 +52,7 @@ export function aimed(p: Player, e: Entity) {
 }
 function pointed(p: Player, e: Entity) {
   try {
-    const hits = p.getEntitiesFromViewDirection({ maxDistance: 48, ignoreBlockCollision: false });
+    const hits = p.getEntitiesFromViewDirection({ maxDistance: 48, ignoreBlockCollision: false, excludeTypes: ["echo:gore"] });
     hits.sort((a, b) => a.distance - b.distance);
     return hits[0]?.entity.id === e.id;
   } catch {

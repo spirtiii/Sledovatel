@@ -95,13 +95,18 @@ export type Run = {
   with?: Run;
   // Somebody is being held right now. A friend who hits the figure writes himself in here.
   grip?: { who: string; by?: Player };
+  // Step of the last chase, and of the last blow he has got during this one.
+  chase: number;
+  struck?: number;
+  // On the show map everything may end with a chase, at any hour.
+  show?: boolean;
 };
 export const sessions = new Map<string, Run>();
 export const rnd = (n: number) => Math.floor(Math.random() * n);
 export const pick = <T>(a: readonly T[]) => a[rnd(a.length)];
 export const today = () => world.getDay();
 export const dateOf = (r: Run) => day(r.m, today());
-export const canHunt = (r: Run) => dateOf(r) >= 7;
+export const canHunt = (r: Run) => dateOf(r) >= (r.m.wild ? 2 : 7);
 
 export function state(p: Player) {
   let r = sessions.get(p.id);
@@ -168,6 +173,7 @@ export function state(p: Player) {
       cameLate: -9999,
       hushed: 0,
       guests: new Set(),
+      chase: -9999,
     };
     sessions.set(p.id, r);
   }

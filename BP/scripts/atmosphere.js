@@ -54,6 +54,8 @@ export const voices = {
     cave: [["ambient.cave", 0.75]],
     eat: [["random.eat", 0.7]],
     burp: [["random.burp", 0.6]],
+    flesh: [["echo.flesh", 1]],
+    tear: [["echo.crush", 1, 0.9]],
     drink: [["random.drink", 0.5]],
     page: [["item.book.page_turn", 0.9]],
     click: [["random.wood_click", 1, 1.3]],
@@ -361,6 +363,36 @@ export const stings = {
             take("0 echo.growl 1 1.1 face | 10 echo.flesh .9 .85 | 19 echo.yell .8 1.05 flat | 30 echo.flesh .9 1.1 | 40 echo.crush 1 .9 face"),
         ],
         soft: [take("0 damage.fallsmall .5 .7 | 10 armor.equip_leather .9 .7 | 22 damage.fallsmall .6 .6 | 40 damage.fallsmall .8 .5")],
+    },
+    // He pulls twice, listens, and then it gives way.
+    rip: {
+        peak: 41,
+        held: true,
+        strong: true,
+        takes: [
+            take("0 echo.growl 1 .95 face | 8 echo.choke 1 1.05 flat | 24 echo.bone .8 .8 face | 32 echo.bone 1 .7 face | 41 echo.crush 1 .75 face | 42 echo.flesh 1 .8 face | 60 echo.flesh .7 .7 face"),
+            take("0 echo.roar .9 .95 face | 9 echo.yell .9 1.05 flat | 24 echo.flesh .7 .9 face | 32 echo.bone 1 .75 face | 41 echo.crush 1 .8 face | 43 echo.flesh 1 .75 face | 62 echo.breath .8 .8 face"),
+        ],
+        soft: [take("0 mob.creaking.sway .9 .7 face | 24 armor.equip_leather .9 .6 face | 41 dig.bone_block .9 .6 face")],
+    },
+    behead: {
+        peak: 41,
+        held: true,
+        strong: true,
+        takes: [
+            take("0 echo.choke 1 1 flat | 16 echo.bone .7 1 face | 28 echo.bone 1 .8 face | 41 echo.crush 1 1.05 face | 42 echo.flesh 1 .9 face | 58 echo.breath .8 .8 face"),
+            take("0 echo.breath .9 .85 face | 7 echo.choke 1 .92 flat | 28 echo.bone .9 .9 face | 41 echo.crush 1 .95 face | 43 echo.flesh .9 .8 face"),
+        ],
+        soft: [take("0 mob.creaking.sway .9 .8 face | 28 armor.equip_leather .9 .7 face | 41 dig.bone_block .9 .7 face")],
+    },
+    // On somebody else's back. Heard from where it happens.
+    feast: {
+        exact: true,
+        takes: [
+            take("0 echo.growl 1 1.1 | 9 echo.flesh 1 .9 | 14 echo.flesh .9 1.05 | 22 echo.bone 1 .85 | 30 echo.crush 1 .85"),
+            take("0 echo.roar .8 1.15 | 9 echo.flesh 1 1 | 18 echo.flesh 1 .85 | 27 echo.crush 1 .9"),
+        ],
+        soft: [take("0 mob.wolf.growl .7 .8 | 9 damage.fallsmall .7 .7 | 24 dig.bone_block .6 .7")],
     },
     drag: {
         peak: 0,

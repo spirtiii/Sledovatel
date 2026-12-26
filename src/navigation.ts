@@ -1,11 +1,11 @@
 import { Dimension, Player, Vector3 as V } from "@minecraft/server";
 import { add, dist, floor } from "./house.js";
-import { Cell, cell, footing, holds, surface } from "./cells.js";
+import { Cell, cell, flatly, footing, holds, surface } from "./cells.js";
 import { behindView } from "./stalking.js";
 
 // leap is the width of the gap to jump over.
-export type Hop = { p: V; at: V; door?: boolean; climb?: boolean; swim?: boolean; leap?: number };
-type Node = { v: V; h: number; g: number; f: number; door?: boolean; climb?: boolean; swim?: boolean; leap?: number; parent?: Node };
+export type Hop = { p: V; at: V; door?: boolean; climb?: boolean; swim?: boolean; leap?: number; low?: boolean };
+type Node = { v: V; h: number; g: number; f: number; door?: boolean; climb?: boolean; swim?: boolean; leap?: number; low?: boolean; parent?: Node };
 export type Options = {
   // Climb walls and hang down from ledges. Only for getting out of a dead end, or for a beast on a chase.
   scramble?: boolean;
@@ -13,6 +13,8 @@ export type Options = {
   climb?: number;
   // Gaps one or two blocks wide are jumped over. In a hurry even those that could be walked through.
   jump?: "yes" | "hurry";
+  // Holes one block high: he lies down and drags himself through.
+  squeeze?: boolean;
   avoid?: V[];
   reach?: number;
 };
@@ -106,6 +108,9 @@ export class Finder {
   private rest(v: V) {
     return surface(this.at, v);
   }
+  private lie(v: V) {
+    return this.o.squeeze ? flatly(this.at, v) : undefined;
+  }
   private far(v: V) {
     const g = this.goal,
       x = Math.abs(v.x - g.x),
@@ -113,14 +118,16 @@ export class Finder {
     return Math.max(x, z) + 0.41 * Math.min(x, z) + 0.8 * Math.abs(v.y - g.y);
   }
   private add(from: Node, v: V, cost: number, climbing = false, leap?: number) {
-    const h = this.rest(v);
+    const stands = this.rest(v),
+      h = stands ?? this.lie(v);
     if (h === undefined) return false;
+    if (stands === undefined) cost += 2;
     const o = this.origin;
     if (Math.abs(v.x - o.x) >= span || Math.abs(v.z - o.z) >= span || Math.abs(v.y - o.y) > 100) return true;
     const c = this.at(v)!;
     let g = from.g + cost;
     if (c.door || this.at(add(v, 0, 1))?.door) g += 1.5;
-    if (c.water) g += 2.5;
+    if (c.water) g += 0.9;
     if (this.at(add(v, 0, -1))?.leaf) g += 3;
     // Stay one block away from lava, cactus and drops into them.
     for (let i = 0; i < 4; i++) {
@@ -142,6 +149,7 @@ export class Finder {
       climb: climbing || c.climb,
       swim: c.water,
       leap,
+      low: stands === undefined,
     });
     return true;
   }
@@ -152,6 +160,24 @@ export class Finder {
       const c = this.at(p);
       return !!c && c.pass && c.hold < 0.6;
     };
+    if (n.low) {
+      // On the belly there are no corners to cut and no steps to climb: forward, or out and down.
+      for (let i = 0; i < 4; i++) {
+        const t = add(v, around[i][0], 0, around[i][1]),
+          h = this.rest(t) ?? this.lie(t);
+        if (h !== undefined) {
+          if (Math.abs(h - n.h) <= 0.6) this.add(n, t, 1);
+          continue;
+        }
+        if (!clear(t)) continue;
+        for (let k = 1; k <= (this.o.scramble ? 9 : 3); k++) {
+          const b = this.at(add(t, 0, -k));
+          if (!b || b.bad || !b.pass) break;
+          if (this.add(n, add(t, 0, -k), 1 + 0.3 * k, k > 3)) break;
+        }
+      }
+      return;
+    }
     for (let i = 0; i < 8; i++) {
       const [x, z] = around[i],
         t = add(v, x, 0, z);
@@ -171,6 +197,14 @@ export class Finder {
       }
       const c = this.at(t);
       if (!c || c.bad) continue;
+      if (h === undefined && this.o.squeeze) {
+        // A hole at the feet, or one block higher: a window without glass, a missing brick.
+        const flat = this.lie(t),
+          high = flat === undefined && clear(add(v, 0, 2)) ? this.lie(add(t, 0, 1)) : undefined;
+        if (flat !== undefined && Math.abs(flat - n.h) <= 0.6) this.add(n, t, 1);
+        else if (high !== undefined) this.add(n, add(t, 0, 1), 2);
+        if (flat !== undefined || high !== undefined) continue;
+      }
       const up = add(t, 0, 1);
       if (h === undefined && clear(add(v, 0, 2))) {
         const rise = this.rest(up);
@@ -182,7 +216,7 @@ export class Finder {
           for (let k = 2; k <= (this.o.climb ?? 3); k++) {
             if (!clear(add(v, 0, k + 1))) break;
             if (this.rest(add(t, 0, k)) !== undefined) {
-              this.add(n, add(t, 0, k), 9 * k, true);
+              this.add(n, add(t, 0, k), (this.o.climb! > 8 ? 2 : 9) * k, true);
               break;
             }
           }
@@ -256,6 +290,7 @@ export class Finder {
         at: n.v,
         door: n.door,
         climb: n.climb,
+        low: n.low,
         swim: n.swim,
         leap: n.leap,
       });

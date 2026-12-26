@@ -29,6 +29,8 @@ export type Happening = {
   // 1 — common, 2 — uncommon, 3 — rare, 4 — once in a story.
   rare: 1 | 2 | 3 | 4;
   day: number;
+  // The same for the frightening game. Without it everything opens three times sooner there.
+  early?: number;
   till?: number;
   // Days before the same event may come back.
   rest: number;
@@ -38,6 +40,8 @@ export type Happening = {
   long?: number;
   // How many people it needs, the player included. Without it one is enough.
   crowd?: number;
+  // Comes from hunger or thirst: not before he wants it, and again as soon as he wants it once more.
+  need?: "food" | "water";
   moods: State[];
   when?: (c: Ctx) => boolean;
   run: (c: Ctx) => Script;
@@ -174,6 +178,7 @@ const kinds = {
   chest: /^minecraft:(chest|barrel|trapped_chest)$/,
   trunk: /^minecraft:.*_log$/,
   bell: /^minecraft:bell$/,
+  water: /^minecraft:(flowing_)?water$/,
   bed: /^minecraft:bed$/,
 };
 // Native search in a box around a point, nearest first.

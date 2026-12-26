@@ -112,9 +112,18 @@ export const poses = [
   "tally",
   "warden",
   "recoil",
+  // 1.0. Noticed behind a tree: the head goes back slowly, the fingers are the last.
+  "hide_left",
+  "hide_right",
+  // Blood: both halves, the head, a meal, the face over it, a drink. The first two have twins among the victims.
+  "rip",
+  "behead",
+  "gorge",
+  "gorge_look",
+  "lap",
 ] as const;
 export type Pose = (typeof poses)[number];
-export const gaits = ["idle", "walk", "run", "sneak", "crawl", "climb", "swim", "rush", "wall", "ceiling", "stalk", "jump", "skip", "heron"] as const;
+export const gaits = ["idle", "walk", "run", "sneak", "crawl", "climb", "swim", "rush", "wall", "ceiling", "stalk", "jump", "skip", "heron", "belly"] as const;
 export type Gait = (typeof gaits)[number];
 // Length of one-shot animations in seconds. Everything else plays until it is replaced.
 export const once: Partial<Record<Pose, number>> = {
@@ -154,10 +163,14 @@ export const once: Partial<Record<Pose, number>> = {
   collapse: 1.6,
   snatch: 3.4,
   recoil: 1.4,
+  hide_left: 1.7,
+  hide_right: 1.7,
+  rip: 3.6,
+  behead: 3.4,
 };
 // Animations of the player's own body: animation.echo.victim_*. Bones are those of the vanilla player.
 // Those which have the name of a pose last exactly as long as that pose.
-export const victims = ["crush", "neck", "maul", "drag", "held", "sleep", "fall", "hoist", "drown", "under", "snatch", "bound"] as const;
+export const victims = ["crush", "neck", "maul", "drag", "held", "sleep", "fall", "hoist", "drown", "under", "snatch", "bound", "rip", "behead"] as const;
 export type Victim = (typeof victims)[number];
 export const victim = (v: Victim) => "animation.echo.victim_" + v;
 
@@ -176,7 +189,7 @@ const bodies: Partial<Record<Pose, number[]>> = {
   snatch: [15],
   loom: [15],
 };
-const grown = new Set<Pose>(["grab", "crush", "neck", "pull", "lean", "hoist", "drown", "peep", "pound"]);
+const grown = new Set<Pose>(["grab", "crush", "neck", "rip", "behead", "pull", "lean", "hoist", "drown", "peep", "pound"]);
 // The highest one neither climbs nor lies on anybody.
-const compact = new Set<Pose>([...grown, "cling", "cling_stare", "drop", "peek_down", "climb_over", "maul", "reach_up", "mount", "burst", "crawl_out", "headless", "hunch", "collapse", "stretch", "stride", "tiptoe", "tally", "warden", "recoil"]);
+const compact = new Set<Pose>([...grown, "cling", "cling_stare", "drop", "peek_down", "climb_over", "maul", "gorge", "gorge_look", "lap", "reach_up", "mount", "burst", "crawl_out", "headless", "hunch", "collapse", "stretch", "stride", "tiptoe", "tally", "warden", "recoil"]);
 export const able = (form: number, pose: Pose) => (bodies[pose] ? bodies[pose]!.includes(form) : form === 14 ? !grown.has(pose) : form !== 15 || !compact.has(pose));

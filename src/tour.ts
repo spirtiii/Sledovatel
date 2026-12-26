@@ -61,10 +61,10 @@ export const poseNames: Record<Pose, string> = {
   reach_up: "рука из пола", mount: "сидит на груди", lean: "нависает", whip: "резко оборачивается", smile: "улыбка", twitch: "дёргается", sway: "качается", crawl_out: "вылезает", headless: "голова в руках", rage: "ярость",
   hoist: "утаскивает в потолок", drown: "топит", under: "тянет под кровать", tucked: "спит в чужой кровати", sit_up: "садится в кровати", hunch: "сидит за спиной в лодке", collapse: "падает, как тряпичный", hand_up: "держит за руку", rattle: "дёргает ручку двери", peep: "заглядывает в низкое окно",
   kneel: "лицо во всё окно", grope: "шарит рукой в окне", hark: "рука слушает", snatch: "тащит в окно", loom: "согнулся пополам", asleep: "спит лицом к стене", wedged: "сидит в шкафу", pound: "ломает дверь", warm: "греет руки", doze: "клюёт носом",
-  stride: "замер на бегу", tiptoe: "его здесь не было", tally: "считает вас", warden: "сторожит", recoil: "получил сдачи",
+  stride: "замер на бегу", tiptoe: "его здесь не было", tally: "считает вас", warden: "сторожит", recoil: "получил сдачи", hide_left: "плавно прячется налево", hide_right: "плавно прячется направо", rip: "рвёт пополам", behead: "отрывает голову", gorge: "ест добычу", gorge_look: "поднял морду от добычи", lap: "пьёт",
 };
 const gaitNames: Record<Gait, string> = {
-  idle: "дышит", walk: "идёт", run: "бежит", sneak: "крадётся", crawl: "ползёт", climb: "лезет по лестнице", swim: "плывёт", rush: "несётся на тебя", wall: "по стене", ceiling: "по потолку", stalk: "подкрадывается", jump: "прыгает", skip: "бежит вприпрыжку", heron: "переставляет длинные ноги",
+  idle: "дышит", walk: "идёт", run: "бежит", sneak: "крадётся", crawl: "ползёт", climb: "лезет по лестнице", belly: "ползёт на животе в дыру", swim: "плывёт", rush: "несётся на тебя", wall: "по стене", ceiling: "по потолку", stalk: "подкрадывается", jump: "прыгает", skip: "бежит вприпрыжку", heron: "переставляет длинные ноги",
 };
 // Clinging needs a ceiling, so these are shown one block under the beam above the stage.
 const upside = new Set<string>(["cling", "cling_stare", "peek_down", "ceiling"]);
@@ -148,6 +148,9 @@ const ajar: Do = (p, r) => {
 };
 // On the map everybody should see the scene, so it says what to do. In a usual world nobody says it.
 const tips: Record<string, string> = {
+  pursuit: "Беги, прячься за угол или бей. Первый удар ранит, второй раз он убьёт.",
+  tree_peek: "Слушай шаги. Обернись на звук и смотри на деревья.",
+  wrong_beast: "Одна из них смотрит на тебя. Отвернись и посмотри снова.",
   door_three: "Сосчитай удары. Три — можно открыть.",
   door_four: "Сосчитай удары. Четыре — лучше не открывать. Или открой и посмотри.",
   paralysis: "Не можешь встать. Посмотри ему в лицо — или отвернись.",
@@ -199,6 +202,7 @@ export function scenery(event: string, at: V, yaw: number, prepare?: Do): Do {
     rest(r);
     p.teleport(at, { rotation: { x: 0, y: yaw } });
     prepare?.(p, r);
+    r.show = true;
     system.runTimeout(() => {
       const h = find(event);
       if (!h) console.warn("Echo tour: no scene " + event);
@@ -259,7 +263,7 @@ const grab =
     system.runTimeout(() => {
       if (!p.isValid) return;
       const e = spawn(p, r, kind === "crush" ? 0 : kind === "neck" ? 12 : kind === "maul" ? 1 : 11, back(p, 1.6), "event", 30);
-      r.play = { id: "tour", g: (function* () { yield* seize(scene(p, r), e, kind, { lethal: false }); })(), wake: r.now, end: r.now + 90 };
+      r.play = { id: "tour", g: (function* () { yield* seize(scene(p, r), e, kind, { lethal: true }); })(), wake: r.now, end: r.now + 90 };
     }, 10);
   };
 // Death is only told about here, the things are real.
@@ -452,6 +456,21 @@ zones.push(
       ["Спальня в шахте", scenery("mine_bedroom", inCave, 0)],
       ["Лестница", scenery("stairs", inCave, 90, falling)],
       ["Шкаф занят", scenery("taken_place", inYard, 180, hidden)],
+    ],
+  },
+  {
+    id: "chase",
+    title: "Погоня и слежка",
+    about: "Здесь он догоняет",
+    at: v(-9.5, G, 48.5),
+    yaw: 180,
+    panel: v(-14, G + 1, 45),
+    rows: [
+      ["Погоня", scenery("pursuit", inWood, 180)],
+      ["За деревом", scenery("tree_peek", inWood, 180)],
+      ["Не та корова", scenery("wrong_beast", inYard, 90)],
+      ["Погоня во дворе", scenery("pursuit", inYard, 180)],
+      ["Погоня к дому", scenery("pursuit", inHouse, 180, own)],
     ],
   },
   {

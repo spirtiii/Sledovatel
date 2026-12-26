@@ -19,7 +19,7 @@
           "type": "int",
           "range": [
             0,
-            101
+            108
           ],
           "default": 0,
           "client_sync": true
@@ -28,7 +28,7 @@
           "type": "int",
           "range": [
             0,
-            13
+            14
           ],
           "default": 0,
           "client_sync": true
@@ -98,10 +98,66 @@
         "is_pushable": false,
         "is_pushable_by_piston": false
       },
+      "minecraft:health": {
+        "value": 4000,
+        "max": 4000
+      },
       "minecraft:damage_sensor": {
         "triggers": [
           {
-            "cause": "all",
+            "cause": "lava",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "fire",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "fire_tick",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "magma",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "fall",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "drowning",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "suffocation",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "contact",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "freezing",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "campfire",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "soul_campfire",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "block_explosion",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "entity_explosion",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "lightning",
             "deals_damage": "no"
           }
         ]

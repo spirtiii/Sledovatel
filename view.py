@@ -93,7 +93,7 @@ def mesh(geo,tex,pose,visible=None):
                 if 'rotation' in c:
                     cp=np.array(c['pivot'],float)*[-1,1,1];q=(q-cp)@rot(c['rotation']).T+cp
                 q=(np.c_[q,np.ones(3)]@w.T)[:,:3]
-                u,v=face['uv'];W,H=face['uv_size'];faces.append((q,tex[v:v+H,u:u+W]))
+                u,v=(int(round(q)) for q in face['uv']);W,H=(int(math.ceil(q)) for q in face['uv_size']);faces.append((q,tex[v:v+H,u:u+W]))
     return faces
 def draw(faces,size,angle=-26,tilt=-8,scale=8.,ground=None,center=0.,light=1.):
     """Look at the front (-Z). size is (w,h), the feet stand at ground px from the bottom."""

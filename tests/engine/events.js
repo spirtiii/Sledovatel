@@ -96,6 +96,7 @@ function mindset(p, r, o, h) {
   const m = r.m, k = r.k, at = today();
   m.quiet = true;
   m.touch = touch;
+  m.wild = h.id === "pursuit" || !!globalThis.WILD;
   m.started = at - Math.max(h.day, h.till ? Math.min(h.till, h.day) : 0, 1) + 1;
   if (!h.till && h.day < 12) m.started = at - 12;
   m.home = bounds({ x: o.x - 20, y: Y, z: o.z - 20 }, { x: o.x - 12, y: Y, z: o.z - 13 });
