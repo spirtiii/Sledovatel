@@ -2,9 +2,9 @@
 from pathlib import Path
 import base64, json, zipfile, io, sys
 
-RELEASE = "0.8"
+RELEASE = "0.9"
 # Stable, personal, Chat Beta and personal Chat Beta. The page with the skin adds one to its own edition.
-STABLE, BETA = [0,8,0], [0,8,2]
+STABLE, BETA = [0,9,0], [0,9,2]
 FIXED = (2026,1,1,0,0,0)
 
 def zipped(files):

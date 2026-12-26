@@ -8,6 +8,7 @@ const quiet = ["◀ Анимация", "Анимация ▶", "Ещё раз", 
 export default async function (arg = "0/1") {
   const p = player(0.5, G, 7.5), d = over();
   for (const [x, z] of [[0, 0], [50, 0], [-40, 0]]) cmd(`tickingarea add circle ${x} ${G} ${z} 4`);
+  // Friends come to the map too: tour:company
   const near = [[0, -38], [-40, -6], [60, 20], [60, -30], [-40, 20], [30, 15]];
   await until(() => near.every(([x, z]) => { try { return !!d.getBlock({ x, y: G, z }); } catch { return false; } }), 900, 10);
   await until(() => d.getEntities({ type: id }).length > forms.length, 200, 10);
@@ -17,6 +18,22 @@ export default async function (arg = "0/1") {
   if (arg === "dump") return dump(d);
   const [i, n] = arg.split("/").map(Number), list = board().filter((_, j) => j % n === i);
   const names = new Map(board().map((s) => [key(s.at), s.title]));
+  const hall = zones.find((z) => z.id === "company");
+  if (arg === "company") {
+    const l = [p, player(2.5, G, 9.5, undefined, "Boris"), player(-1.5, G, 9.5, undefined, "Vera")];
+    await wait(30);
+    for (const [title, run] of hall.rows) {
+      for (const q of l) { const g = sessions.get(q.id); rest(g); g.hushed = 0; q.stopMoving?.(); }
+      await wait(10);
+      let ok = false;
+      for (let i = 0; i < 6 && !ok; i++) { run(p, r); await wait(24); ok = r.mode !== "idle" || !!r.play; }
+      check("«" + title + "» starts for three", ok && r.guests.size > 0, { mode: r.mode, guests: r.guests.size });
+      await wait(120);
+      rest(r);
+      check("   and lets everybody go", l.every((q) => !sessions.get(q.id).with));
+    }
+    return;
+  }
   for (const s of list) {
     rest(r); r.busy = false;
     p.teleport({ x: s.at.x + 0.5, y: s.at.y - 1, z: s.at.z + 1.6 }, { rotation: { x: 0, y: 180 } });
@@ -30,6 +47,7 @@ export default async function (arg = "0/1") {
     const zone = zones.find((z) => z.title === s.title);
     if (zone || s.home) { const z = zone ?? zones[0]; check("  arrives", Math.hypot(p.location.x - z.at.x, p.location.z - z.at.z) < 1.5 && Math.abs(p.location.y - z.at.y) < 1, { at: p.location, from }); }
     else if (r.play || r.mode !== "idle") { note(s.title + " → " + (r.play?.id ?? r.mode)); await until(() => r.mode === "idle", 60); }
+    else if (hall.rows.some((x) => x[0] === s.title)) check("«" + s.title + "» asks for friends", r.mode === "idle");
     else if (!quiet.includes(s.title)) check("«" + s.title + "» starts something", false);
     if (!p.isValid) break;
   }
@@ -40,7 +58,7 @@ async function dump(d) {
   const rows = [];
   for (let y = 36; y <= 80; y++) {
     if (y === 46) y = G - 1;
-    for (let x = -62; x <= 72; x++) for (let z = -44; z <= 46; z++) {
+    for (let x = -62; x <= 72; x++) for (let z = -44; z <= 52; z++) {
       let b; try { b = d.getBlock({ x, y, z }); } catch {}
       if (!b || b.isAir) continue;
       const n = b.typeId.slice(10), s = /bed$|door|stairs|slab|furnace|chest|button|ladder|gate/.test(n) ? b.permutation.getAllStates() : {};

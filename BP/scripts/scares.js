@@ -3,6 +3,7 @@ import { ceiling, cling, creep, drop, leap, scale } from "./acrobat.js";
 import { blink, sting, tremble } from "./atmosphere.js";
 import { cell, footing, passes, standing } from "./cells.js";
 import { black, glow, hold, hurt, prone, release, seize, suffer, whip, yawOf } from "./cinema.js";
+import { soft } from "./company.js";
 import { feel } from "./dialogue.js";
 import { add, block, dist, floor, mid } from "./house.js";
 import { ahead, face, gait, glance, go, halt, pose, posing, prop, sight, slide, style } from "./motion.js";
@@ -17,7 +18,7 @@ import { approachSpot, behindView, gaze, hiding, lookout } from "./stalking.js";
 export const scares = [];
 export const scare = (h) => void scares.push(h);
 // blow: in how many ticks the thing itself happens, if that is not at once.
-export const hit = (c, name, at, blow) => sting(c.p, c.r.m.soft, name, at, blow);
+export const hit = (c, name, at, blow) => sting(c.p, soft(c.p), name, at, blow);
 export const mutter = (c, s) => c.p.sendMessage("§8§o" + s);
 export const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const swung = (c, yaw) => Math.abs(((c.p.getRotation().y - yaw + 540) % 360) - 180);
@@ -39,7 +40,7 @@ export function* vanish(c, e) {
     if (!e.isValid)
         return;
     if (!hidden(c.p, e)) {
-        if (c.r.m.soft) {
+        if (soft(c.p)) {
             pose(e, "melt");
             yield 7;
         }
@@ -83,7 +84,7 @@ function wall(c, from, range = 4) {
 }
 // Straight at the player, and the light goes out at the last step. Nothing touches him.
 export function* charge(c, e) {
-    const { p, r } = c;
+    const { p } = c;
     style(e, "rush");
     hit(c, "chase", e.location);
     for (let i = 0; i < 16 && e.isValid && dist(e.location, p.location) > 1.9; i++) {
@@ -93,7 +94,7 @@ export function* charge(c, e) {
     }
     if (!e.isValid)
         return;
-    if (r.m.soft)
+    if (soft(p))
         return yield* vanish(c, e);
     pose(e, "scream");
     hit(c, "grab", e.location);

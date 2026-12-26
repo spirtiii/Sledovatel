@@ -2,7 +2,7 @@ import { BlockPermutation, BlockTypes, BlockVolume, Entity, Vector3 as V, world 
 import { tremble } from "./atmosphere.js";
 import { cell, passes, standing } from "./cells.js";
 import { black, hurt, manner, seize } from "./cinema.js";
-import { arrow } from "./chase.js";
+import { arrow } from "./company.js";
 import { add, block, Box, dist, floor, inside, safe } from "./house.js";
 import { lend, lent, settle, visit } from "./loan.js";
 import { spots } from "./memory.js";

@@ -9,7 +9,7 @@ import { add, block, dist, mid, pos, stand } from "./house.js";
 import { material, tickHunt } from "./hunt.js";
 import { react, roads } from "./memory.js";
 import { face, form, gait, go, halt, own, pose, posing, prop, slide, spot, style, trouble } from "./motion.js";
-import { canHunt, dateOf, hint, name, night, pick, rest, rnd, save, say, sound, spawn, tell, today, } from "./run.js";
+import { canHunt, dateOf, hint, name, night, pick, rest, rnd, save, say, sessions, sound, spawn, tell, today, } from "./run.js";
 import { broke } from "./rules.js";
 import { scene } from "./stagecraft.js";
 import { aimed, approachSpot, beast, behindView, hiding, kinds, lookout, replace, rescue, shadow, tamed } from "./stalking.js";
@@ -231,11 +231,12 @@ function capture(p, r) {
     r.hunt = undefined;
     r.act = undefined;
     r.mode = "event";
-    r.play = { id: "caught", g: caught(scene(p, r), e, kind), wake: r.now, end: r.now + 60 };
+    r.play = { id: "caught", g: caught(scene(p, r), e, kind), wake: r.now, end: r.now + 110 };
     tickEvent(r);
 }
 function* caught(c, e, kind) {
-    if (!(yield* seize(c, e, kind)))
+    const end = yield* seize(c, e, kind);
+    if (!end || end === "saved")
         return;
     save(c.p, c.r);
     if (c.r.m.hard === 0)
@@ -509,6 +510,9 @@ export function tickActor(p, r) {
             return rest(r);
         return tickEvent(r);
     }
+    // A game for several people is not over when the first of them is far away or he has gone to fetch somebody.
+    if (r.hunt?.crew)
+        return tickHunt(p, r, () => undefined);
     if (r.mode === "scene")
         return sceneTick(p, r);
     if (r.mode === "flash") {
@@ -563,14 +567,20 @@ function scent(p, r, e) {
     sound(p, pet.typeId === "minecraft:cat" ? "hiss" : "snarl", pet.location, 0.95, 1);
 }
 // The player hit him.
-export function struck(p, r, e) {
-    react(r.k, "hit", today(), "удар");
-    if (["hide", "search", "scare", "flash"].includes(r.mode) || held(p))
+// by is whoever has hit him: in company it is not always the one he has come to.
+export function struck(p, r, e, by = p) {
+    const mine = sessions.get(by.id) ?? r;
+    if (r.grip && r.grip.who !== by.id && r.actor?.id === e.id) {
+        r.grip.by = by;
+        return;
+    }
+    react(mine.k, "hit", today(), "удар");
+    if (["hide", "search", "scare", "flash"].includes(r.mode) || held(p) || held(by))
         return;
     if (!own(e)) {
         // The animal does not bleed. It gets up.
         const v = e.location;
-        broke(p, r, "beast");
+        broke(by, mine, "beast");
         if (canHunt(r)) {
             const next = replace(p, e, 1);
             if (r.actor?.id === e.id || !r.actor?.isValid)
@@ -582,7 +592,7 @@ export function struck(p, r, e) {
             r.mode = "away";
             r.goal = undefined;
             r.until = r.now + 70;
-            tell(p, pick(["Больно. Ты бил по-настоящему.", "Животное бы убежало."]));
+            tell(by, pick(["Больно. Ты бил по-настоящему.", "Животное бы убежало."]));
         }
         sound(p, "refusal", v, 0.6);
         return;
@@ -590,7 +600,7 @@ export function struck(p, r, e) {
     pose(e, "broken", 1.5);
     sound(p, "rattle", e.location, 1.2);
     if (r.mode !== "event") {
-        tell(p, pick(["Я запомню, какой рукой.", "Так ты здороваешься?"]));
+        tell(by, pick(by.id === p.id ? ["Я запомню, какой рукой.", "Так ты здороваешься?"] : ["Я пришёл не к тебе. Теперь и к тебе.", "Вас двое. Я запомнил обоих."]));
         farewell(p, r, 16);
     }
 }

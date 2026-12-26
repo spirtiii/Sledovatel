@@ -182,12 +182,12 @@ def ground(lowest,forms):
 # ── who plays what ───────────────────────────────────────────────────────
 bodies=('human','watcher','crawler','hollow','porter','small','tall')
 # These take the whole body: the gait under them fades away, so nothing shifts a hand from its place.
-solo=set('leap land cling cling_stare drop peek_down climb_over burst grab crush neck maul pull reach_up mount lean whip twitch sway crawl_out headless rage hoist drown under tucked sit_up hunch collapse peep kneel grope hark snatch loom asleep wedged pound warm doze'.split())
+solo=set('leap land cling cling_stare drop peek_down climb_over burst grab crush neck maul pull reach_up mount lean whip twitch sway crawl_out headless rage hoist drown under tucked sit_up hunch collapse peep kneel grope hark snatch loom asleep wedged pound warm doze stride tiptoe tally warden recoil'.split())
 # Quick to start. The rest dissolve softly.
 sharp=solo|{'snap','lunge','scream','flicker','spasm'}
 aloft={'wall','ceiling'}
 # While these play the head obeys the clip and not the player.
-blind={k:1. for k in solo-{'pull','sway','twitch','hunch','peep','loom','wedged','warm'}}|{'sway':.4,'twitch':.3,'hunch':.6,'peep':.7,'loom':.5,'wedged':.5,'warm':.4}
+blind={k:1. for k in solo-{'pull','sway','twitch','hunch','peep','loom','wedged','warm','stride','tiptoe','tally'}}|{'sway':.4,'twitch':.3,'hunch':.6,'peep':.7,'loom':.5,'wedged':.5,'warm':.4,'stride':.5,'tiptoe':.4,'tally':.7}
 blind_gait={'wall':1.,'ceiling':1.,'rush':.35,'stalk':0.,'jump':.6,'skip':.3,'heron':.5}
 def within(prop,names,all_):
     """Molang: the property is one of these names."""
@@ -247,4 +247,4 @@ def write(save):
         'controller.animation.echo.pose':blend(slow,'pose',poses,{'tilt':.6,'bridge':.7,'squat':.4,'hang':.6,'owl':.16,'stretch':.5,'smile':.5}),
         # The time is that of leaving a state, so sharp poses have a controller of their own with a short way in.
         'controller.animation.echo.quick':blend(fast,'pose',poses,{'none':BACK,'snap':.5,'lunge':.12,'scream':.1,'flicker':.05,'spasm':.12,
-            'leap':.1,'drop':.05,'land':.4,'cling':OVER,'cling_stare':OVER,'peek_down':.25,'climb_over':.25,'burst':.2,'grab':.1,'crush':.45,'neck':.45,'maul':.4,'pull':.3,'reach_up':.35,'mount':.3,'lean':.3,'whip':.12,'hoist':.05,'drown':.12,'under':.05,'tucked':.1,'sit_up':.5,'hunch':.6,'collapse':.5,'twitch':.3,'sway':.45,'crawl_out':.3,'headless':.35,'rage':.3})}})
+            'leap':.1,'drop':.05,'land':.4,'cling':OVER,'cling_stare':OVER,'peek_down':.25,'climb_over':.25,'burst':.2,'grab':.1,'crush':.45,'neck':.45,'maul':.4,'pull':.3,'reach_up':.35,'mount':.3,'lean':.3,'whip':.12,'hoist':.05,'drown':.12,'under':.05,'tucked':.1,'sit_up':.5,'hunch':.6,'collapse':.5,'twitch':.3,'sway':.45,'crawl_out':.3,'headless':.35,'rage':.3,'stride':.5,'tiptoe':.5,'tally':.4,'warden':.5,'recoil':.5})}})

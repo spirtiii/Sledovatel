@@ -2,7 +2,8 @@ import { Entity, ItemStack, Player, system, Vector3 as V, world } from "@minecra
 import { ceiling, climbOver, cling, creep, drop, leap, mount, scale } from "./acrobat.js";
 import { Sting, sting } from "./atmosphere.js";
 import { haunt, mirror, watch } from "./actor.js";
-import { events, find, start } from "./director.js";
+import { others } from "./company.js";
+import { events, find, possible, start } from "./director.js";
 import { raise } from "./estate.js";
 import { hunt } from "./hunt.js";
 import { leaf, pageItem, pages } from "./lore.js";
@@ -60,6 +61,7 @@ export const poseNames: Record<Pose, string> = {
   reach_up: "рука из пола", mount: "сидит на груди", lean: "нависает", whip: "резко оборачивается", smile: "улыбка", twitch: "дёргается", sway: "качается", crawl_out: "вылезает", headless: "голова в руках", rage: "ярость",
   hoist: "утаскивает в потолок", drown: "топит", under: "тянет под кровать", tucked: "спит в чужой кровати", sit_up: "садится в кровати", hunch: "сидит за спиной в лодке", collapse: "падает, как тряпичный", hand_up: "держит за руку", rattle: "дёргает ручку двери", peep: "заглядывает в низкое окно",
   kneel: "лицо во всё окно", grope: "шарит рукой в окне", hark: "рука слушает", snatch: "тащит в окно", loom: "согнулся пополам", asleep: "спит лицом к стене", wedged: "сидит в шкафу", pound: "ломает дверь", warm: "греет руки", doze: "клюёт носом",
+  stride: "замер на бегу", tiptoe: "его здесь не было", tally: "считает вас", warden: "сторожит", recoil: "получил сдачи",
 };
 const gaitNames: Record<Gait, string> = {
   idle: "дышит", walk: "идёт", run: "бежит", sneak: "крадётся", crawl: "ползёт", climb: "лезет по лестнице", swim: "плывёт", rush: "несётся на тебя", wall: "по стене", ceiling: "по потолку", stalk: "подкрадывается", jump: "прыгает", skip: "бежит вприпрыжку", heron: "переставляет длинные ноги",
@@ -182,6 +184,13 @@ const tips: Record<string, string> = {
   music: "Он качается, пока играет пластинка. Замолчит — нажми на проигрыватель.",
   mine_bedroom: "Копай там, где слышно дыхание. Кто спит — того не трогай.",
   stairs: "Вниз не кончится. Поднимись на несколько ступеней.",
+  gossip: "Он шепчет каждому своё. Сравните, что он сказал.",
+  false_friend: "Одному из вас напишут от имени друга. Вслух пока молчите.",
+  rollcall: "Он вас посчитает. Обернитесь на лишнего.",
+  red_light: "Пока хоть один смотрит, он стоит.",
+  hot_mark: "Передавайте метку друг другу вплотную.",
+  taken_friend: "Одного заберут. Идите по стрелке, подойдите сзади и присядьте рядом.",
+  changeling: "Он сказал каждому его роль. Не читайте её вслух.",
   taken_place: "Твоё укрытие — шкаф за спиной. Подойди и посмотри на щель. Потом отойди.",
 };
 // Puts the player where the scene looks best, then starts it like the diary does.
@@ -197,6 +206,29 @@ export function scenery(event: string, at: V, yaw: number, prepare?: Do): Do {
       if (!start(p, r, h)) p.sendMessage("§7◇ Он не нашёл, где появиться. Нажми ещё раз.");
       else if (tips[event]) p.sendMessage("§7◇ " + tips[event]);
     }, 12);
+  };
+}
+// Scenes for several people take everybody who is on the map to one place, a few steps from each other.
+function together(event: string | undefined, at: V, step: number): Do {
+  return (p, r) => {
+    rest(r);
+    const list = others(p, 200).slice(0, 5),
+      h = event ? find(event) : undefined;
+    if (list.length < (h?.crowd ?? 2) - 1) {
+      p.sendMessage("§7◇ Эта сцена для " + (h?.crowd === 3 ? "троих" : "двоих") + " и больше. Позови друзей на карту: пауза → «Пригласить».");
+      return;
+    }
+    [p, ...list].forEach((q, i) => {
+      rest(state(q));
+      own(q, state(q));
+      q.teleport(i ? add(at, Math.cos(i * 1.7) * step, 0, Math.sin(i * 1.7) * step) : at, { rotation: { x: 0, y: 180 } });
+    });
+    system.runTimeout(() => {
+      if (!p.isValid) return;
+      if (!h) hunt(p, r);
+      else if (!possible(scene(p, r), h, false) || !start(p, r, h)) p.sendMessage("§7◇ Он не нашёл, где появиться. Нажми ещё раз.");
+      else if (tips[h.id]) for (const q of [p, ...list]) if (q.isValid) q.sendMessage("§7◇ " + tips[h.id]);
+    }, 14);
   };
 }
 // The second house grows beside the first one, always on the same cleared place.
@@ -404,7 +436,7 @@ zones.push(
   },
   {
     id: "guests",
-    title: "Новое в 0.8",
+    title: "Гости и погоня",
     about: "Побег, Высокий, гость",
     at: v(11.5, G, 41.5),
     yaw: 180,
@@ -420,6 +452,24 @@ zones.push(
       ["Спальня в шахте", scenery("mine_bedroom", inCave, 0)],
       ["Лестница", scenery("stairs", inCave, 90, falling)],
       ["Шкаф занят", scenery("taken_place", inYard, 180, hidden)],
+    ],
+  },
+  {
+    id: "company",
+    title: "С друзьями",
+    about: "Для двоих и больше",
+    at: v(11.5, G, 48.5),
+    yaw: 180,
+    panel: v(2, G + 1, 45),
+    rows: [
+      ["Прятки вместе", together(undefined, inYard, 2.5)],
+      ["Чужой голос", together("false_friend", inYard, 22)],
+      ["Перекличка", together("rollcall", inYard, 3)],
+      ["Не сводите глаз", together("red_light", inYard, 3)],
+      ["Метка", together("hot_mark", inYard, 6)],
+      ["Его забрали", together("taken_friend", inYard, 7)],
+      ["Один из вас мой", together("changeling", inYard, 2.6)],
+      ["Шёпот про друга", together("gossip", inYard, 4)],
     ],
   },
   {

@@ -731,6 +731,30 @@ def film_nights(out):
     shut = [[3, i, -5, 'spruce_door', {'minecraft:cardinal_direction': 'north', 'upper_block_bit': i == 1, 'open_bit': False}] for i in (0, 1)];h = Script(cottage() + shut, .8, flash=.35);parts.append(h);say = dict(title='Ночь осады');h.put('a', 'watcher', (3.5, 0, -6.3), 0, pose='rattle')
     h.cam((.2, 1.7, -8.6), (3.2, 1.4, -5.4), 58);h.run(2.8, ((.8, 1.6, -7.9), (3.3, 1.5, -5.4)), text='Дёргает дверь', sound=['♪ дверная ручка'], **say);h.b['a'].update(pose='peep');h.b['a']['p'] = [-2., 0, -5.63];h.cam((.4, 1.6, 1.8), (-2., 1.4, -4.6), 56);h.run(2.8, ((-.6, 1.6, -.6), (-2., 1.5, -4.8)), text='Смотрит в окно', **say)
     h.run(2.4, ((-1.3, 1.6, -2.2), (-2., 1.5, -4.8)), text='Он видит вас', **say);h.run(.5, fade=(0, 1), **say);together(parts, out)
+def film_company(out):
+    """The scenes of 0.9: two and more people, and the one who counts them."""
+    parts = [];end = lambda s:s.run(.4, fade=(1, 1));title = lambda t:dict(title=t)
+    def stand(s, id, at, yaw, anim=None):s.victim(id, anim, at, yaw)
+    lawn = box((-11, 11), -1, (-20, 8), 'grass_block') + sum([box(x, (0, 5), z, 'oak_log') + box((x - 2, x + 2), (5, 7), (z - 2, z + 2), 'oak_leaves') for x, z in ((-6, -7), (7, -10), (-5, -15), (4, -18), (8, -1))], []) + [[-2, 0, 1, 'lantern', {'hanging': False}], [3, 0, -4, 'lantern', {'hanging': False}]]
+    # Counting: two of them look at the lantern, a third one counts behind their backs.
+    s = Script(lawn, .8, flash=.6);parts.append(s);say = title('Перекличка');stand(s, 'v', (-.7, 0, 1.6), 70);stand(s, 'w', (.9, 0, 2.2), 110);s.cam((2.9, 1.7, 5.6), (C, 1.2, 1), 56);s.run(2.4, ((2.4, 1.7, 5.2), (.3, 1.3, 1)), text='Вас двое. «Один. Два»', **say)
+    s.put('a', 'double', (2.1, 0, -.9), 10, pose='tally');s.run(4.6, ((2.2, 1.65, 4.6), (1.2, 1.35, -.6)), text='«Три». Это сказал кто-то ещё', **say);s.run(1.6, ((2.2, 1.6, 1.6), (2.1, 1.5, -.9)), do={'a': dict(pose='shush')}, text='Обернитесь', **say);end(s)
+    # Every blink he is nearer and stands in another way.
+    g = Script(lawn, .78, flash=.85);parts.append(g);say = title('Не сводите глаз')
+    for z, p in ((-14., 'stride'), (-9.5, 'tiptoe'), (-5.4, 'stride'), (-2., 'tiptoe'), (.6, 'reach')):
+        g.put('a', 'watcher', (C, 0, z), 0, pose=p);g.cam((1.1, 1.6, 4.4), (C, 1.7, z * .6), 58);g.run(1.5 if z < 0 else 1.1, text='Он идёт, пока никто не смотрит', **say);g.run(.12, fade=(.2, 1), text='Ты моргнул', **say);g.run(.28, fade=(1, 1), text='Ты моргнул', **say)
+    g.run(.2, fade=(1, 1))
+    # A friend calls from the wood, and it is not a friend.
+    f = Script(lawn, .8, flash=.7);parts.append(f);say = title('Чужой голос');f.put('a', 'double', (.4, 0, -6.), 180, pose='look_down');f.cam((1.2, 1.6, 5.), (.4, 1.2, -6), 56);f.run(3., ((1., 1.6, -.6), (.4, 1.2, -6)), text='<Друг> иди сюда, смотри что нашёл', **say)
+    f.run(1.7, ((.8, 1.6, -3.4), (.4, 1.4, -6)), text='Он стоит спиной', **say);f.b['a'].update(pose='whip', yaw=0);f.run(.8, ((.7, 1.6, -3.9), (.4, 1.55, -6)), text='Он стоит спиной', **say);f.run(1.7, ((.6, 1.6, -4.3), (.4, 1.6, -6)), do={'a': dict(pose='smile')}, text='Друг ничего не писал', **say);end(f)
+    # The prisoner, the guard and the one who has come.
+    k = Script(lawn, .8, flash=.55);parts.append(k);say = title('Его забрали');stand(k, 'v', (C, 0, -3.), 0, 'bound');k.put('a', 'watcher', (1.5, 0, -4.2), 38, pose='warden');k.cam((-2.6, 1.5, 1.6), (C, 1.1, -3.4), 54);k.run(3.2, ((-1.8, 1.4, .4), (C, 1.1, -3.4)), text='Одного он уводит и сторожит', **say)
+    k.b['a'].update(pose='none', gait='stalk', pace=12, yaw=90);k.run(2., ((-1.4, 1.5, 2.2), (.8, 1.2, -3.6)), {'a': (4.8, 0, -4.6)}, text='Ходит кругами. Ждите, когда отвернётся', **say);stand(k, 'w', (-1.6, 0, .6), 200);k.b['a'].update(gait='idle', pace=0, pose='sniff')
+    k.v['w']['p'] = [-1.3, 0, -1.9];k.cam((-3.4, 1.5, .8), (.2, .9, -3.2), 54);k.run(2.4, ((-3., 1.4, .3), (.2, .9, -3.2)), text='Присядь рядом на две секунды', **say);k.v['v'].update(anim=None);k.b['a'].update(pose='rage', yaw=-70);k.run(2.2, ((-3.4, 1.7, .9), (1.8, 1.7, -3.8)), text='Освободили. Бегите', sound=['♪ крик'], **say);end(k)
+    # A blow in time.
+    h = Script(lawn, .7, flash=.6);parts.append(h);say = title('Ударь его');stand(h, 'v', (C, 0, .3), 180);h.put('a', 'watcher', (C, 0, -.75), 0, pose='grab');stand(h, 'w', (2.4, 0, -.9), 75);h.cam((-2.8, 1.7, 2.6), (.6, 1.5, -.4), 56);h.run(2.3, ((-2.4, 1.7, 2.3), (.6, 1.5, -.4)), text='Он держит друга', **say)
+    h.b['a'].update(pose='recoil');h.run(1.45, ((-2.5, 1.7, 2.4), (.5, 1.5, -.6)), {'a': (C, 0, -1.5)}, text='Получил и разжал руки', sound=['♪ хруст'], **say);h.b['a'].update(pose='none', gait='run', pace=34, yaw=180);h.run(1.6, ((-2.5, 1.7, 2.4), (.3, 1.4, -3)), {'a': (.2, 0, -9.)}, text='Убегает', **say);end(h)
+    together(parts, out)
 def film_guests(out):
     """The scenes of 0.8: whoever knocks, whoever is higher than the roof, and the places which are not there in the morning."""
     parts = [];end = lambda s:s.run(.4, fade=(1, 1))
@@ -774,7 +798,7 @@ def film_guests(out):
     yard = box((-8, 8), -1, (-6, 10), 'spruce_planks') + box((-8, 8), (0, 3), -5, 'oak_planks') + [q for q in box((-1, 1), (0, 2), (-4, -2), 'dark_oak_planks') if not (q[0] == 0 and q[1] < 2 and q[2] > -4)] + [[4, 2, -4, 'torch', {'torch_facing_direction': 'south'}]];c = Script(yard, .76, flash=.6);parts.append(c);say = dict(title='Твоё укрытие занято')
     c.put('a', 'small', (C, 0, -2.4), 0, pose='wedged');c.cam((2.2, 1.6, 4.2), (C, .8, -2.4), 52);c.run(2.6, ((1.3, 1.5, 2.), (C, .7, -2.4)), text='Из щели торчат пальцы', **say);c.leave('a');c.put('a', 'double', (C, 0, -2.4), 0, pose='wedged');c.run(2.4, ((.9, 1.4, .9), (C, .8, -2.4)), text='Занято', **say);end(c)
     together(parts, out)
-FILMS = {'guests': (film_guests, 'Новое в 0.8.mp4'), 'nights': (film_nights, 'Долгие ночи.mp4'), 'caught': (film_caught, 'Новые поимки.mp4'), 'faces': (film_faces, 'Новые лица.mp4'), 'moves': (film_moves, 'Движение.mp4'), 'grips': (film_grips, 'Захваты.mp4'), 'door': (film_door, 'Кровать и дверь.mp4'), 'poses': (film_poses, 'Новые позы.mp4')}
+FILMS = {'company': (film_company, 'С друзьями.mp4'), 'guests': (film_guests, 'Новое в 0.8.mp4'), 'nights': (film_nights, 'Долгие ночи.mp4'), 'caught': (film_caught, 'Новые поимки.mp4'), 'faces': (film_faces, 'Новые лица.mp4'), 'moves': (film_moves, 'Движение.mp4'), 'grips': (film_grips, 'Захваты.mp4'), 'door': (film_door, 'Кровать и дверь.mp4'), 'poses': (film_poses, 'Новые позы.mp4')}
 def board(names, out):
     """Storyboard: every pose at eight moments on a human and on a beast."""
     cells = []

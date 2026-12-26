@@ -409,13 +409,13 @@ export function route(d, from, to, budget = 100, o) {
 }
 export const safeFoot = (d, v) => surface((p) => cell(d, p), floor(v)) !== undefined;
 // Open ground behind the player's back with a real way to the last known area.
-export function huntStart(p, min = 12, max = 19) {
+export function huntStart(p, min = 12, max = 19, unseen = behindView) {
     const d = p.dimension, c = p.location, seed = Math.random() * 6.28;
     let tries = 0;
     for (let i = 0; i < 46; i++) {
         const t = seed + i * 2.39996, r = min + (i % (max - min + 1));
         const base = add(floor(add(c, Math.sin(t) * r, 0, Math.cos(t) * r)), 0.5, 0, 0.5);
-        if (!behindView(p, base))
+        if (!unseen(p, base))
             continue;
         for (const y of [0, -1, 1, -2, 2, -3, 3, 4, -4]) {
             const v = add(base, 0, y);

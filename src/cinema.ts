@@ -1,12 +1,13 @@
 import { EasingType, Entity, EntityDamageCause, GameMode, InputPermissionCategory, Player, system, Vector3 as V } from "@minecraft/server";
 import { darkness, sting, tremble } from "./atmosphere.js";
 import { cell, passes, sees, surface } from "./cells.js";
+import { everybody, others } from "./company.js";
 import { add, block, dist, floor } from "./house.js";
-import { ahead, face, form, halt, pose, posing, slide, style, whip, yawTo as yawOf } from "./motion.js";
+import { ahead, face, form, halt, own, pose, posing, slide, style, whip, yawTo as yawOf } from "./motion.js";
 export { whip, yawOf };
 import { once, Victim, victim } from "./poses.js";
-import { hint, rest, Run, save, sessions, sound } from "./run.js";
-import { borrow, Ctx, locate, under } from "./stagecraft.js";
+import { hint, rest, Run, save, say, sessions, sound, tell } from "./run.js";
+import { borrow, Ctx, leave, locate, under } from "./stagecraft.js";
 
 // Moments when the camera and the body do not belong to the player. Whatever is taken here is returned by rest(r).
 type Blow = "crush" | "neck" | "maul";
@@ -42,8 +43,8 @@ export function release(p: Player) {
 }
 // Nothing else hurts the player while he cannot defend himself. The lock lives exactly as long as the scene
 // which has asked for it: a scene thrown away without rest(r) does not leave anybody paralysed.
-export function hold(p: Player, r: Run, look = false) {
-  for (const k of look ? [...locks, InputPermissionCategory.Camera] : locks)
+export function hold(p: Player, r: Run, look = false, o: { crouch?: boolean; ticks?: number } = {}) {
+  for (const k of look ? [...locks, InputPermissionCategory.Camera] : o.crouch ? locks.slice(0, 2) : locks)
     try {
       p.inputPermissions.setPermissionCategory(k, false);
     } catch {}
@@ -58,10 +59,11 @@ export function hold(p: Player, r: Run, look = false) {
     shield = !p.getEffect("resistance");
   } catch {}
   if (shield) protect();
-  const scene = r.play,
-    till = system.currentTick + 500;
+  // r is the scene, and in company p is not always the one whose scene it is.
+  const scene = r.play ?? r.hunt,
+    till = system.currentTick + (o.ticks ?? 500);
   const id = system.runInterval(() => {
-    if (sessions.get(p.id) !== r || r.play !== scene || system.currentTick > till) release(p);
+    if (!sessions.has(p.id) || sessions.get(r.owner) !== r || (r.play ?? r.hunt) !== scene || system.currentTick > till) release(p);
     else if (shield) protect();
   }, 8);
   guards.set(p.id, { id, shield });
@@ -153,12 +155,16 @@ export function hurt(p: Player, n: number, e?: Entity) {
 }
 // The end of every capture. True means that the player is alive and the scene may go on.
 export function fate(p: Player, r: Run, lethal: boolean) {
+  // From here on nobody can help.
+  r.grip = undefined;
+  const m = (sessions.get(p.id) ?? r).m;
   if (!mortal(p)) {
     hint(p, "В творческом режиме поимка не убивает.");
     return true;
   }
-  if (lethal && r.m.hard > 0) {
-    rest(r);
+  if (lethal && m.hard > 0) {
+    if (r.owner === p.id) rest(r);
+    release(p);
     save(p, r);
     p.kill();
     return false;
@@ -166,7 +172,7 @@ export function fate(p: Player, r: Run, lethal: boolean) {
   // The calm difficulty: two hearts and darkness instead of death.
   const health = p.getComponent("minecraft:health");
   if (health && health.currentValue > 4) health.setCurrentValue(4);
-  darkness(p, r.m.soft, 100);
+  darkness(p, m.soft, 100);
   return true;
 }
 
@@ -242,9 +248,79 @@ export const reach: Record<Blow, number> = { crush: 1, neck: 0.75, maul: 1 };
 
 // He has caught the player. Returns false if this was the end: then the scene is already over.
 // The result is `any` and not `boolean`, so that it can also be a whole scene, see tour.ts.
+// With friends near he takes his time, and a blow makes him let go: then the result is "saved".
 export function* seize(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = {}): Generator<number, any, void> {
   const { p, r } = c,
-    soft = r.m.soft;
+    from = r.undo.length;
+  if (!others(p, 32).length) return yield* clutch(c, e, kind, o);
+  const grip: NonNullable<Run["grip"]> = { who: p.id };
+  r.grip = grip;
+  const g = (function* () {
+    yield* struggle(c, e);
+    return yield* clutch(c, e, kind, o);
+  })();
+  for (;;) {
+    const s = g.next();
+    if (s.done) {
+      if (r.grip === grip) r.grip = undefined;
+      return s.value;
+    }
+    if (!grip.by) yield s.value;
+    if (grip.by && r.grip === grip && p.isValid) break;
+  }
+  // Everything he has taken since then goes back at once, the rest of the scene stays as it was.
+  g.return(undefined);
+  r.grip = undefined;
+  for (const f of r.undo.splice(from).reverse())
+    try {
+      f();
+    } catch {}
+  release(p);
+  black(p, 0, 0, 0.3);
+  const by = grip.by!,
+    own = sessions.get(by.id);
+  if (own) {
+    own.m.saves++;
+    save(by, own);
+  }
+  for (const q of everybody(p)) hint(q, by.id === q.id ? "Ты отбил его. " + nick(p) + " жив." : nick(by) + " бьёт его, и он разжимает руки.");
+  if (!e.isValid) return "saved";
+  halt(e, true);
+  style(e);
+  face(e, by.location, true);
+  pose(e, lofty(e) ? "refuse" : "recoil");
+  sound(p, "bone", e.location);
+  yield 6;
+  if (e.isValid) tell(by, "Тебя я запомню отдельно.");
+  if (e.isValid) yield* leave(c, e, 1.3, 30);
+  return "saved";
+}
+const softly = (p: Player, r: Run) => (sessions.get(p.id) ?? r).m.soft;
+const nick = (p: Player) => p.name;
+// He holds the player and looks at the others: three seconds in which something can be done.
+function* struggle(c: Ctx, e: Entity): Generator<number, void, void> {
+  const { p, r } = c;
+  if (!own(e) || lofty(e) || small(e)) return;
+  halt(e, true);
+  style(e);
+  if (p.isSleeping) p.teleport(p.location);
+  hold(p, r, true);
+  const at = p.location,
+    he = stance(c, e, reach.crush);
+  p.teleport(at, { rotation: { x: 0, y: yawOf(at, he) } });
+  e.teleport(he);
+  face(e, at, true);
+  pose(e, "grab", 5);
+  sting(p, softly(p, r), "grab", he);
+  for (const q of others(p, 32)) say(q, "§cУдарь его! §fОн держит: " + nick(p));
+  for (let i = 0; i < 14; i++) {
+    if (i === 5) for (const q of others(p, 32)) tell(q, "Смотри.");
+    yield 1;
+  }
+}
+function* clutch(c: Ctx, e: Entity, kind: Kill, o: { lethal?: boolean } = {}): Generator<number, any, void> {
+  const { p, r } = c,
+    soft = softly(p, r);
   if (kind === "drag") {
     const done = yield* haul(c, e);
     if (done) return o.lethal ? fate(p, r, true) : true;
@@ -397,9 +473,9 @@ function* cut(c: Ctx, e: Entity): Generator<number, void, void> {
   hold(p, r, true);
   halt(e, true);
   style(e);
-  if (r.m.soft) black(p, 0.4, 0.5, 0.6);
+  if (softly(p, r)) black(p, 0.4, 0.5, 0.6);
   else black(p, 0.04, 0.3, 0.3);
-  yield r.m.soft ? 3 : 1;
+  yield softly(p, r) ? 3 : 1;
   p.isSleeping && p.teleport(p.location);
 }
 // Every tick somebody has to be at the right height, otherwise he falls or swims away.
@@ -421,12 +497,12 @@ function lift(c: Ctx, e: Entity | undefined, at: V, yaw: number, y: (t: number) 
 // The dark at the end of all three. True: he is alive and stands where he should.
 function* after(c: Ctx, e: Entity, stop: () => void, lethal: boolean, back: V): Generator<number, boolean, void> {
   const { p, r } = c;
-  if (r.m.soft) black(p, 0.6, 0.9, 1);
+  if (softly(p, r)) black(p, 0.6, 0.9, 1);
   else {
     tremble(p, false, 0.8, 0.4);
     black(p, 0.08, 1.2, 1);
   }
-  yield r.m.soft ? 4 : 2;
+  yield softly(p, r) ? 4 : 2;
   stop();
   if (!fate(p, r, lethal)) return false;
   if (e.isValid) {
@@ -451,7 +527,7 @@ const jerks = (t: number, ...at: [number, number][]) =>
 // He was in the ceiling. Takes the head with both hands and goes back there, not alone.
 function* hoist(c: Ctx, e: Entity, lethal: boolean): Generator<number, boolean | undefined, void> {
   const { p, r } = c,
-    soft = r.m.soft,
+    soft = softly(p, r),
     at = column(p.location),
     top = lid(c, at);
   if (!top || top < 1.9 || top > 4.7 || depth(c, at)) return;
@@ -481,7 +557,7 @@ function* hoist(c: Ctx, e: Entity, lethal: boolean): Generator<number, boolean |
 // On the back of somebody who swims. The light above gets smaller.
 function* drown(c: Ctx, e: Entity, lethal: boolean): Generator<number, boolean | undefined, void> {
   const { p, r } = c,
-    soft = r.m.soft,
+    soft = softly(p, r),
     at = column(p.location),
     deep = Math.min(4, depth(c, at));
   if (deep < 1) return;
@@ -520,7 +596,7 @@ function* drown(c: Ctx, e: Entity, lethal: boolean): Generator<number, boolean |
 // Two hands from under the bed. The one who stands with his back to it sees them last.
 function* swallow(c: Ctx, e: Entity, lethal: boolean): Generator<number, boolean | undefined, void> {
   const { p, r } = c,
-    soft = r.m.soft,
+    soft = softly(p, r),
     bed = pallet(c, p.location);
   if (!bed) return;
   yield* cut(c, e);
@@ -556,7 +632,7 @@ function* swallow(c: Ctx, e: Entity, lethal: boolean): Generator<number, boolean
 export const arm = 4.9;
 function* snatch(c: Ctx, e: Entity, lethal: boolean): Generator<number, boolean | undefined, void> {
   const { p, r } = c,
-    soft = r.m.soft,
+    soft = softly(p, r),
     kneels = ["kneel", "grope", "hark"].includes(posing(e));
   let yaw = kneels ? e.getRotation().y : yawOf(e.location, p.location),
     he = e.location,
@@ -678,7 +754,7 @@ function along(path: V[], s: number) {
 // By the leg along the floor. The camera stays where the head was, so the player watches himself leave.
 function* haul(c: Ctx, e: Entity): Generator<number, boolean, void> {
   const { p, r } = c,
-    soft = r.m.soft,
+    soft = softly(p, r),
     from = p.location,
     b = e.location,
     path = floorway(c, from, { x: b.x - from.x, y: 0, z: b.z - from.z });

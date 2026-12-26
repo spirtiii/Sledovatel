@@ -77,12 +77,20 @@ export function state(p) {
             used: -9,
             cameLate: -9999,
             hushed: 0,
+            guests: new Set(),
         };
         sessions.set(p.id, r);
     }
     return r;
 }
 export function save(p, r) {
+    // In a common scene the one who is caught is not always the one whose scene it is. Diaries are never mixed.
+    if (r.owner !== p.id) {
+        const own = sessions.get(p.id);
+        if (!own)
+            return;
+        r = own;
+    }
     try {
         p.setDynamicProperty("echo:diary", packDiary(r.m));
         p.setDynamicProperty("echo:mind", packMind(r.k));
@@ -149,6 +157,14 @@ export function rest(r) {
     r.metAt = 0;
     r.reaction = false;
     r.ear = undefined;
+    r.grip = undefined;
+    for (const id of r.guests) {
+        silence(id);
+        const g = sessions.get(id);
+        if (g?.with === r)
+            g.with = undefined;
+    }
+    r.guests.clear();
 }
 export function spawn(p, r, n, v, mode, sec) {
     remove(r);

@@ -2,6 +2,7 @@ import { Player, world } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { animal, farewell, faceFlash, haunt, knocking, mirror, orders, patrol, watch } from "./actor.js";
 import { names, thoughts } from "./brain.js";
+import { others, quit } from "./company.js";
 import { forget, forms } from "./dialogue.js";
 import { events, find, play, possible, start } from "./director.js";
 import { atWindow, finish, restart } from "./ending.js";
@@ -16,6 +17,7 @@ import { steps } from "./replica.js";
 import { dateOf, hint, name, rest, Run, save, sessions, tell, today } from "./run.js";
 import { rulebook } from "./rules.js";
 import { nights } from "./nights.js";
+import { parties } from "./party.js";
 import { lair, scares } from "./scares.js";
 import { Happening, scene } from "./stagecraft.js";
 import { chapters, day, endings, journal, ready } from "./story.js";
@@ -33,6 +35,7 @@ async function page(p: Player, r: Run, title: string, body: string, rows: Row[])
   await rows[sel]?.[1]();
 }
 const free = (p: Player, r: Run) => {
+  if (r.with) return hint(p, "Ты сейчас в общей игре. Выйти из неё: «Завершить сцену»."), false;
   if (!r.ask && !playing(r)) return true;
   hint(p, "Сначала заверши встречу или ответь.");
   return false;
@@ -43,7 +46,8 @@ export async function menu(p: Player, r: Run) {
   if (r.busy) return;
   r.busy = true;
   const m = r.m,
-    k = r.k;
+    k = r.k,
+    near = others(p, 40).length;
   const rows: Row[] = [
     ["§lНаписать ему", () => openLine(p, r)],
     ["История", () => story(p, r)],
@@ -52,6 +56,7 @@ export async function menu(p: Player, r: Run) {
     ["Досье • что он знает", () => dossier(p, r)],
     ["Случайное событие", () => free(p, r) && surprise(p, r)],
     ["Выбрать событие", () => free(p, r) && catalogue(p, r, 0)],
+    ["С друзьями • рядом " + near, () => free(p, r) && company(p, r)],
     ["Начать прятки", () => free(p, r) && hunt(p, r)],
     ["Позвать его", () => free(p, r) && call(p, r)],
     ["Дом и копия", () => houses(p, r)],
@@ -72,7 +77,7 @@ export async function menu(p: Player, r: Run) {
       },
     ],
     ["Настройки", () => settings(p, r)],
-    ["Завершить сцену", () => (playing(r) ? rest(r) : farewell(p, r, 4))],
+    ["Завершить сцену", () => (quit(p, r) ? hint(p, "Ты вышел из общей игры.") : playing(r) || r.guests.size ? rest(r) : farewell(p, r, 4))],
   ];
   if (r.ask) rows[0][0] = "§lОтветить сейчас";
   if (dateOf(r) < 7) rows.splice(1, 0, ["Сразу к страшному", () => skip(p, r)]);
@@ -80,7 +85,7 @@ export async function menu(p: Player, r: Run) {
     await page(
       p,
       r,
-      "Следователь • 0.8",
+      "Следователь • 0.9",
       "День " +
         dateOf(r) +
         "  ·  Он знает тебя на " +
@@ -169,6 +174,42 @@ async function catalogue(p: Player, r: Run, from: number, list: readonly Happeni
   if (from || list !== events) rows.push(["← Назад", () => (from ? catalogue(p, r, from - size, list, title) : catalogue(p, r, 0))]);
   await page(p, r, title + " " + (from + 1) + "–" + Math.min(list.length, from + size) + " из " + list.length, "Тусклые сейчас не подходят по месту или времени. Точка отмечает те, что уже были.", rows);
 }
+// Games and scenes for several people. Alone they can be read about, but not started.
+async function company(p: Player, r: Run) {
+  const list = others(p, 40).map((q) => q.name);
+  await page(
+    p,
+    r,
+    "С друзьями",
+    (list.length ? "Рядом: " + list.join(", ") + "." : "Рядом никого. Позови друзей в мир и подойдите друг к другу на сорок блоков.") +
+      "\n\nПрятки идут на всех сразу. Пойманного можно освободить: присядь рядом на две секунды. Если он кого-то держит, ударь его, и он отпустит." +
+      "\n\nСпасено друзей: " + r.m.saves,
+    [
+      ["§6Прятки вместе", () => (list.length ? hunt(p, r) : hint(p, "Для этого нужны хотя бы двое."))],
+      ...parties.map((h): Row => {
+        const c = scene(p, r),
+          ok = possible(c, h, false);
+        return [
+          (ok ? "" : "§8") + h.title + (h.crowd! > 2 ? " • от троих" : "") + (r.k.seen[h.id] !== undefined ? " §2•" : ""),
+          () => {
+            if (c.day < h.day) hint(p, "Откроется на " + h.day + "-й день.");
+            else if (list.length < h.crowd! - 1) hint(p, "Нужно игроков: " + h.crowd + ".");
+            else if (!possible(scene(p, r), h, false)) hint(p, advice[h.id] ?? "Сейчас не подходит место или время.");
+            else if (!start(p, r, h)) hint(p, "Ему негде появиться незаметно. Отойдите к деревьям или к повороту.");
+          },
+        ];
+      }),
+      ["Закрыть", () => undefined],
+    ],
+  );
+}
+const advice: Record<string, string> = {
+  rollcall: "Встаньте рядом: под крышей, в пещере или ночью.",
+  false_friend: "Разойдитесь подальше, больше чем на десять блоков.",
+  red_light: "Встаньте рядом на открытом месте.",
+  hot_mark: "Соберитесь в двадцати блоках друг от друга.",
+  taken_friend: "Только ночью или в пещере.",
+};
 async function call(p: Player, r: Run) {
   await page(p, r, "Кто придёт?", "Обычные встречи без ожидания.", [
     ["Наблюдатель из-за дерева", () => tight(p, (rest(r), watch(p, r, 0, true)))],
@@ -364,7 +405,7 @@ export function facts(p: Player, r: Run) {
     "Сейчас • " + names[k.state],
     "§7" + thoughts[k.state] + "§r",
     "",
-    "Поймал • " + k.caught + "   Сбежал от него • " + m.wins,
+    "Поймал • " + k.caught + "   Сбежал от него • " + m.wins + (m.saves ? "   Спас друзей • " + m.saves : ""),
     "Снежки работают • " + (k.escapes.lure > 2 ? "хуже" : "да") + "   Пугало • " + (k.escapes.decoy > 4 ? "хуже" : "да"),
   ].join("\n");
 }

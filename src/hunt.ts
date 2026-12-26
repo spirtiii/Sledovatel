@@ -2,19 +2,23 @@ import { Entity, EquipmentSlot, Player, Vector3 as V } from "@minecraft/server";
 import { airborne, ceiling, cling, creep, down, drop, grounded, landing, leap, mount, scale } from "./acrobat.js";
 import { blink, score, sting, tremble } from "./atmosphere.js";
 import { cell, footing, standing } from "./cells.js";
+import { manner, seize } from "./cinema.js";
+import { alive, arrow, as, beside, Captive, dismiss, hostOf, invite, jail, others, serve, unlock, willing } from "./company.js";
 import { add, block, Box, dist, floor, mid } from "./house.js";
 import { Escape, note, roads, spots } from "./memory.js";
 import { ahead, eyes, face, gait, glance, go, halt, moving, pose, sight, spot, style, trouble, wild } from "./motion.js";
 import { huntStart } from "./navigation.js";
 import type { Pose } from "./poses.js";
-import { canHunt, dark, dateOf, hint, pick, rest, rnd, Run, save, say, sound, spawn, tell, today } from "./run.js";
+import { canHunt, dark, dateOf, hint, pick, rest, rnd, Run, save, say, sessions, sound, spawn, tell as whisper, today } from "./run.js";
 import { Belief, believe, doubt, expected, glimpse, listen, Look, Noise, NoiseKind, nobody } from "./senses.js";
-import { behindView, rescue } from "./stalking.js";
+import { scene } from "./stagecraft.js";
+import { behindView, rescue, turned } from "./stalking.js";
 
 export type HuntKind = "game" | "rage" | "trap";
 type Why = "last" | "hide" | "room" | "window" | "cellar" | "exit" | "road" | "noise" | "nook" | "decoy";
 type Place = { p: V; why: Why; w: number; look?: V };
-type Phase = "count" | "go" | "check" | "listen" | "chase" | "lost" | "ambush" | "leave" | "lurk" | "above";
+// "take": he is busy with somebody he has caught.
+type Phase = "take" | "count" | "go" | "check" | "listen" | "chase" | "lost" | "ambush" | "leave" | "lurk" | "above";
 export type Hunt = {
   kind: HuntKind;
   phase: Phase;
@@ -51,6 +55,10 @@ export type Hunt = {
   quiet: boolean;
   // Offended: until this step he pretends not to see somebody he cannot reach.
   ignore: number;
+  // Several people play. Everything above is about the one he is after at the moment.
+  crew?: Mate[];
+  prey?: Mate;
+  wake: number;
   // The closest he has been to the present goal, and when.
   best: number;
   bestAt: number;
@@ -81,6 +89,11 @@ export function hunt(p: Player, r: Run, kind: HuntKind = "game", quiet = false) 
       }
   }
   v = v ?? huntStart(p);
+  if (!v && others(p, 48).length) {
+    // Friends look every way at once. Whoever would see him appear, blinks.
+    v = huntStart(p, 12, 19, turned);
+    if (v) for (const q of others(p, 48)) if (!turned(q, v)) blink(q, !!sessions.get(q.id)?.m.soft);
+  }
   if (!v) {
     if (!quiet) hint(p, "Нет проходимой тропы для охоты.");
     return false;
@@ -121,23 +134,248 @@ export function hunt(p: Player, r: Run, kind: HuntKind = "game", quiet = false) 
     blocked: 0,
     quiet: false,
     ignore: 0,
+    wake: 0,
     best: Infinity,
     bestAt: 0,
   };
   m.hunted = today();
   score(p, m.soft);
   save(p, r);
+  enlist(p, r, r.hunt, quiet);
   tell(p, kind === "trap" ? "Зачем ты вошёл? Считаю до шести." : kind === "rage" ? "Ты сломал мой дом. Десять секунд." : "Давай поиграем.");
   sound(p, "count", v);
   return true;
 }
 // Everything loud the player does comes here. How much of it reaches him is decided by distance and walls.
 export function noise(r: Run | undefined, kind: NoiseKind, p: V) {
-  const h = r?.hunt;
-  if (!h) return;
-  h.noises.push({ p, kind, at: r!.now });
+  const g = r?.with ?? r,
+    h = g?.hunt;
+  if (!h || h.crew?.some((x) => x.r === r && x.held)) return;
+  h.noises.push({ p, kind, at: g!.now });
   if (h.noises.length > 6) h.noises.shift();
   if (kind === "door") h.door = true;
+}
+// He speaks to everybody who plays.
+function tell(p: Player, s: string) {
+  const g = sessions.get(p.id),
+    crew = (g?.with ?? g)?.hunt?.crew;
+  if (crew) for (const x of crew) whisper(x.p, s);
+  else whisper(p, s);
+}
+const own = (p: Player, r: Run) => sessions.get(p.id) ?? r;
+
+// ─── Several people hide ──────────────────────────────────────────────────────────────────────────────────
+
+// Whoever is caught does not die: he kneels where the counting was, until a friend frees him. Only the last one pays.
+export type Mate = { p: Player; r: Run; notice: number; visible: boolean; still: number; last: V; held?: Captive; grace: number };
+const free = (h: Hunt) => h.crew!.filter((x) => !x.held);
+const names = (l: Mate[]) => l.map((x) => x.p.name).join(", ");
+function enlist(p: Player, r: Run, h: Hunt, auto: boolean) {
+  const list = willing(p, r, 40, auto ? { day: 3, today: dateOf } : {});
+  if (!list.length) return;
+  const mate = (q: Player, g: Run): Mate => ({ p: q, r: g, notice: 0, visible: false, still: 0, last: q.location, grace: 0 });
+  h.crew = [mate(p, r)];
+  for (const q of list) {
+    const g = invite(r, q);
+    g.m.hunted = today();
+    h.crew.push(mate(q, g));
+    score(q, g.m.soft);
+    save(q, g);
+  }
+  h.prey = h.crew[0];
+  for (const x of h.crew) {
+    whisper(x.p, "Вас " + h.crew.length + ". Прячьтесь все: " + names(h.crew.filter((y) => y !== x)) + " и ты.");
+    hint(x.p, "Пойманного можно освободить: подойди к нему и присядь рядом на две секунды.");
+  }
+}
+// Who is still here. Without anybody left there is nothing to play.
+function muster(r: Run, h: Hunt, e?: Entity): Mate | undefined {
+  for (const x of h.crew!.slice())
+    if (!alive(x.p) || sessions.get(x.p.id) !== x.r || (x.r !== r && x.r.with !== r) || (e?.isValid && dist(x.p.location, e.location) > 90)) {
+      h.crew = h.crew!.filter((y) => y !== x);
+      if (x.held) unlock(x.held);
+      if (x.r !== r) dismiss(r, x.p.id);
+      for (const y of h.crew) hint(y.p, x.p.name + " больше не играет.");
+    }
+  const list = free(h);
+  if (!h.crew!.length || (!list.length && h.phase !== "take")) return void over(r, h);
+  // He is busy: one step of the capture, everybody else is still running.
+  for (const x of h.crew!) {
+    if (!x.held) continue;
+    const got = serve(r, x.held, list.map((y) => y.p));
+    if (got.free) {
+      x.held = undefined;
+      x.grace = r.now + 25;
+      sound(x.p, "chime");
+      for (const y of h.crew!) hint(y.p, got.free.name + " освобождает: " + x.p.name + ". Бегите.");
+      h.noises.push({ p: x.p.location, kind: "break", at: r.now });
+    } else if (got.cry) {
+      sound(x.p, "ghost", x.p.location, 1.3, 0.8);
+      h.noises.push({ p: x.p.location, kind: "break", at: r.now });
+      if (h.phase === "go" || h.phase === "check" || h.phase === "listen") h.heard = r.now;
+    }
+  }
+  if (h.phase === "take") {
+    if (r.now >= h.wake) {
+      const s = h.play?.next();
+      if (r.hunt !== h) return;
+      if (!s || s.done) {
+        if (r.actor?.isValid) next(h.prey!.p, r, h, r.actor);
+        else return void rest(r);
+      } else h.wake = r.now + Math.max(1, s.value);
+    }
+    if (r.now % 5 === 0 && r.hunt === h) board(r, h, r.actor, "§cОн кого-то держит. §f", Math.max(0, Math.ceil((h.end - r.now) / 5)));
+    return;
+  }
+  if (!h.prey || h.prey.held || !h.crew!.includes(h.prey)) {
+    const at = e?.isValid ? e.location : h.base;
+    turnTo(h, list.sort((x, y) => dist(x.p.location, at) - dist(y.p.location, at))[0]);
+  }
+  return h.prey;
+}
+function turnTo(h: Hunt, x: Mate) {
+  h.prey = x;
+  h.notice = x.notice;
+  h.visible = x.visible;
+  h.still = x.still;
+  h.last = x.last;
+  h.close = 0;
+}
+// He looks at all of them, and goes for the one he sees best.
+function survey(r: Run, h: Hunt, e: Entity) {
+  const was = h.prey!,
+    list = free(h);
+  let glimpsed = false;
+  const look = (x: Mate, aside: boolean) => {
+    turn(x);
+    const got = perceive(x.p, r, h, e, aside);
+    // Whoever has just been freed has five seconds.
+    if (r.now < x.grace) {
+      h.notice = 0;
+      h.visible = got.seenNow = false;
+    }
+    if (h.still === 25 && !h.visible && x !== was) {
+      note(x.r.k, "hide", x.p.location, today(), 1);
+      x.r.k.lastHide = floor(x.p.location);
+    }
+    Object.assign(x, { notice: h.notice, visible: h.visible, still: h.still, last: h.last });
+    glimpsed ||= got.glimpsed;
+    return got;
+  };
+  const turn = (x: Mate) => {
+    h.notice = x.notice;
+    h.visible = x.visible;
+    h.still = x.still;
+    h.last = x.last;
+  };
+  for (const x of list) if (x !== was) look(x, true);
+  let { seenNow } = look(was, false);
+  const far = (x: Mate) => dist(x.p.location, e.location),
+    best = list.filter((x) => x.visible).sort((x, y) => far(x) - far(y))[0];
+  if (best && best !== was && (!was.visible || far(best) < far(was) - 3)) {
+    turnTo(h, best);
+    believe(h.b, best.p.location, 1, r.now, "eye");
+    seenNow = true;
+    if (h.phase === "chase") speak(best.p, r, h, [best.p.name + ". Теперь ты.", "Нет. Лучше ты."]);
+  }
+  return { seenNow, glimpsed };
+}
+function board(r: Run, h: Hunt, e: Entity | undefined, state: string, left: number) {
+  const caught = h.crew!.filter((x) => x.held);
+  for (const x of h.crew!) {
+    if (x.held) {
+      if (!x.held.help) say(x.p, "§cТы пойман. §fЖди своих. Присядь — крикнешь, и он пойдёт к тебе");
+      continue;
+    }
+    // Whoever is freeing somebody sees the bar instead.
+    if (caught.some((y) => y.held!.help && dist(y.p.location, x.p.location) < 3)) continue;
+    const y = caught.sort((a, b) => dist(a.p.location, x.p.location) - dist(b.p.location, x.p.location))[0],
+      mine = x === h.prey ? state : state.startsWith("§cБ") ? "§eОн гонится: " + h.prey!.p.name + ". §f" : h.phase === "take" ? state : "";
+    say(x.p, mine + left + " с" + (y ? " · спаси: " + y.p.name + " " + arrow(x.p, y.p.location) + " " + Math.round(dist(y.p.location, x.p.location)) : " · Охота"));
+    if (x !== h.prey && e?.isValid) {
+      const range = dist(e.location, x.p.location);
+      if (range < 13) sound(x.p, "pulse", x.p.location, 0.8 + Math.max(0, 0.6 - range / 24), 0.3 + Math.max(0, 0.7 - range / 16));
+    }
+  }
+}
+// The one who is caught is led to the place where the counting was. The rest have the time it takes.
+function take(r: Run, h: Hunt, e: Entity, x: Mate) {
+  phase(r, h, "take");
+  h.wake = r.now;
+  h.play = capture(r, h, e, x);
+}
+function* capture(r: Run, h: Hunt, e: Entity, x: Mate): Generator<number, void, void> {
+  const host = hostOf(r)!,
+    form = r.form,
+    c = as(scene(host, r), x.p),
+    left = free(h).filter((y) => y !== x);
+  for (const y of h.crew!) if (y !== x) whisper(y.p, left.length ? x.p.name + ". Есть." : "Последний.");
+  if (x.r.m.pardon) {
+    x.r.m.pardon = false;
+    save(x.p, x.r);
+    sound(x.p, "chime");
+    whisper(x.p, "Я обещал забыть. Больше я тебе ничего не должен.");
+    x.grace = r.now + 40;
+    if (left.length) turnTo(h, left[0]);
+    return;
+  }
+  const kind = h.kind === "rage" ? "maul" : manner(c, e),
+    end = yield* seize(c, e, kind, { lethal: !left.length && canHunt(x.r) });
+  if (r.hunt !== h) return;
+  h.play = undefined;
+  if (!left.length && end !== "saved") return over(r, h);
+  // Back at his place, and not in front of anybody's eyes.
+  const near = [spot(host.dimension, h.base, 2, 6), spot(host.dimension, h.base, 4, 11), spot(host.dimension, h.base, 6, 14)].find((v) => v && behindView(host, v)) ?? h.base;
+  if (end === "saved") x.grace = r.now + 25;
+  else {
+    const taken = h.crew!.filter((y) => y.held).map((y) => y.held!.at);
+    let at = h.base;
+    for (let i = 0; i < 7; i++) {
+      const v = beside(h.base, i);
+      if (standing(host.dimension, v) !== undefined && !taken.some((q) => dist(q, v) < 1)) {
+        at = v;
+        break;
+      }
+    }
+    x.held = jail(r, x.p, at);
+    // Two hearts are for the one who has lost. A prisoner only waits.
+    x.p.getComponent("minecraft:health")?.setCurrentValue(Math.max(10, x.p.getComponent("minecraft:health")?.currentValue ?? 0));
+    for (const y of h.crew!) if (y !== x) hint(y.p, x.p.name + " пойман. Ещё можно спасти.");
+  }
+  h.prey = left[0] ?? x;
+  h.todo.push({ p: h.base, why: "noise", w: 0.7 });
+  const again = spawn(host, r, form, near, "search", 400);
+  turnTo(h, h.prey);
+  h.visible = false;
+  if (end !== "saved") h.ignore = r.now + 15;
+  next(h.prey.p, r, h, again);
+}
+// Nobody is left who could run.
+function over(r: Run, h: Hunt) {
+  const list = h.crew ?? [];
+  for (const x of list) {
+    whisper(x.p, pick(["Все. Я нашёл всех.", "Вы прятались вместе и попались по одному."]));
+    x.r.k.hunts++;
+    save(x.p, x.r);
+  }
+  rest(r);
+}
+// The time is up. Whoever is free has won, and those who were caught get up.
+function outlasted(r: Run, h: Hunt) {
+  const list = h.crew!,
+    won = free(h),
+    host = hostOf(r)!;
+  for (const x of list) if (x.held) unlock(x.held);
+  h.crew = undefined;
+  const story = won.map((x) => ({ x, how: credit(x.p, x.r, { ...h, still: x.still, last: x.last }) }));
+  for (const x of list)
+    hint(x.p, won.length === list.length ? "Он ушёл. Не поймал никого." : "Он ушёл. Продержались: " + names(won) + ". Остальных отпустил.");
+  bow(host, r);
+  for (const x of list) {
+    if (x.r !== r) dismiss(r, x.p.id);
+    save(x.p, x.r);
+  }
+  for (const { x, how } of story) finished?.(x.p, x.r, how);
 }
 const keen = (r: Run) => [0.78, 1, 1.18][r.m.hard] ?? 1;
 const speed = (r: Run, h: Hunt) => ([0.72, 0.85, 0.96][r.m.hard] ?? 0.85) + (h.kind === "game" ? 0 : 0.08);
@@ -148,7 +386,7 @@ function phase(r: Run, h: Hunt, name: Phase) {
   h.blocked = 0;
   h.best = Infinity;
   h.bestAt = r.now;
-  if (name !== "above") h.play = undefined;
+  if (name !== "above" && name !== "take") h.play = undefined;
   if (r.actor?.isValid) style(r.actor, name === "chase" ? "rush" : name === "go" && h.quiet ? "stalk" : undefined);
 }
 // Places a person would look into, in the order in which he believes in them.
@@ -246,7 +484,8 @@ const near = (d: Entity["dimension"], c: V, eye: V) => {
   }
   return out;
 };
-function perceive(p: Player, r: Run, h: Hunt, e: Entity) {
+// aside: only a glance at somebody he is not after. What he hears and what he remembers belongs to the one he hunts.
+function perceive(p: Player, r: Run, h: Hunt, e: Entity, aside = false) {
   const here = p.location,
     moved = dist(here, h.last);
   h.still = moved < 0.05 ? h.still + 1 : 0;
@@ -264,6 +503,10 @@ function perceive(p: Player, r: Run, h: Hunt, e: Entity) {
   h.notice = g > 0 ? Math.min(1.5, h.notice + g * (hot ? 1 : 0.5)) : Math.max(0, h.notice - (hot ? 0.22 : 0.07));
   const before = h.visible;
   h.visible = g > 0 && (h.notice >= 1 || (hot && h.notice > 0.2));
+  if (aside) {
+    h.last = here;
+    return { seenNow: false, glimpsed: g > 0 };
+  }
   if (h.visible) believe(h.b, here, 1, r.now, "eye", moved > 0.1 ? { x: (here.x - h.last.x) / moved, y: 0, z: (here.z - h.last.z) / moved } : undefined);
   else {
     const eye = eyes(e),
@@ -331,20 +574,26 @@ const looks: Record<Why, Pose[]> = {
 export function tickHunt(p: Player, r: Run, caught: () => void) {
   const h = r.hunt,
     e = r.actor;
+  if (h?.crew) {
+    const x = muster(r, h, e);
+    if (!x) return;
+    p = x.p;
+  }
   if (!h || !e?.isValid) {
     rest(r);
     return;
   }
   const n = r.now - h.since,
-    a = e.location,
-    range = dist(a, p.location);
+    a = e.location;
   if (p.isInWater) h.wet = true;
   if (h.phase === "count") {
     counting(p, r, h, e, n);
     return;
   }
   const left = Math.ceil((h.end - r.now) / 5);
-  const { seenNow, glimpsed } = perceive(p, r, h, e);
+  const { seenNow, glimpsed } = h.crew ? survey(r, h, e) : perceive(p, r, h, e);
+  if (h.prey) p = h.prey.p;
+  const range = dist(a, p.location);
   // Teleports of the last resort never happen in view.
   if (trouble(e) >= 4 && !glimpsed) {
     if (rescue(p, e)) next(p, r, h, e);
@@ -394,18 +643,20 @@ export function tickHunt(p: Player, r: Run, caught: () => void) {
   // Something breathes and walks even when nobody speaks.
   if (r.now % 5 === 0) {
     const s = h.phase === "chase" ? "§cБеги! §f" : h.phase === "listen" ? "§eОн слушает. Замри. §f" : h.notice > 0.35 ? "§eОн присматривается… §f" : h.phase === "leave" || h.phase === "lurk" || h.quiet ? "§7Тихо. §f" : "";
-    say(p, s + "Охота · " + Math.max(0, left) + " с");
+    if (h.crew) board(r, h, e, s, Math.max(0, left));
+    else say(p, s + "Охота · " + Math.max(0, left) + " с");
     if (range < 13) sound(p, "pulse", p.location, 0.8 + Math.max(0, 0.6 - range / 24), 0.3 + Math.max(0, 0.7 - range / 16));
   }
   if (h.still === 25 && !h.visible) {
-    note(r.k, "hide", p.location, today(), 1);
-    r.k.lastHide = floor(p.location);
+    note(own(p, r).k, "hide", p.location, today(), 1);
+    own(p, r).k.lastHide = floor(p.location);
   }
   if (r.now === h.end - 85 && h.phase !== "chase") {
-    blink(p, r.m.soft);
+    if (h.crew) for (const x of h.crew) x.held || blink(x.p, x.r.m.soft);
+    else blink(p, r.m.soft);
     tell(p, pick(["Слышу, как ты дышишь.", "Ты всё ещё там?", "Я уже проходил мимо тебя."]));
   }
-  if (r.now >= h.end) survived(p, r, h);
+  if (r.now >= h.end) h.crew ? outlasted(r, h) : survived(p, r, h);
 }
 function counting(p: Player, r: Run, h: Hunt, e: Entity, n: number) {
   const total = count[h.kind] * 5,
@@ -431,18 +682,25 @@ function counting(p: Player, r: Run, h: Hunt, e: Entity, n: number) {
   }
   const beat = left > 50 ? 15 : left > 20 ? 10 : 5;
   if (n % beat === 0) sound(p, "count", e.location, left > 25 ? 0.9 : 1.15);
-  if (n % 5 === 0) say(p, "Спрячься · " + Math.ceil(left / 5) + " с · не беги, он слышит");
+  if (n % 5 === 0) for (const q of h.crew?.map((x) => x.p) ?? [p]) say(q, "Спрячься · " + Math.ceil(left / 5) + " с · не беги, он слышит");
   if (dist(e.location, p.location) < 2.4 && n % 20 === 10) tell(p, pick(["Я ещё считаю.", "Так нечестно. Отойди."]));
   if (left > 0) return;
   const m = r.m;
   h.end = r.now + length[h.kind] * 5;
   h.last = p.location;
   h.todo = agenda(p, r, h);
+  // Everybody has places of his own, and he remembers them all.
+  for (const x of h.crew ?? []) {
+    x.last = x.p.location;
+    if (x.r === r) continue;
+    h.todo.push({ p: floor(x.p.location), why: "last", w: 1.5 });
+    for (const s of spots(x.r.k, "hide", h.start, 40).slice(0, 3)) h.todo.push({ p: add(s.p, 0.5, 0, 0.5), why: "hide", w: 0.8 + Math.min(2.5, s.n * 0.6) });
+  }
   if (h.b.p) h.todo.push({ p: spot(p.dimension, h.b.p, 0, 2) ?? h.b.p, why: "noise", w: 3 });
   h.noises = [];
   r.mode = "search";
   pose(e, "none");
-  blink(p, m.soft, 0.35);
+  for (const x of h.crew ?? [{ p, r }]) blink(x.p, x.r.m.soft, 0.35);
   tell(p, "Я найду тебя.");
   sound(p, "knock", e.location);
   next(p, r, h, e);
@@ -617,9 +875,14 @@ function chase(p: Player, r: Run, h: Hunt, e: Entity, range: number, caught: () 
   else h.close = Math.max(0, h.close - 1);
   if (h.close === 1) pose(e, "lunge", 0.6);
   if (h.close >= 3) {
-    r.k.caught++;
-    note(r.k, "hide", h.start, today(), 0.4);
-    if (r.k.lastHide && dist(r.k.lastHide, p.location) < 6) note(r.k, "hide", r.k.lastHide, today(), 2);
+    const { k } = own(p, r);
+    k.caught++;
+    note(k, "hide", h.start, today(), 0.4);
+    if (k.lastHide && dist(k.lastHide, p.location) < 6) note(k, "hide", k.lastHide, today(), 2);
+    if (h.crew) {
+      take(r, h, e, h.crew.find((x) => x.p.id === p.id)!);
+      return;
+    }
     if (r.m.pardon) {
       r.m.pardon = false;
       rest(r);
@@ -630,7 +893,7 @@ function chase(p: Player, r: Run, h: Hunt, e: Entity, range: number, caught: () 
     return;
   }
   if (!h.visible && r.now - h.b.at > 7) {
-    if (h.door) note(r.k, "exit", h.last, today(), 1.5);
+    if (h.door) note(own(p, r).k, "exit", h.last, today(), 1.5);
     phase(r, h, "lost");
   }
 }
@@ -759,7 +1022,8 @@ export const material = (id: string) =>
       : /(gravel|sand|snow|clay)/.test(id)
         ? "gravel"
         : "stone";
-function survived(p: Player, r: Run, h: Hunt) {
+// What a won evening leaves in the diary. In company everybody has his own.
+function credit(p: Player, r: Run, h: Hunt) {
   const { k, m } = r,
     here = floor(p.location);
   const how: Escape =
@@ -779,7 +1043,16 @@ function survived(p: Player, r: Run, h: Hunt) {
     run: ["Ты бегаешь, как будто тебя кто-то научил.", "Устал? Я тоже должен был устать."],
     water: ["Вода не держит следов. Умно."],
   };
-  tell(p, pick(lines[how]));
+  whisper(p, pick(lines[how]));
+  return how;
+}
+function survived(p: Player, r: Run, h: Hunt) {
+  const how = credit(p, r, h);
+  bow(p, r);
+  save(p, r);
+  finished?.(p, r, how);
+}
+function bow(p: Player, r: Run) {
   const e = r.actor;
   r.hunt = undefined;
   if (e?.isValid) down(e);
@@ -789,8 +1062,6 @@ function survived(p: Player, r: Run, h: Hunt) {
     r.until = r.now + 70;
     gait(e, 0);
   } else rest(r);
-  save(p, r);
-  finished?.(p, r, how);
 }
 // main.ts puts story progress here: hunt.ts knows nothing about chapters.
 let finished: ((p: Player, r: Run, how: Escape) => void) | undefined;

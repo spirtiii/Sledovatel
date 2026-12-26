@@ -30,6 +30,7 @@ export function fresh() {
         quiet: false,
         auto: true,
         wins: 0,
+        saves: 0,
         rules: [],
         sins: {},
         pages: [],

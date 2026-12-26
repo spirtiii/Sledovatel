@@ -3,6 +3,7 @@ import { ajar, cell, footing, passes, standing } from "./cells.js";
 import { add, block, Box, dist, floor, inside, mid } from "./house.js";
 import { halt, face, go, gait, glance, own, pose, sight, spot, style } from "./motion.js";
 import { able, type Gait, type Pose } from "./poses.js";
+import { everybody } from "./company.js";
 import { dark, dateOf, extra, Run, sound, spawn } from "./run.js";
 import { material } from "./hunt.js";
 import { aimed, behindView, gaze, hiding } from "./stalking.js";
@@ -35,6 +36,8 @@ export type Happening = {
   heat: number;
   // Steps after which it is stopped, 600 if not given.
   long?: number;
+  // How many people it needs, the player included. Without it one is enough.
+  crowd?: number;
   moods: State[];
   when?: (c: Ctx) => boolean;
   run: (c: Ctx) => Script;
@@ -85,7 +88,7 @@ export const also = (c: Ctx, form: number, v: V) => extra(c.p, c.r, form, v);
 // The player looks straight at it or at least keeps it near the middle of the screen.
 export function watched(p: Player, e: Entity, tight = 0.955) {
   const v = add(e.location, 0, own(e) ? 1.3 : 0.6);
-  return gaze(p, v) > tight && sight(p.dimension, p.getHeadLocation(), v);
+  return everybody(p, 48).some((q) => gaze(q, v) > tight && sight(q.dimension, q.getHeadLocation(), v));
 }
 export const hidden = (p: Player, e: Entity) => behindView(p, e.location);
 export function* walkTo(e: Entity, v: V, speed: number, max = 90, near = 0.6): Generator<number, boolean, void> {

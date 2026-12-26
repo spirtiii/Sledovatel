@@ -11,12 +11,12 @@ def save(file, data):
     # Thousands of keyframes: a list or a key on one line, not on five.
     if 'animations' in str(file):s=re.sub(r'\[\s+([^\[\]{}]*?)\s+\]',lambda m:'['+re.sub(r'\s*\n\s*',' ',m[1])+']',s);s=re.sub(r'\n +',lambda m:'\n'+' '*((len(m[0])-1)//2),s)
     p.write_text(s)
-V=[0,8,0]
+V=[0,9,0]
 rp='5d2f6ce4-19bc-4670-90cb-1126f717b35b'
 bp='fcae049d-bd29-4cb7-b7cb-a665d93f1219'
 for b in (True,False):
     name='BP' if b else 'RP'
-    m={'format_version':2,'header':{'name':'Следователь • Чужой дом | '+('Поведение' if b else 'Ресурсы'),'description':'0.8 • Не открывай на четыре','uuid':bp if b else rp,'version':V,'min_engine_version':[1,21,110]},'modules':[{'type':'data' if b else 'resources','uuid':'2273166f-eb74-44c8-ac8f-b7f47163f6ca' if b else '00eadfd3-a24b-4256-98a5-c16d164844b0','version':V}]}
+    m={'format_version':2,'header':{'name':'Следователь • Чужой дом | '+('Поведение' if b else 'Ресурсы'),'description':'0.9 • Посчитайтесь','uuid':bp if b else rp,'version':V,'min_engine_version':[1,21,110]},'modules':[{'type':'data' if b else 'resources','uuid':'2273166f-eb74-44c8-ac8f-b7f47163f6ca' if b else '00eadfd3-a24b-4256-98a5-c16d164844b0','version':V}]}
     if b:
         m['modules'].append({'type':'script','language':'javascript','entry':'scripts/main.js','uuid':'c3e4ef63-d83a-4633-bae8-b0c152ea8522','version':V})
         m['dependencies']=[{'uuid':rp,'version':V},{'module_name':'@minecraft/server','version':'2.2.0'},{'module_name':'@minecraft/server-ui','version':'2.0.0'}]
@@ -28,7 +28,7 @@ human=('double','fracture','faceless','guest')
 slots=names[:4]+['double']*7+names[4:]
 props={'echo:form':len(slots)-1,'echo:pose':len(moves.poses)-1,'echo:gait':len(moves.gaits)-1,'echo:pace':80,'echo:look':120,'echo:turn':180,'echo:duck':1,'echo:hit':1}
 default={'echo:look':60,'echo:turn':90}
-save('BP/entities/witness.json',{'format_version':'1.21.100','minecraft:entity':{'description':{'identifier':'echo:witness','is_spawnable':False,'is_summonable':True,'properties':{k:{'type':'int','range':[0,v],'default':default.get(k,0),'client_sync':True} for k,v in props.items()}},'components':{'minecraft:type_family':{'family':['echo_witness']},'minecraft:collision_box':{'height':1.65,'width':.53},'minecraft:physics':{'has_gravity':False,'has_collision':False},'minecraft:pushable':{'is_pushable':False,'is_pushable_by_piston':False},'minecraft:damage_sensor':{'triggers':[{'cause':'all','deals_damage':'no'}]},'minecraft:fire_immune':{},'minecraft:persistent':{},'minecraft:knockback_resistance':{'value':1}}}})
+save('BP/entities/witness.json',{'format_version':'1.21.100','minecraft:entity':{'description':{'identifier':'echo:witness','is_spawnable':False,'is_summonable':True,'properties':{k:{'type':'int','range':[0,v],'default':default.get(k,0),'client_sync':True} for k,v in props.items()}},'components':{'minecraft:type_family':{'family':['echo_witness']},'minecraft:collision_box':{'height':1.65,'width':.53},'minecraft:physics':{'has_gravity':False,'has_collision':False},'minecraft:pushable':{'is_pushable':False,'is_pushable_by_piston':False},'minecraft:damage_sensor':{'triggers':[{'cause':'all','deals_damage':'no'}]},'minecraft:fire_immune':{},'minecraft:persistent':{},'minecraft:nameable':{'always_show':True,'allow_name_tag_renaming':False},'minecraft:knockback_resistance':{'value':1}}}})
 q="query.property('echo:form')"
 def render(material):
     return {'arrays':{'geometries':{'Array.forms':['Geometry.'+k for k in slots]},'textures':{'Array.skins':['Texture.'+k for k in slots]}},'geometry':f'Array.forms[{q}]','textures':[f'Array.skins[{q}]'],'materials':[{'*':'Material.'+material}]}

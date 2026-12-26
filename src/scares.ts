@@ -3,6 +3,7 @@ import { ceiling, cling, creep, drop, leap, scale } from "./acrobat.js";
 import { blink, sting, Sting, tremble } from "./atmosphere.js";
 import { cell, footing, passes, standing } from "./cells.js";
 import { black, glow, hold, hurt, prone, release, seize, suffer, whip, yawOf } from "./cinema.js";
+import { soft } from "./company.js";
 import { feel } from "./dialogue.js";
 import { add, block, dist, floor, mid } from "./house.js";
 import { ahead, face, gait, glance, go, halt, pose, posing, prop, sight, slide, style } from "./motion.js";
@@ -42,7 +43,7 @@ export const scares: Happening[] = [];
 export const scare = (h: Happening) => void scares.push(h);
 
 // blow: in how many ticks the thing itself happens, if that is not at once.
-export const hit = (c: Ctx, name: Sting, at?: V, blow?: number) => sting(c.p, c.r.m.soft, name, at, blow);
+export const hit = (c: Ctx, name: Sting, at?: V, blow?: number) => sting(c.p, soft(c.p), name, at, blow);
 export const mutter = (c: Ctx, s: string) => c.p.sendMessage("§8§o" + s);
 export const flat = (a: V, b: V) => Math.hypot(a.x - b.x, a.z - b.z);
 const swung = (c: Ctx, yaw: number) => Math.abs(((c.p.getRotation().y - yaw + 540) % 360) - 180);
@@ -62,7 +63,7 @@ export function dust(c: Ctx, v: V, n = 3, wide = 0.5) {
 export function* vanish(c: Ctx, e: Entity): Script {
   if (!e.isValid) return;
   if (!hidden(c.p, e)) {
-    if (c.r.m.soft) {
+    if (soft(c.p)) {
       pose(e, "melt");
       yield 7;
     } else {
@@ -101,7 +102,7 @@ function wall(c: Ctx, from: V, range = 4) {
 }
 // Straight at the player, and the light goes out at the last step. Nothing touches him.
 export function* charge(c: Ctx, e: Entity): Script {
-  const { p, r } = c;
+  const { p } = c;
   style(e, "rush");
   hit(c, "chase", e.location);
   for (let i = 0; i < 16 && e.isValid && dist(e.location, p.location) > 1.9; i++) {
@@ -109,7 +110,7 @@ export function* charge(c: Ctx, e: Entity): Script {
     yield 1;
   }
   if (!e.isValid) return;
-  if (r.m.soft) return yield* vanish(c, e);
+  if (soft(p)) return yield* vanish(c, e);
   pose(e, "scream");
   hit(c, "grab", e.location);
   tremble(p, false, 0.45, 0.4);

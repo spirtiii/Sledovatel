@@ -110,7 +110,16 @@ function ring(p, soft, event, volume, pitch, location) {
 }
 // Signals: how he counts and where he starts from has to be heard from any hiding place. So do a scream and somebody crying.
 const signals = ["count", "knock", "bell", "scare", "ghost"];
+// Who else hears what happens at this place. company.ts decides.
+export const share = { to: () => [] };
 export function play(p, cue, soft, at, pitch = 1, volume = 1) {
+    one(p, cue, soft, at, pitch, volume);
+    if (at)
+        for (const q of share.to(p, at))
+            one(q.p, cue, q.soft, at, pitch, volume);
+}
+// Only for this one, wherever it comes from.
+export function one(p, cue, soft, at, pitch, volume) {
     const list = voices[cue];
     if (!list)
         return;
@@ -544,6 +553,12 @@ export const harsh = new Set(("echo.scream echo.yell echo.roar echo.laugh echo.c
 export const peak = (name) => stings[name].peak ?? 0;
 const last = new Map();
 export function sting(p, soft, name, at, hit) {
+    moment(p, soft, name, at, hit);
+    if (at)
+        for (const q of share.to(p, at))
+            moment(q.p, q.soft, name, at, hit);
+}
+function moment(p, soft, name, at, hit) {
     const s = stings[name], now = system.currentTick, heard = last.get(p.id) ?? {};
     last.set(p.id, heard);
     // A scene may ask at every step while something lasts: a moment is heard to its end before it begins again.

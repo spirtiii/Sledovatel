@@ -90,6 +90,11 @@ export type Run = {
   below: number;
   // The last stairs the player has gone down: which way, where from and where to.
   slope?: { x: number; z: number; top: V; at: V };
+  // Friends taking part in this scene, and the other way round: whose scene this player is in.
+  guests: Set<string>;
+  with?: Run;
+  // Somebody is being held right now. A friend who hits the figure writes himself in here.
+  grip?: { who: string; by?: Player };
 };
 export const sessions = new Map<string, Run>();
 export const rnd = (n: number) => Math.floor(Math.random() * n);
@@ -162,12 +167,19 @@ export function state(p: Player) {
       used: -9,
       cameLate: -9999,
       hushed: 0,
+      guests: new Set(),
     };
     sessions.set(p.id, r);
   }
   return r;
 }
 export function save(p: Player, r: Run) {
+  // In a common scene the one who is caught is not always the one whose scene it is. Diaries are never mixed.
+  if (r.owner !== p.id) {
+    const own = sessions.get(p.id);
+    if (!own) return;
+    r = own;
+  }
   try {
     p.setDynamicProperty("echo:diary", packDiary(r.m));
     p.setDynamicProperty("echo:mind", packMind(r.k));
@@ -229,6 +241,13 @@ export function rest(r: Run) {
   r.metAt = 0;
   r.reaction = false;
   r.ear = undefined;
+  r.grip = undefined;
+  for (const id of r.guests) {
+    silence(id);
+    const g = sessions.get(id);
+    if (g?.with === r) g.with = undefined;
+  }
+  r.guests.clear();
 }
 export function spawn(p: Player, r: Run, n: number, v: V, mode: Mode, sec: number) {
   remove(r);

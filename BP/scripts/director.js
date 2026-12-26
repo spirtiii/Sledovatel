@@ -1,5 +1,7 @@
 import { happenings } from "./happenings.js";
 import { nights } from "./nights.js";
+import { others, willing } from "./company.js";
+import { parties } from "./party.js";
 import "./chase.js";
 import "./guest.js";
 import "./places.js";
@@ -9,7 +11,7 @@ import { scene } from "./stagecraft.js";
 import { behindView } from "./stalking.js";
 import { stage, stages } from "./story.js";
 import { villages, populated } from "./village.js";
-export const events = [...happenings, ...villages, ...scares, ...nights];
+export const events = [...happenings, ...villages, ...scares, ...nights, ...parties];
 export const find = (id) => events.find((e) => e.id === id);
 // Common events are for every evening, a rare one is remembered for the whole story.
 const chance = [0, 10, 5.5, 2.4, 1];
@@ -28,6 +30,8 @@ export function weight(h, state, day, seen, tension) {
 export function possible(c, h, strict = true) {
     const k = c.r.k;
     if (c.day < h.day || (h.till && c.day > h.till))
+        return false;
+    if (h.crowd && (others(c.p, 40).length < h.crowd - 1 || 1 + willing(c.p, c.r, 40, strict ? { day: 3, today: dateOf } : {}).length < h.crowd))
         return false;
     if (strict) {
         const last = k.seen[h.id];
@@ -50,7 +54,7 @@ export function possible(c, h, strict = true) {
 export function choose(c, skip, random = Math.random) {
     const k = c.r.k, crowd = populated(c);
     const list = events.filter((h) => !skip?.has(h.id) && possible(c, h));
-    const w = list.map((h) => weight(h, k.state, c.day, k.seen[h.id] !== undefined, k.tension) * (crowd && h.id.startsWith("v_") ? 2.6 : 1));
+    const w = list.map((h) => weight(h, k.state, c.day, k.seen[h.id] !== undefined, k.tension) * (crowd && h.id.startsWith("v_") ? 2.6 : 1) * (h.crowd ? 2.4 : 1));
     let roll = random() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < list.length; i++)
         if ((roll -= w[i]) <= 0)

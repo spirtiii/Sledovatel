@@ -1,6 +1,7 @@
 import { BlockTypes, BlockVolume } from "@minecraft/server";
 import { down, grounded } from "./acrobat.js";
 import { patience } from "./brain.js";
+import { everybody, focus, others } from "./company.js";
 import { add, dist, block, floor } from "./house.js";
 import { material } from "./hunt.js";
 import { eyes, face, form, glance, go, halt, id, own, pose, relocate, sight, slide, spot, style, whip } from "./motion.js";
@@ -48,6 +49,9 @@ export function replace(p, e, n) {
     return next;
 }
 export function aimed(p, e) {
+    return everybody(p).some((q) => pointed(q, e));
+}
+function pointed(p, e) {
     try {
         const hits = p.getEntitiesFromViewDirection({ maxDistance: 48, ignoreBlockCollision: false });
         hits.sort((a, b) => a.distance - b.distance);
@@ -62,7 +66,12 @@ export function gaze(p, v) {
     const a = p.getHeadLocation(), f = p.getViewDirection();
     return ((v.x - a.x) * f.x + (v.y - a.y) * f.y + (v.z - a.z) * f.z) / Math.max(0.01, dist(a, v));
 }
+// Nobody sees this place: neither the one he has come for nor the friends around.
 export function behindView(p, v) {
+    return turned(p, v) && others(p).every((q) => dist(q.location, v) > 60 || turned(q, v));
+}
+// The same for one pair of eyes.
+export function turned(p, v) {
     if (gaze(p, add(v, 0, 1.52)) < 0.39)
         return true;
     const a = p.getHeadLocation();
@@ -273,7 +282,10 @@ export function rescue(p, e, v) {
 // How close he dares to come by himself. The first two days only from afar, then a little closer every day.
 export const closest = (day) => (day < 3 ? 17 : day < 7 ? 14 - 2 * (day - 3) : Math.max(3, 6.5 - 0.25 * (day - 7)));
 // The player is looking at him, not just in his direction.
-export function looks(p, e) {
+export const looks = (p, e) => !!looker(p, e);
+// Who it is that looks. In company every pair of eyes counts.
+export const looker = (p, e) => (stares(p, e) ? p : others(p, 48).find((q) => stares(q, e)));
+export function stares(p, e) {
     const a = p.getHeadLocation(), v = add(eyes(e), 0, -0.2), near = dist(a, v) < 10;
     if (gaze(p, v) < (near ? 0.9 : 0.955))
         return false;
@@ -335,7 +347,13 @@ export function startle(p, e, day = 3) {
     let s = shocks.get(e.id);
     if (!s)
         shocks.set(e.id, (s = { e, n: 0, eyes: 0, blind: 0, dull: 0, stay: 0 }));
-    const seen = looks(p, e), a = e.location, b = p.location, range = dist(a, b);
+    const by = looker(p, e), seen = !!by;
+    // He answers to the one who has noticed him, and goes on answering to him.
+    if (by)
+        s.who = by;
+    if (s.who && others(p, 48).some((q) => q.id === s.who.id))
+        p = s.who;
+    const a = e.location, b = p.location, range = dist(a, b);
     s.eyes = seen ? s.eyes + 1 : 0;
     s.blind = seen ? 0 : s.blind + 1;
     if (!s.kind) {
@@ -594,13 +612,15 @@ function decideOn(x, r, plan) {
 // Watches from behind a tree, runs to the next one, follows in the player's steps, starts at a look.
 // "gone" — the caller calls rest(r): he has left and nobody saw how.
 export function shadow(p, r, e) {
-    const day = dateOf(r), a = e.location, b = p.location, range = dist(a, b), keep = closest(day);
+    const day = dateOf(r), a = e.location, b = focus(p, r, a).location, 
+    // Friends come from other sides, and he keeps away from everybody.
+    range = Math.min(dist(a, p.location), ...others(p).map((q) => dist(a, q.location))), keep = closest(day);
     let x = shades.get(e.id);
     if (!x) {
         shades.set(e.id, (x = { e, plan: "post", since: r.now, len: 45, out: false, seen: 0, calls: 0 }));
         decideOn(x, r, "post");
     }
-    if (range > 42 && behindView(p, a)) {
+    if (dist(a, p.location) > 42 && behindView(p, a)) {
         // Nobody saw him, so nobody sees him start again somewhere else.
         const v = lookout(p, day < 3);
         if (!v) {

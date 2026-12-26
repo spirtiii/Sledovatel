@@ -24,10 +24,11 @@ game --seconds 180 hunt:open hunt:cupboard hunt:lure hunt:home
 game --seconds 90 chat ending sound start lore
 game --seconds 330 nights:grips $(for i in $(seq 0 13); do echo "nights:$i/14"; done)
 game --seconds 330 nights:siege.close nights:siege.dark nights:siege.open nights:siege.out+flee
+game --seconds 330 $(for i in $(seq 0 6); do echo "party:$i/7"; done)
 game --seconds 90 acrobat acrobat:follow acrobat:look acrobat:early
 game --seconds 170 acrobat:cave acrobat:pillar scares:0/8 scares:1/8
 if [ "${CHAT_BETA:-1}" = "1" ]; then game --seconds 60 --beta chat:beta; fi
-if [ -f download/Echo-Map.mcworld ]; then game --seconds 170 --beta --world download/Echo-Map.mcworld $(for i in 0 1 2 3 4 5 6 7; do echo "tour:$i/8"; done); fi
+if [ -f download/Echo-Map.mcworld ]; then game --seconds 170 --beta --world download/Echo-Map.mcworld $(for i in 0 1 2 3 4 5 6 7; do echo "tour:$i/8"; done) tour:company; fi
 if [ "${1:-}" = "full" ]; then
   parts() { for i in 0 1 2 3 4 5; do echo "events:$i/6:$1"; done; }
   game --seconds 240 $(parts night:react)
@@ -36,6 +37,7 @@ if [ "${1:-}" = "full" ]; then
   game --seconds 60 events:join:night:react
   game --seconds 110 days:1-6 days:7-12 days:13-19 days:20-26 days:26-32
   game --seconds 100 scenes:0/2 scenes:1/2
+  game --seconds 330 $(for i in $(seq 0 6); do echo "party:$i/7:abort party:$i/7:soft"; done) party:grip.save+grip.none+game.all:hard
   game --seconds 170 hunt:wall hunt:bush
   game --seconds 330 $(for i in $(seq 0 13); do echo "nights:$i/14:soft nights:$i/14:hard nights:$i/14:abort nights:$i/14:clean"; done)
   game --seconds 330 nights:siege.open:hard nights:siege.close:soft

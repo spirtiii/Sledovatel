@@ -103,7 +103,7 @@ LONG = {'tall': 1.7}
 ABOVE = {'cling': 16, 'cling_stare': 16, 'ceiling': 16, 'peek_down': 16}
 # Jerks on purpose: pixels in one frame of 1/60 s. Everything else has to be under LIMIT.
 LIMIT = 7.
-JERK = {'collapse': 12, 'snap': 30, 'scream': 14, 'lunge': 14, 'flicker': 60, 'spasm': 30, 'laugh': 12, 'whip': 26, 'neck': 22, 'crush': 16, 'maul': 28, 'place': 9, 'grab': 14, 'rage': 21, 'burst': 16, 'leap': 16, 'land': 16, 'drop': 16, 'twitch': 18, 'headless': 16, 'peek_down': 16, 'cling_stare': 12, 'crawl_out': 18, 'jump': 14, 'rush': 14, 'run': 14, 'reach_up': 16, 'broken': 9, 'climb_over': 14, 'mount': 12, 'lean': 12, 'smile': 9, 'melt': 20, 'clap': 9, 'mine': 12, 'wave': 9, 'knock': 9, 'swing': 9, 'pound': 9}
+JERK = {'collapse': 12, 'snap': 30, 'scream': 14, 'lunge': 14, 'flicker': 60, 'spasm': 30, 'laugh': 12, 'whip': 26, 'neck': 22, 'crush': 16, 'maul': 28, 'place': 9, 'grab': 14, 'rage': 21, 'burst': 16, 'leap': 16, 'land': 16, 'drop': 16, 'twitch': 18, 'headless': 16, 'peek_down': 16, 'cling_stare': 12, 'crawl_out': 18, 'jump': 14, 'rush': 14, 'run': 14, 'reach_up': 16, 'broken': 9, 'climb_over': 14, 'mount': 12, 'lean': 12, 'smile': 9, 'melt': 20, 'clap': 9, 'mine': 12, 'wave': 9, 'knock': 9, 'swing': 9, 'pound': 9, 'recoil': 15}
 def corners(rig, name, pose):
     W = view.skeleton(rig.geo, pose);out = {}
     for b, q in rig.corners().items():

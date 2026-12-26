@@ -1,6 +1,7 @@
 import { Entity, Vector3 as V } from "@minecraft/server";
 import { cell, passes, standing } from "./cells.js";
 import { arm, manner, seize } from "./cinema.js";
+import { arrow } from "./company.js";
 import { add, block, Box, dist, floor, inside, mid } from "./house.js";
 import { ahead, face, go, halt, pose, relocate, sight, style } from "./motion.js";
 import { all, four, gates, key, late, prowl, rooms, yawOf } from "./nights.js";
@@ -60,13 +61,6 @@ const sparks = (c: Ctx, v: V, n: number) => {
       c.p.spawnParticle("minecraft:endrod", add(v, (Math.random() - 0.5) * 0.7, 0.6 + Math.random() * 6, (Math.random() - 0.5) * 0.7));
     } catch {}
 };
-// Which way to turn, for a screen where the light is behind a hill.
-export function arrow(p: Ctx["p"], v: V) {
-  const f = p.getViewDirection(),
-    a = Math.atan2(v.z - p.location.z, v.x - p.location.x) - Math.atan2(f.z, f.x),
-    t = Math.atan2(Math.sin(a), Math.cos(a));
-  return Math.abs(t) < 0.4 ? "↑" : Math.abs(t) > 2.4 ? "↓" : t > 0 ? (t < 1.1 ? "↗" : "→") : t > -1.1 ? "↖" : "←";
-}
 // A door which does not hold any more. Both halves come back when everything is over.
 export function* breakDoor(c: Ctx, e: Entity, at: V, stop: () => boolean): Generator<number, boolean, void> {
   const { p } = c;

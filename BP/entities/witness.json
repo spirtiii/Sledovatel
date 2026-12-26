@@ -19,7 +19,7 @@
           "type": "int",
           "range": [
             0,
-            96
+            101
           ],
           "default": 0,
           "client_sync": true
@@ -108,6 +108,10 @@
       },
       "minecraft:fire_immune": {},
       "minecraft:persistent": {},
+      "minecraft:nameable": {
+        "always_show": true,
+        "allow_name_tag_renaming": false
+      },
       "minecraft:knockback_resistance": {
         "value": 1
       }

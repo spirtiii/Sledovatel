@@ -3,6 +3,7 @@ import { ajar, cell, footing, passes, standing } from "./cells.js";
 import { add, block, dist, floor, inside, mid } from "./house.js";
 import { halt, face, go, gait, glance, own, pose, sight, spot, style } from "./motion.js";
 import { able } from "./poses.js";
+import { everybody } from "./company.js";
 import { dark, dateOf, extra, sound, spawn } from "./run.js";
 import { material } from "./hunt.js";
 import { aimed, behindView, gaze, hiding } from "./stalking.js";
@@ -54,7 +55,7 @@ export const also = (c, form, v) => extra(c.p, c.r, form, v);
 // The player looks straight at it or at least keeps it near the middle of the screen.
 export function watched(p, e, tight = 0.955) {
     const v = add(e.location, 0, own(e) ? 1.3 : 0.6);
-    return gaze(p, v) > tight && sight(p.dimension, p.getHeadLocation(), v);
+    return everybody(p, 48).some((q) => gaze(q, v) > tight && sight(q.dimension, q.getHeadLocation(), v));
 }
 export const hidden = (p, e) => behindView(p, e.location);
 export function* walkTo(e, v, speed, max = 90, near = 0.6) {

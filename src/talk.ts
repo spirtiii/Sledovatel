@@ -13,6 +13,7 @@ import { locate } from "./stagecraft.js";
 import { sidePoint } from "./encounter.js";
 import { chooseQuestion, clean, feel, Place, reply, Talk, understand } from "./dialogue.js";
 import { dist, inside, pos } from "./house.js";
+import { others } from "./company.js";
 import { ask } from "./form.js";
 import { hunt } from "./hunt.js";
 import { parse } from "./language.js";
@@ -46,12 +47,13 @@ export const talk = (p: Player, r: Run): Talk => ({
   place: placeOf(p, r),
 });
 const locked = (r: Run) => ["hide", "search", "scare", "flash"].includes(r.mode);
-export function respond(p: Player, r: Run, raw: string) {
+// aloud: said in the chat for everybody. Then the answer is heard by everybody near as well.
+export function respond(p: Player, r: Run, raw: string, aloud = false) {
   const text = clean(raw);
   if (!text || p.dimension.id !== "minecraft:overworld" || p.getGameMode() === GameMode.Spectator) return;
   const m = r.m,
     t = talk(p, r);
-  if (r.ear?.(text)) return;
+  if (r.ear?.(text) || others(p, 20).some((q) => sessions.get(q.id)?.ear?.(text))) return;
   if (r.mode === "knock") {
     const f = parse(text),
       n = understand(f, t);
@@ -79,6 +81,7 @@ export function respond(p: Player, r: Run, raw: string) {
     return save(p, r);
   }
   tell(p, out.line);
+  if (aloud) for (const q of others(p, 40)) q.sendMessage("§6[Следователь → " + p.name + "] §f" + out.line);
   save(p, r);
   if (a === "story") hint(p, journal(m, today(), r.k));
   if (a === "track") track(p, r);
@@ -92,7 +95,7 @@ export function respond(p: Player, r: Run, raw: string) {
     r.hushed = r.now + 4800;
   }
   if (["say", "story", "track", "forget", "hush"].includes(a)) return;
-  if (locked(r)) {
+  if (locked(r) || r.with) {
     tell(p, "Сначала закончим игру.");
     return;
   }
@@ -207,7 +210,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   );
 });
 // Only in the edition with Beta APIs. When the player is alone there is nobody else to talk to, so every message
-// is for him and stays in the chat as usual. With guests only addressed messages are taken, and they are hidden.
+// is for him. With guests only addressed messages are taken. Both stay in the chat as usual, everybody reads them.
 type Incoming = { sender: Player; message: string; cancel: boolean };
 export function chatInput(ev: Incoming) {
   const p = ev.sender,
@@ -218,9 +221,8 @@ export function chatInput(ev: Incoming) {
   if (!solo && !directed.test(ev.message)) return;
   const text = clean(ev.message.replace(directed, ""));
   if (!text) return;
-  if (!solo) ev.cancel = true;
   // Somebody has to read it first.
-  system.runTimeout(() => p.isValid && respond(p, state(p), text), solo && r.mode !== "knock" ? 8 + Math.floor(Math.random() * 14) : 1);
+  system.runTimeout(() => p.isValid && respond(p, state(p), text, !solo), solo && r.mode !== "knock" ? 8 + Math.floor(Math.random() * 14) : 1);
 }
 export const optional = (
   world.beforeEvents as unknown as { chatSend?: { subscribe: (fn: (e: Incoming) => void) => void } }

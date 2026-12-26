@@ -116,7 +116,14 @@ function ring(p: Player, soft: boolean, event: string, volume: number, pitch: nu
 }
 // Signals: how he counts and where he starts from has to be heard from any hiding place. So do a scream and somebody crying.
 const signals = ["count", "knock", "bell", "scare", "ghost"];
+// Who else hears what happens at this place. company.ts decides.
+export const share: { to: (p: Player, at: V) => { p: Player; soft: boolean }[] } = { to: () => [] };
 export function play(p: Player, cue: string, soft: boolean, at?: V, pitch = 1, volume = 1) {
+  one(p, cue, soft, at, pitch, volume);
+  if (at) for (const q of share.to(p, at)) one(q.p, cue, q.soft, at, pitch, volume);
+}
+// Only for this one, wherever it comes from.
+export function one(p: Player, cue: string, soft: boolean, at: V | undefined, pitch: number, volume: number) {
   const list = voices[cue];
   if (!list) return;
   if (at && signals.includes(cue)) at = closer(p.location, at, 12);
@@ -584,6 +591,10 @@ export const harsh = new Set(
 export const peak = (name: Sting) => stings[name].peak ?? 0;
 const last = new Map<string, Record<string, number>>();
 export function sting(p: Player, soft: boolean, name: Sting, at?: V, hit?: number) {
+  moment(p, soft, name, at, hit);
+  if (at) for (const q of share.to(p, at)) moment(q.p, q.soft, name, at, hit);
+}
+function moment(p: Player, soft: boolean, name: Sting, at?: V, hit?: number) {
   const s = stings[name],
     now = system.currentTick,
     heard = last.get(p.id) ?? {};

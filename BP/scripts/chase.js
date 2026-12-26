@@ -1,5 +1,6 @@
 import { cell, passes, standing } from "./cells.js";
 import { arm, manner, seize } from "./cinema.js";
+import { arrow } from "./company.js";
 import { add, block, dist, floor, inside, mid } from "./house.js";
 import { ahead, face, go, halt, pose, relocate, sight, style } from "./motion.js";
 import { all, four, gates, key, late, prowl, rooms, yawOf } from "./nights.js";
@@ -54,11 +55,6 @@ const sparks = (c, v, n) => {
         }
         catch { }
 };
-// Which way to turn, for a screen where the light is behind a hill.
-export function arrow(p, v) {
-    const f = p.getViewDirection(), a = Math.atan2(v.z - p.location.z, v.x - p.location.x) - Math.atan2(f.z, f.x), t = Math.atan2(Math.sin(a), Math.cos(a));
-    return Math.abs(t) < 0.4 ? "↑" : Math.abs(t) > 2.4 ? "↓" : t > 0 ? (t < 1.1 ? "↗" : "→") : t > -1.1 ? "↖" : "←";
-}
 // A door which does not hold any more. Both halves come back when everything is over.
 export function* breakDoor(c, e, at, stop) {
     const { p } = c;

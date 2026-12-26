@@ -5,6 +5,7 @@ import { locate } from "./stagecraft.js";
 import { sidePoint } from "./encounter.js";
 import { chooseQuestion, clean, feel, reply, understand } from "./dialogue.js";
 import { dist, inside, pos } from "./house.js";
+import { others } from "./company.js";
 import { ask } from "./form.js";
 import { hunt } from "./hunt.js";
 import { parse } from "./language.js";
@@ -42,12 +43,13 @@ export const talk = (p, r) => ({
     place: placeOf(p, r),
 });
 const locked = (r) => ["hide", "search", "scare", "flash"].includes(r.mode);
-export function respond(p, r, raw) {
+// aloud: said in the chat for everybody. Then the answer is heard by everybody near as well.
+export function respond(p, r, raw, aloud = false) {
     const text = clean(raw);
     if (!text || p.dimension.id !== "minecraft:overworld" || p.getGameMode() === GameMode.Spectator)
         return;
     const m = r.m, t = talk(p, r);
-    if (r.ear?.(text))
+    if (r.ear?.(text) || others(p, 20).some((q) => sessions.get(q.id)?.ear?.(text)))
         return;
     if (r.mode === "knock") {
         const f = parse(text), n = understand(f, t);
@@ -76,6 +78,9 @@ export function respond(p, r, raw) {
         return save(p, r);
     }
     tell(p, out.line);
+    if (aloud)
+        for (const q of others(p, 40))
+            q.sendMessage("§6[Следователь → " + p.name + "] §f" + out.line);
     save(p, r);
     if (a === "story")
         hint(p, journal(m, today(), r.k));
@@ -93,7 +98,7 @@ export function respond(p, r, raw) {
     }
     if (["say", "story", "track", "forget", "hush"].includes(a))
         return;
-    if (locked(r)) {
+    if (locked(r) || r.with) {
         tell(p, "Сначала закончим игру.");
         return;
     }
@@ -235,10 +240,8 @@ export function chatInput(ev) {
     const text = clean(ev.message.replace(directed, ""));
     if (!text)
         return;
-    if (!solo)
-        ev.cancel = true;
     // Somebody has to read it first.
-    system.runTimeout(() => p.isValid && respond(p, state(p), text), solo && r.mode !== "knock" ? 8 + Math.floor(Math.random() * 14) : 1);
+    system.runTimeout(() => p.isValid && respond(p, state(p), text, !solo), solo && r.mode !== "knock" ? 8 + Math.floor(Math.random() * 14) : 1);
 }
 export const optional = world.beforeEvents.chatSend;
 if (optional)

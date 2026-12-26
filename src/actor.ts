@@ -24,6 +24,7 @@ import {
   Run,
   save,
   say,
+  sessions,
   sound,
   spawn,
   tell,
@@ -249,11 +250,12 @@ function capture(p: Player, r: Run) {
   r.hunt = undefined;
   r.act = undefined;
   r.mode = "event";
-  r.play = { id: "caught", g: caught(scene(p, r), e, kind), wake: r.now, end: r.now + 60 };
+  r.play = { id: "caught", g: caught(scene(p, r), e, kind), wake: r.now, end: r.now + 110 };
   tickEvent(r);
 }
 function* caught(c: Ctx, e: Entity, kind: Kill): Script {
-  if (!(yield* seize(c, e, kind))) return;
+  const end = yield* seize(c, e, kind);
+  if (!end || end === "saved") return;
   save(c.p, c.r);
   if (c.r.m.hard === 0) tell(c.p, "В этот раз я только посмотрел.");
 }
@@ -500,6 +502,8 @@ export function tickActor(p: Player, r: Run) {
     if (e?.isValid && dist(e.location, p.location) > 72) return rest(r);
     return tickEvent(r);
   }
+  // A game for several people is not over when the first of them is far away or he has gone to fetch somebody.
+  if (r.hunt?.crew) return tickHunt(p, r, () => undefined);
   if (r.mode === "scene") return sceneTick(p, r);
   if (r.mode === "flash") {
     if (r.now >= r.until) rest(r);
@@ -537,13 +541,19 @@ function scent(p: Player, r: Run, e: Entity) {
   sound(p, pet.typeId === "minecraft:cat" ? "hiss" : "snarl", pet.location, 0.95, 1);
 }
 // The player hit him.
-export function struck(p: Player, r: Run, e: Entity) {
-  react(r.k, "hit", today(), "удар");
-  if (["hide", "search", "scare", "flash"].includes(r.mode) || held(p)) return;
+// by is whoever has hit him: in company it is not always the one he has come to.
+export function struck(p: Player, r: Run, e: Entity, by = p) {
+  const mine = sessions.get(by.id) ?? r;
+  if (r.grip && r.grip.who !== by.id && r.actor?.id === e.id) {
+    r.grip.by = by;
+    return;
+  }
+  react(mine.k, "hit", today(), "удар");
+  if (["hide", "search", "scare", "flash"].includes(r.mode) || held(p) || held(by)) return;
   if (!own(e)) {
     // The animal does not bleed. It gets up.
     const v = e.location;
-    broke(p, r, "beast");
+    broke(by, mine, "beast");
     if (canHunt(r)) {
       const next = replace(p, e, 1);
       if (r.actor?.id === e.id || !r.actor?.isValid) r.actor = next;
@@ -554,7 +564,7 @@ export function struck(p: Player, r: Run, e: Entity) {
       r.mode = "away";
       r.goal = undefined;
       r.until = r.now + 70;
-      tell(p, pick(["Больно. Ты бил по-настоящему.", "Животное бы убежало."]));
+      tell(by, pick(["Больно. Ты бил по-настоящему.", "Животное бы убежало."]));
     }
     sound(p, "refusal", v, 0.6);
     return;
@@ -562,7 +572,7 @@ export function struck(p: Player, r: Run, e: Entity) {
   pose(e, "broken", 1.5);
   sound(p, "rattle", e.location, 1.2);
   if (r.mode !== "event") {
-    tell(p, pick(["Я запомню, какой рукой.", "Так ты здороваешься?"]));
+    tell(by, pick(by.id === p.id ? ["Я запомню, какой рукой.", "Так ты здороваешься?"] : ["Я пришёл не к тебе. Теперь и к тебе.", "Вас двое. Я запомнил обоих."]));
     farewell(p, r, 16);
   }
 }

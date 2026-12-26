@@ -4,6 +4,7 @@ import { animal, haunt, mirror, patrol, stamp, struck, tickActor, watch } from "
 import { ambience } from "./atmosphere.js";
 import { decide, lull, mood } from "./brain.js";
 import { release } from "./cinema.js";
+import { breathe, dismiss, keeper, quit, taken } from "./company.js";
 import { feel } from "./dialogue.js";
 import { find, pause, play, possible, start } from "./director.js";
 import { damaged, estateTick, finished, retaliate } from "./estate.js";
@@ -26,7 +27,13 @@ const locked = (r) => ["hide", "search", "scare", "flash"].includes(r.mode);
 // ─── What happens next ────────────────────────────────────────────────────────────────────────────────────
 function autoEvent(p, r) {
     const m = r.m, k = r.k, n = dateOf(r);
+    // Friends stand together: one scene for all of them, not one for each.
+    if (taken(p)) {
+        r.next = r.now + 40;
+        return;
+    }
     r.next = r.now + pause(r);
+    system.run(() => r.mode !== "idle" && p.isValid && breathe(p, r.next - r.now));
     // The first two days he only studies.
     if (n < 3) {
         const h = find("tree_shadow"), shown = (!rnd(4) && !!h && possible(scene(p, r), h) && start(p, r, h)) || watch(p, r);
@@ -154,6 +161,7 @@ function tick(p, r) {
     if (d.id !== "minecraft:overworld" || p.getGameMode() === GameMode.Spectator) {
         if (r.mode !== "idle" || r.ask)
             rest(r);
+        quit(p, r);
         return;
     }
     r.now++;
@@ -168,7 +176,7 @@ function tick(p, r) {
     if (p.isSleeping && !r.slept)
         note(k, "bed", a, today(), 2);
     // autoEvent is silent while the player sleeps, so what belongs to the bed is tried at the moment of lying down.
-    if (p.isSleeping && !r.slept && !m.quiet && m.auto && r.mode === "idle" && !r.busy && !r.ask && r.hushed <= r.now && k.away <= today() && !rnd(3)) {
+    if (p.isSleeping && !r.slept && !m.quiet && m.auto && r.mode === "idle" && !r.with && !r.busy && !r.ask && r.hushed <= r.now && k.away <= today() && !rnd(3)) {
         const c = scene(p, r), list = ["paralysis", "paralysis", "bed_drag", "dream", "dream"].map(find).filter((h) => h && possible(c, h));
         if (list.length)
             start(p, r, pick(list));
@@ -183,7 +191,7 @@ function tick(p, r) {
         if (overdue(p, r) && r.mode === "idle")
             r.next = Math.min(r.next, r.now + 5);
         // Rules, pages, a word for the day, a voice from the dark. See `beats` in lore.ts.
-        if (!m.quiet && m.auto && r.mode === "idle" && !r.ask && !r.busy && !p.isSleeping && r.hushed <= r.now)
+        if (!m.quiet && m.auto && r.mode === "idle" && !r.with && !r.ask && !r.busy && !p.isSleeping && r.hushed <= r.now)
             tale(p, r);
         if (world.getAllPlayers().length > 1)
             r.danger = false;
@@ -230,7 +238,7 @@ function tick(p, r) {
     else if (length < 0.04) {
         r.stopped++;
         // The oldest trick: one more step than there should be.
-        if (!m.quiet && dateOf(r) >= 3 && r.running > 6 && r.mode === "idle" && k.away <= today() && rnd(9) === 0) {
+        if (!m.quiet && dateOf(r) >= 3 && r.running > 6 && r.mode === "idle" && !r.with && k.away <= today() && rnd(9) === 0) {
             const v = p.getViewDirection(), loc = add(a, -v.x * 2.4, 0, -v.z * 2.4), cue = material(block(d, add(a, 0, -0.3))?.typeId ?? "");
             system.runTimeout(() => {
                 if (p.isValid && dist(a, p.location) < 2)
@@ -263,7 +271,7 @@ function tick(p, r) {
         else
             hunt(p, r, "rage", true);
     }
-    if (m.quiet || r.busy || r.ask || p.isSleeping || r.hushed > r.now)
+    if (r.with || m.quiet || r.busy || r.ask || p.isSleeping || r.hushed > r.now)
         return;
     if (canHunt(r) && finished(r) && !m.entered && m.copy && inside(m.copy, a, 1) && !locked(r)) {
         if (++r.entry >= 6 && hunt(p, r, "trap", true)) {
@@ -314,9 +322,11 @@ world.afterEvents.playerSpawn.subscribe(({ player: p, initialSpawn }) => {
     const r = state(p);
     release(p);
     if (!initialSpawn) {
+        quit(p, r);
         rest(r);
         return;
     }
+    arrive(p);
     fetch(p);
     greet(p, r);
     r.rain = raining;
@@ -326,6 +336,8 @@ world.beforeEvents.playerLeave.subscribe(({ player: p }) => {
     if (!r)
         return;
     save(p, r);
+    if (r.with)
+        dismiss(r.with, p.id);
     sessions.delete(p.id);
     waiting.delete(p.id);
     opened.delete(p.id);
@@ -337,6 +349,8 @@ world.afterEvents.entityDie.subscribe(({ deadEntity: e }) => {
     const r = sessions.get(e.id);
     if (!r)
         return;
+    if (r.with)
+        quit(e, r);
     rest(r);
     try {
         if (/overworld/.test(e.dimension.id))
@@ -344,6 +358,27 @@ world.afterEvents.entityDie.subscribe(({ deadEntity: e }) => {
     }
     catch { }
 });
+// The second one in the world, the third one. He counts too.
+const counted = new Set();
+function arrive(p) {
+    if (counted.has(p.id))
+        return;
+    counted.add(p.id);
+    system.runTimeout(() => {
+        if (!p.isValid)
+            return;
+        const list = world.getAllPlayers();
+        if (list.length < 2)
+            return;
+        for (const q of list) {
+            const r = sessions.get(q.id);
+            if (!r || r.m.quiet)
+                continue;
+            tell(q, q.id === p.id ? "Вас теперь " + list.length + ". Я посчитал." : p.name + " тоже здесь. Хорошо.");
+            hint(q, "Вас несколько: он видит и слышит всех. Если он кого-то схватил, ударь его. Игры для компании: дневник → «С друзьями».");
+        }
+    }, 260);
+}
 let raining = false;
 world.afterEvents.weatherChange.subscribe(({ dimension, newWeather }) => {
     if (!/overworld/.test(dimension))
@@ -367,10 +402,14 @@ world.afterEvents.projectileHitEntity.subscribe((ev) => {
     const p = ev.source, e = ev.getEntityHit()?.entity;
     if (!(p instanceof Player) || !e)
         return;
-    const r = sessions.get(p.id);
-    if (r && owns(r, e.id))
-        struck(p, r, e);
+    touched(p, e);
 });
+// He answers to everybody who touches him, not only to the one he has come to.
+function touched(by, e) {
+    const x = keeper(e);
+    if (x && owns(x.r, e.id))
+        struck(x.p, x.r, e, by);
+}
 const traps = /(tripwire|pressure_plate|tnt|trapdoor|cactus|magma|web|cobweb|sweet_berry|campfire|lava)/;
 world.afterEvents.playerPlaceBlock.subscribe(({ player: p, block: b }) => {
     strike(p);
@@ -386,9 +425,7 @@ world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: p, hitEntity: e }
         return;
     strike(p);
     hear(p, "hit");
-    const r = sessions.get(p.id);
-    if (r && owns(r, e.id))
-        struck(p, r, e);
+    touched(p, e);
 });
 world.afterEvents.playerBreakBlock.subscribe(({ player: p, block: b }) => {
     strike(p);
@@ -478,19 +515,19 @@ const food = {
     "minecraft:cat": /(cod|salmon)$/,
 };
 world.afterEvents.playerInteractWithEntity.subscribe(({ player: p, target: e, beforeItemStack }) => {
-    const r = sessions.get(p.id);
-    if (!r || !owns(r, e.id) || locked(r))
+    const x = keeper(e), r = x?.r, mine = sessions.get(p.id);
+    if (!r || !mine || !owns(r, e.id) || locked(r))
         return;
     const v = e.location;
-    react(r.k, "came", today(), "подошёл вплотную");
+    react(mine.k, "came", today(), "подошёл вплотную");
     if (!kinds.includes(e.typeId)) {
         pose(e, pick(["tilt", "refuse", "shush"]));
-        feel(r.k, { trust: 2, curiosity: 3 });
+        feel(mine.k, { trust: 2, curiosity: 3 });
         return;
     }
     if (!beforeItemStack || !food[e.typeId]?.test(beforeItemStack.typeId))
         return;
-    r.k.exposed++;
+    mine.k.exposed++;
     tell(p, pick(["Я не ем траву.", "Убери. Я не знаю, как это жевать.", "Хорошо. Ты догадался."]));
     sound(p, "eat", v, 0.5);
     if (r.actor?.id !== e.id)
@@ -498,7 +535,7 @@ world.afterEvents.playerInteractWithEntity.subscribe(({ player: p, target: e, be
     // Gets up on its hind legs and leaves. Nobody is hurt.
     r.play = undefined;
     r.impostor = undefined;
-    const next = replace(p, e, r.k.anger > 40 ? 1 : 3);
+    const next = replace(x.p, e, r.k.anger > 40 ? 1 : 3);
     r.actor = next;
     form(next, r.k.anger > 40 ? 1 : 3);
     r.form = r.k.anger > 40 ? 1 : 3;

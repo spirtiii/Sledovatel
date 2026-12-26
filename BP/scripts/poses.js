@@ -106,6 +106,12 @@ export const poses = [
     "pound",
     "warm",
     "doze",
+    // 0.9. In company: caught in motion by somebody's eyes, counting heads, on guard over a prisoner, hit by a friend.
+    "stride",
+    "tiptoe",
+    "tally",
+    "warden",
+    "recoil",
 ];
 export const gaits = ["idle", "walk", "run", "sneak", "crawl", "climb", "swim", "rush", "wall", "ceiling", "stalk", "jump", "skip", "heron"];
 // Length of one-shot animations in seconds. Everything else plays until it is replaced.
@@ -145,10 +151,11 @@ export const once = {
     sit_up: 3.6,
     collapse: 1.6,
     snatch: 3.4,
+    recoil: 1.4,
 };
 // Animations of the player's own body: animation.echo.victim_*. Bones are those of the vanilla player.
 // Those which have the name of a pose last exactly as long as that pose.
-export const victims = ["crush", "neck", "maul", "drag", "held", "sleep", "fall", "hoist", "drown", "under", "snatch"];
+export const victims = ["crush", "neck", "maul", "drag", "held", "sleep", "fall", "hoist", "drown", "under", "snatch", "bound"];
 export const victim = (v) => "animation.echo.victim_" + v;
 // Not every body can do everything: a child does not reach the head of a grown up, a long one does not fit into a bed.
 const bodies = {
@@ -167,5 +174,5 @@ const bodies = {
 };
 const grown = new Set(["grab", "crush", "neck", "pull", "lean", "hoist", "drown", "peep", "pound"]);
 // The highest one neither climbs nor lies on anybody.
-const compact = new Set([...grown, "cling", "cling_stare", "drop", "peek_down", "climb_over", "maul", "reach_up", "mount", "burst", "crawl_out", "headless", "hunch", "collapse", "stretch"]);
+const compact = new Set([...grown, "cling", "cling_stare", "drop", "peek_down", "climb_over", "maul", "reach_up", "mount", "burst", "crawl_out", "headless", "hunch", "collapse", "stretch", "stride", "tiptoe", "tally", "warden", "recoil"]);
 export const able = (form, pose) => (bodies[pose] ? bodies[pose].includes(form) : form === 14 ? !grown.has(pose) : form !== 15 || !compact.has(pose));
