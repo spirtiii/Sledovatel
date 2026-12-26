@@ -31,7 +31,10 @@ export function watchCamera(p) {
     try { host[k] = function (...a) { f(this, a); return old.apply(this, a); }; } catch { return false; }
     return host[k] !== old;
   };
-  const who = (c) => { for (const q of world.getAllPlayers()) if (q.camera === c) return film.get(q.id); return [...film.values()][0]; };
+  // In 1.21.111 every look at p.camera gives a new object, so whose it is has to be written down when it is taken.
+  const owner = new WeakMap(), slot = Object.getOwnPropertyDescriptor(me, "camera") ?? Object.getOwnPropertyDescriptor(Object.getPrototypeOf(me), "camera");
+  if (slot?.get) try { Object.defineProperty(me, "camera", { configurable: true, get() { const c = slot.get.call(this); owner.set(c, this.id); return c; } }); } catch {}
+  const who = (c) => { if (owner.has(c)) return film.get(owner.get(c)); for (const q of world.getAllPlayers()) if (q.camera === c) return film.get(q.id); return [...film.values()][0]; };
   const ok = [
     // Looked at right away: a room which was there for one scene is stone again when the scene is over.
     wrap(cam, "setCamera", (c, a) => { const l = a[1]?.location, b = l && cell(over(), l); who(c)?.shots.push({ ...a[1], preset: a[0], in: l && !b?.pass && !/bed/.test(block(over(), l)?.typeId) ? String(block(over(), l)?.typeId) : undefined }); }),
@@ -41,7 +44,8 @@ export function watchCamera(p) {
     wrap(me, "runCommand", (q, a) => { const f = film.get(q.id); if (f && /camerashake/.test(a[0])) f.shakes++; }),
   ];
   wrapped = ok.every((x) => x);
-  note("camera is watched: " + ok);
+  p.camera;
+  note("camera is watched: " + ok + ", every player has his own: " + (!!slot?.get && Object.getOwnPropertyDescriptor(me, "camera")?.get !== slot.get));
 }
 const region = (o) => new BlockVolume({ x: o.x - 32, y: Y - 1, z: o.z - 32 }, { x: o.x + 32, y: Y + 12, z: o.z + 32 });
 const deep = (o) => new BlockVolume({ x: o.x - 26, y: 28, z: o.z - 12 }, { x: o.x + 26, y: 45, z: o.z + 12 });

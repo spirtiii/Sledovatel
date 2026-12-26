@@ -589,7 +589,8 @@ late({
             if (hops === 2) {
                 // Somebody waits at the last bush. In the dark he can be taken for a tree.
                 const t = beside(v);
-                if (t && (behindView(p, t) || !sight(c.d, p.getHeadLocation(), add(t, 0, 1.4))))
+                // Not a knee and not the top of the head: one gap in the leaves is enough to notice how he appears.
+                if (t && (gaze(p, add(t, 0, 1.5)) < 0.39 || [0.5, 1.2, 1.8, 2.5].every((y) => !sight(c.d, p.getHeadLocation(), add(t, 0, y)))))
                     big = tall(t);
             }
             pose(e, "none");

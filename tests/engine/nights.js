@@ -37,7 +37,7 @@ const dreaming = (p) => p.location.y > 280;
 const bodyAt = (o) => ({ x: o.x + 0.5, y: Y, z: o.z - 15.5 });
 const drop = async (p, o, r) => { const v = bodyAt(o); over().spawnItem(new ItemStack("minecraft:iron_sword", 1), { ...v, y: Y + 0.4 }).clearVelocity(); r.fallen = { p: v, at: r.now }; await wait(6); };
 const things = (o) => over().getEntities({ type: "minecraft:item", location: bodyAt(o), maxDistance: 5 }).length;
-const board = async (p, o) => { const b = over().spawnEntity("minecraft:boat", { x: o.x + 19.5, y: Y, z: o.z + 19.5 }); await wait(20); b.getComponent("minecraft:rideable").addRider(p); await wait(8); };
+const board = async (p, o) => { const b = over().spawnEntity("minecraft:boat", { x: o.x + 19.5, y: Y, z: o.z + 19.5 }); await wait(20); for (let i = 0; i < 6 && !riding(p); i++) { b.getComponent("minecraft:rideable").addRider(p); await wait(8); } };
 const unglance = () => { for (const q of world.getAllPlayers()) delete q.getRotation; };
 const riding = (p) => p.getComponent("minecraft:riding")?.entityRidingOn;
 // A simulated player cannot turn in a boat, so the scene is told that he has.
