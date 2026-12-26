@@ -1,17 +1,16 @@
 import { Entity, Player, Vector3 as V } from "@minecraft/server";
 import { score, tremble } from "./atmosphere.js";
-import { standing } from "./cells.js";
-import { storm } from "./chase.js";
+import { cell, standing } from "./cells.js";
 import { held, manner, seize, wound } from "./cinema.js";
 import { alive, as, others, soft } from "./company.js";
-import { add, dist } from "./house.js";
+import { add, dist, floor } from "./house.js";
 import { eyes, face, flattened, glance, go, halt, own, pose, relocate, sight, slide, spot, style, wrap, yawTo } from "./motion.js";
 import { gates } from "./nights.js";
 import type { Pose } from "./poses.js";
 import { away, braver, flat, hit, mutter } from "./scares.js";
 import { hint, pick, rnd, save, say, sound, today } from "./run.js";
 import { bathe, molten } from "./lava.js";
-import { act, also, Ctx, enter, foothold, Happening, hidden, leave, Script, under, until, watched } from "./stagecraft.js";
+import { act, also, center, Ctx, doorOpen, enter, foothold, Happening, hidden, leave, locate, Script, under, until, watched } from "./stagecraft.js";
 import { behindView, covers, gaze, ground, locals, peek, replace } from "./stalking.js";
 
 // 1.0. He does not only look any more: whoever is noticed is chased, and whoever is caught is hurt.
@@ -49,12 +48,19 @@ export function* pursue(c: Ctx, e: Entity): Script {
     search = 0,
     beaten = 0,
     dipped = -99,
+    deaf = 0,
     where: V = p.location,
     why = "";
-  const from = r.now,
-    home = c.home,
-    indoors = () => !!home && p.location.x > home.a.x && p.location.x < home.b.x + 1 && p.location.z > home.a.z && p.location.z < home.b.z + 1 && p.location.y > home.a.y - 1 && p.location.y < home.b.y + 1,
-    began = indoors();
+  const from = r.now;
+  // The door between him and the player, if it is shut: that is what the player has shut it for.
+  const shut = (a: V) => {
+    // Only for somebody under a roof.
+    if (![2, 3, 4, 5, 6].some((y) => cell(d, add(floor(p.location), 0, y))?.pass === false)) return;
+    const at = locate(d, "door", a, 9, 3)
+      .filter((q) => !doorOpen(d, q) && dist(q, p.location) < 12)
+      .sort((x, y) => dist(x, a) - dist(y, a))[0];
+    return at && center(at);
+  };
   r.struck = undefined;
   for (let n = 0; r.now - from < 330; n++) {
     if (!e.isValid) return;
@@ -96,7 +102,7 @@ export function* pursue(c: Ctx, e: Entity): Script {
       b = p.location,
       far = dist(a, b),
       // Whoever has got away and sits still is found only when he turns that way, and not from afar.
-      hidden = search > 0 && p.isSneaking && far > 2.5 && (far > 7 || Math.abs(wrap(yawTo(a, b) - e.getRotation().y)) > 55),
+      hidden = lost > 2 && p.isSneaking && far > 2.5 && (far > 6 || Math.abs(wrap(yawTo(a, b) - e.getRotation().y)) > 55),
       seen = !hidden && sight(d, eyes(e), add(b, 0, p.isSneaking ? 1.1 : 1.5));
     if (reachable(e, p)) {
       if (blows) {
@@ -110,9 +116,8 @@ export function* pursue(c: Ctx, e: Entity): Script {
       lost = 0;
       continue;
     }
-    if (home && !began && indoors()) return yield* storm(c, e, home, true);
     // Out of sight and quiet: he comes to the place where he has seen the player last and looks round there.
-    const loud = far < 10 && Math.hypot(b.x - (r.trail[r.trail.length - 3]?.p.x ?? b.x), b.z - (r.trail[r.trail.length - 3]?.p.z ?? b.z)) > 0.42 && !p.isSneaking;
+    const loud = far < 7 && Math.hypot(b.x - (r.trail[r.trail.length - 3]?.p.x ?? b.x), b.z - (r.trail[r.trail.length - 3]?.p.z ?? b.z)) > 0.42 && !p.isSneaking;
     if (seen || loud || far < 3) {
       if (search > 14) {
         hit(c, "chase", a);
@@ -131,14 +136,26 @@ export function* pursue(c: Ctx, e: Entity): Script {
         why = "lost";
         break;
       }
-      if (go(e, where, 0.62, { near: 1, climb: 20, squeeze: true }) !== "go") {
+      if (go(e, where, 0.62, { near: 1, climb: 20, squeeze: true, barred: true }) !== "go") {
+        // Nobody round the corner, but here is a shut door.
+        if (n > deaf && shut(a)) {
+          deaf = n + 60;
+          if (yield* pound(c, e, p, shut(a)!)) {
+            why = "door";
+            break;
+          }
+          lost = search = 0;
+          where = p.location;
+          continue;
+        }
         if (search % 26 === 4) {
           halt(e);
           pose(e, pick(["scan", "listen", "sniff"] as Pose[]), 3);
           hit(c, "breath", a);
         } else if (search % 26 === 22) {
           pose(e, "none");
-          where = spot(d, where, 2, 7) ?? where;
+          // At first he looks where the player is not: there is time to creep away.
+          where = [1, 2, 3, 4, 5].map(() => spot(d, where, 2, 7)).find((v) => v && (search > 60 || dist(v, b) > 6)) ?? where;
         }
       }
       yield 1;
@@ -150,8 +167,17 @@ export function* pursue(c: Ctx, e: Entity): Script {
     }
     style(e, soft(p) ? "stalk" : "rush");
     const speed = (far > 20 ? 1.32 : far > 12 ? 1.14 : far > 6 ? 1.02 : 0.95) - (r.m.hard === 0 ? 0.08 : r.m.hard === 2 ? -0.07 : 0),
-      way = go(e, where, speed, { near: 1, climb: 20, squeeze: true });
+      way = go(e, where, speed, { near: 1, climb: 20, squeeze: true, barred: true });
     stuck = way === "near" || way === "stuck" ? stuck + 1 : Math.max(0, stuck - 0.4);
+    if (stuck > 4 && n > deaf && shut(a)) {
+      deaf = n + 60;
+      if (yield* pound(c, e, p, shut(a)!)) {
+        why = "door";
+        break;
+      }
+      stuck = 0;
+      continue;
+    }
     if (stuck > 40) {
       why = "wall";
       break;
@@ -166,8 +192,28 @@ export function* pursue(c: Ctx, e: Entity): Script {
   act(c, e, why === "wall" ? "listen" : why === "lost" ? "scan" : "refuse", 3);
   yield 9;
   if (e.isValid) yield* leave(c, e, 0.9, 50);
-  mutter(c, why === "wall" ? "Он постоял внизу и не понял, как к тебе подняться." : why === "lost" ? "Он тебя не нашёл. Сегодня." : "Шаги отстали.");
+  mutter(c, why === "door" ? "Дверь выдержала. Он ушёл." : why === "wall" ? "Он постоял внизу и не понял, как к тебе подняться." : why === "lost" ? "Он тебя не нашёл. Сегодня." : "Шаги отстали.");
   braver(c, 0.1);
+}
+// Ten seconds of blows on a shut door. It holds, and it is loud.
+function* pound(c: Ctx, e: Entity, p: Player, at: V): Generator<number, boolean, void> {
+  for (let i = 0; i < 40 && go(e, at, 0.85, { near: 1.2, barred: true }) === "go"; i++) {
+    yield 1;
+    if (!e.isValid || !alive(p)) return false;
+  }
+  if (dist(e.location, at) > 3) return false;
+  halt(e);
+  face(e, at, true);
+  pose(e, "pound", 12);
+  say(p, "Дверь его держит. Не открывай.");
+  for (let i = 0; i < 12; i++) {
+    yield 4;
+    if (!e.isValid || doorOpen(c.d, at)) break;
+    if (i === 8) hit(c, "breath", at);
+    sound(p, "knock", add(at, 0, 1), 0.6 + Math.random() * 0.15, 1.2);
+  }
+  if (e.isValid) pose(e, "none");
+  return e.isValid && alive(p) && !doorOpen(c.d, at);
 }
 // The first blow: half of what is left. Then a second and a half to run away.
 function* blow(c: Ctx, p: Player, e: Entity): Script {
@@ -216,18 +262,22 @@ export function* outbreak(c: Ctx, omen = true): Script {
       if (omen) mutter(c, "Снаружи стало тихо.");
       yield 12;
       if (!e.isValid) return;
-      c.r.chase = c.r.now;
-      c.r.m.chased = today();
-      hit(c, "chase", e.location);
-      return yield* storm(c, e, c.home, true);
+      return yield* pursue(c, e);
     }
   }
   // Without a place at once he comes a little later, or from farther away: a scene must not end in nothing.
+  // On a pillar or a tower there is no ground at the height of the player: it is looked for below.
+  const below = () => {
+    for (let y = 4; y <= 24; y += 4) {
+      const q = spot(d, add(p.location, 0, -y), 9, 20);
+      if (q && behindView(p, q)) return q;
+    }
+  };
   let v = away(c, 13, 21);
   for (let i = 0; i < 12 && !v; i++) {
     yield 3;
     if (!p.isValid) return;
-    v = away(c, i % 2 ? 9 : 14, i % 2 ? 16 : 28);
+    v = away(c, i % 2 ? 9 : 14, i % 2 ? 16 : 28) ?? below();
   }
   if (!v) return;
   const e = enter(c, c.deep ? pick([1, 1, 2]) : pick([0, 0, 1, 2, 12, 13]), v);
@@ -367,6 +417,8 @@ pursuits.push({
 // ─── One of them is not an animal ─────────────────────────────────────────────────────────────────────────
 
 const herds: Record<string, number> = { "minecraft:cow": 7, "minecraft:sheep": 8, "minecraft:pig": 5 };
+// An animal has a will of its own and turns its head back. A teleport on the spot turns the head and the body at once.
+const stareAt = (e: Entity, p: Player) => e.teleport(e.location, { facingLocation: p.getHeadLocation() });
 pursuits.push({
   id: "wrong_beast",
   title: "Не та корова",
@@ -421,7 +473,7 @@ pursuits.push({
             e.clearVelocity();
             sneaks++;
           }
-          face(e, b, true);
+          stareAt(e, p);
           if (stare === 6 && sneaks === 1) hit(c, "look", a);
           if (stare > 9 && range > 5) {
             behind = mates.filter((q) => q.isValid && dist(q.location, a) < 11).sort((x, y) => dist(x.location, a) - dist(y.location, a))[0];
@@ -439,7 +491,7 @@ pursuits.push({
           const way = go(e, standing(d, goal) === undefined ? m : goal, 0.42, { near: 0.5 });
           if (way !== "go") {
             halt(e);
-            face(e, b);
+            stareAt(e, p);
           }
           if (++stare > 58 || (way !== "go" && stare > 34)) {
             behind = undefined;
@@ -453,7 +505,7 @@ pursuits.push({
           if (t % 6 === 0) sound(p, under(c, a), a, 0.85, 0.7);
         } else {
           halt(e);
-          face(e, b, true);
+          stareAt(e, p);
           if (close++ === 0) hit(c, "breath", a);
         }
       }

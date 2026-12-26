@@ -21,6 +21,7 @@ fi
 game() { run python3 tests/engine.py --server "$server" "$@"; }
 game --seconds 90 motion replica dialog restart
 game --seconds 200 climb:ladder+vine climb:wall+hole climb:swim+lava+tough feast:pig+own feast:rip+behead
+game --seconds 300 pursuit:run+stand+hit pursuit:door pursuit:hide pursuit:cow pursuit:herd pursuit:after pursuit:night1
 game --seconds 180 hunt:open hunt:cupboard hunt:lure hunt:home
 game --seconds 90 chat ending sound start lore
 game --seconds 330 nights:grips $(for i in $(seq 0 13); do echo "nights:$i/14"; done)

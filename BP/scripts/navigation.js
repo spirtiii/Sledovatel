@@ -12,6 +12,7 @@ const around = [
     [1, -1],
 ];
 const span = 96;
+const wood = { pass: false, hold: 1, tall: true };
 function push(q, n) {
     let i = q.push(n) - 1;
     while (i > 0) {
@@ -63,6 +64,8 @@ export class Finder {
             let c = this.cells.get(k);
             if (c === undefined) {
                 c = cell(this.d, v) ?? null;
+                if (c?.door && this.o.barred)
+                    c = wood;
                 this.cells.set(k, c);
             }
             return c ?? undefined;

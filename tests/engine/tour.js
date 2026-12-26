@@ -19,6 +19,23 @@ export default async function (arg = "0/1") {
   const [i, n] = arg.split("/").map(Number), list = board().filter((_, j) => j % n === i);
   const names = new Map(board().map((s) => [key(s.at), s.title]));
   const hall = zones.find((z) => z.id === "company");
+  // Does he really get to the player on the tower, in the cell and through the lava?
+  if (arg.startsWith("blood.")) {
+    const z = zones.find((q) => q.id === "blood"), title = { tower: "Лезет на вышку", cell: "Ползёт в дыру", lava: "Упал в лаву", thirst: "Он пьёт", prey: "Он голоден" }[arg.slice(6)], run = z.rows.find((q) => q[0] === title)[1], poses = new Set(), gaits = new Set();
+    p.teleport(z.at); await wait(100);
+    for (let i = 0; i < 4 && !r.play; i++) { run(p, r); await wait(30); }
+    if (!check("«" + title + "» starts", !!r.play)) return;
+    let near = 99, hit = false, wet = false;
+    await until(() => {
+      const e = r.actor?.isValid ? r.actor : d.getEntities({ type: id, location: p.location, maxDistance: 60 }).find((q) => q.getProperty("echo:pose") === "lap");
+      if (e) { near = Math.min(near, Math.hypot(e.location.x - p.location.x, e.location.y - p.location.y, e.location.z - p.location.z)); poses.add(e.getProperty("echo:pose")); gaits.add(e.getProperty("echo:gait")); wet ||= e.isInLava ?? false; }
+      hit ||= (p.getComponent("minecraft:health")?.currentValue ?? 20) < 20;
+      return r.mode === "idle";
+    }, 900, 4);
+    note(title + " near " + near.toFixed(1) + " hit " + hit + " poses " + [...poses] + " gaits " + [...gaits]);
+    if (["tower", "cell", "lava"].includes(arg.slice(6))) check("he gets to the player", near < 2.6, near);
+    return;
+  }
   if (arg === "company") {
     const l = [p, player(2.5, G, 9.5, undefined, "Boris"), player(-1.5, G, 9.5, undefined, "Vera")];
     await wait(30);
@@ -58,7 +75,7 @@ async function dump(d) {
   const rows = [];
   for (let y = 36; y <= 80; y++) {
     if (y === 46) y = G - 1;
-    for (let x = -62; x <= 72; x++) for (let z = -44; z <= 52; z++) {
+    for (let x = -62; x <= 72; x++) for (let z = -44; z <= 64; z++) {
       let b; try { b = d.getBlock({ x, y, z }); } catch {}
       if (!b || b.isAir) continue;
       const n = b.typeId.slice(10), s = /bed$|door|stairs|slab|furnace|chest|button|ladder|gate/.test(n) ? b.permutation.getAllStates() : {};

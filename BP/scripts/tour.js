@@ -2,6 +2,8 @@ import { ItemStack, Player, system, world } from "@minecraft/server";
 import { ceiling, climbOver, cling, creep, drop, leap, mount, scale } from "./acrobat.js";
 import { sting } from "./atmosphere.js";
 import { haunt, mirror, watch } from "./actor.js";
+import { bathe } from "./lava.js";
+import { pursue } from "./pursuit.js";
 import { others } from "./company.js";
 import { events, find, possible, start } from "./director.js";
 import { raise } from "./estate.js";
@@ -130,6 +132,9 @@ const ajar = (p, r) => {
 // On the map everybody should see the scene, so it says what to do. In a usual world nobody says it.
 const tips = {
     pursuit: "Беги, прячься за угол или бей. Первый удар ранит, второй раз он убьёт.",
+    prey: "Он охотится. Близко не подходи, пока ест.",
+    remains: "Кто-то кричал. Пройди по следу.",
+    thirst: "Позади пруд. Подожди и тихо обернись.",
     tree_peek: "Слушай шаги. Обернись на звук и смотри на деревья.",
     wrong_beast: "Одна из них смотрит на тебя. Отвернись и посмотри снова.",
     door_three: "Сосчитай удары. Три — можно открыть.",
@@ -252,8 +257,32 @@ const grab = (kind, at = v(56.5, G, 20.5), yaw = 180) => (p, r) => {
     system.runTimeout(() => {
         if (!p.isValid)
             return;
-        const e = spawn(p, r, kind === "crush" ? 0 : kind === "neck" ? 12 : kind === "maul" ? 1 : 11, back(p, 1.6), "event", 30);
+        const e = spawn(p, r, kind === "crush" ? 0 : kind === "neck" ? 12 : kind === "maul" ? 1 : kind === "behead" ? 2 : 11, back(p, 1.6), "event", 30);
         r.play = { id: "tour", g: (function* () { yield* seize(scene(p, r), e, kind, { lethal: true }); })(), wake: r.now, end: r.now + 90 };
+    }, 10);
+};
+// He jumps into the lava between himself and the player, and climbs out.
+export const pit = v(-44, G - 1, 58);
+export const tower = v(-29, G + 7, 60);
+export const cell = v(-36, G, 60);
+const dive = (p, r) => {
+    rest(r);
+    p.teleport(add(pit, 0.5, 1, -9), { rotation: { x: 0, y: 0 } });
+    system.runTimeout(() => {
+        if (!p.isValid)
+            return;
+        const e = spawn(p, r, 0, add(pit, 0.5, 1, 5), "event", 120), c = scene(p, r);
+        r.play = {
+            id: "tour",
+            g: (function* () {
+                yield 5;
+                yield* bathe(c, e, p, pit);
+                if (e.isValid)
+                    yield* pursue(c, e);
+            })(),
+            wake: r.now,
+            end: r.now + 500,
+        };
     }, 10);
 };
 // Death is only told about here, the things are real.
@@ -460,6 +489,23 @@ zones.push({
         ["Погоня к дому", scenery("pursuit", inHouse, 180, own)],
     ],
 }, {
+    id: "blood",
+    title: "Кровь и голод",
+    about: "Он ест и лезет куда угодно",
+    at: v(-9.5, G, 55.5),
+    yaw: 180,
+    panel: v(-16, G + 1, 52),
+    rows: [
+        ["Он голоден", scenery("prey", inWood, 180)],
+        ["Кости у тропы", scenery("remains", inWood, 180)],
+        ["Он пьёт", scenery("thirst", inYard, 180)],
+        ["Разорвал", grab("rip")],
+        ["Оторвал голову", grab("behead")],
+        ["Лезет на вышку", scenery("pursuit", add(tower, 0.5, 0, 0.5), 180)],
+        ["Ползёт в дыру", scenery("pursuit", add(cell, 0.5, 0, 0.5), 180)],
+        ["Упал в лаву", dive],
+    ],
+}, {
     id: "company",
     title: "С друзьями",
     about: "Для двоих и больше",
@@ -592,10 +638,10 @@ const go = (z) => (p, r) => {
 export function board() {
     const out = [];
     zones.slice(1).forEach((z, i) => {
-        out.push({ at: v(-12 + i * 2, G + 1, 0), title: z.title, run: go(z) });
+        out.push({ at: v(2 - zones.length + i * 2, G + 1, 0), title: z.title, run: go(z) });
         if (z.panel)
             z.rows.forEach(([title, run], j) => out.push({ at: add(z.panel, j * 2), title, run }));
-        out.push({ at: z.panel ? add(z.panel, z.rows.length * 2 + 1) : add({ x: Math.floor(z.at.x), y: G + 1, z: Math.floor(z.at.z) }, 17, 0, -3), title: "Площадь", run: go(zones[0]), home: true });
+        out.push({ at: z.panel ? add(z.panel, z.rows.length * 2 + 1) : add({ x: Math.floor(z.at.x), y: G + 1, z: Math.floor(z.at.z) }, 11, 0, -3), title: "Площадь", run: go(zones[0]), home: true });
     });
     return out;
 }

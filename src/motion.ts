@@ -197,6 +197,7 @@ type Plan = {
   facing?: V;
   climb?: number;
   squeeze?: boolean;
+  barred?: boolean;
   // The way over the walls has been looked for already.
   tried?: boolean;
   // Whether the last cell was one block high, and whether he hangs on a wall.
@@ -238,6 +239,8 @@ export type Way = {
   climb?: number;
   // Crawl through holes one block high.
   squeeze?: boolean;
+  // Closed doors stop him.
+  barred?: boolean;
 };
 export function go(e: Entity, goal: V, speed: number, o: Way = {}): Status {
   const at = e.location,
@@ -277,6 +280,7 @@ export function go(e: Entity, goal: V, speed: number, o: Way = {}): Status {
   p.avoid = o.avoid;
   p.facing = o.facing;
   p.climb = o.climb;
+  p.barred = o.barred;
   p.squeeze = o.squeeze && own(e) && trait(e, "form") !== 15;
   // A moving target is followed without starting the search over at every step.
   const moved = dist(p.goal, goal);
@@ -300,6 +304,7 @@ function search(p: Plan) {
     scramble: desperate,
     climb: p.climb,
     squeeze: p.squeeze,
+    barred: p.barred,
     jump: own(p.e) ? (p.speed > 0.7 ? "hurry" : "yes") : undefined,
   });
 }

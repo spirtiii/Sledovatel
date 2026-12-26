@@ -248,6 +248,7 @@ export function go(e, goal, speed, o = {}) {
     p.avoid = o.avoid;
     p.facing = o.facing;
     p.climb = o.climb;
+    p.barred = o.barred;
     p.squeeze = o.squeeze && own(e) && trait(e, "form") !== 15;
     // A moving target is followed without starting the search over at every step.
     const moved = dist(p.goal, goal);
@@ -275,6 +276,7 @@ function search(p) {
         scramble: desperate,
         climb: p.climb,
         squeeze: p.squeeze,
+        barred: p.barred,
         jump: own(p.e) ? (p.speed > 0.7 ? "hurry" : "yes") : undefined,
     });
 }

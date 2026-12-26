@@ -1,6 +1,6 @@
 // Builds the show map inside a real server. Runs once from maps.py, never ships with the add-on.
 import { BlockPermutation, BlockVolume, system, world } from "@minecraft/server";
-import { board, cave, closet, forms, G, house, key, mark, pond, stage, zones } from "../tour.js";
+import { cell, pit, tower, board, cave, closet, forms, G, house, key, mark, pond, stage, zones } from "../tour.js";
 
 const d = () => world.getDimension("overworld");
 const say = (s) => console.warn("MAP: " + s);
@@ -37,10 +37,10 @@ function tree(x, z, h) {
 async function build() {
   await wait(20);
   let ready = false;
-  cmd(`tickingarea add circle 0 ${G} 0 4 map1`); cmd(`tickingarea add circle 56 ${G} 0 4 map2`); cmd(`tickingarea add circle -40 ${G} 0 3 map3`);
+  cmd(`tickingarea add circle 0 ${G} 0 4 map1`); cmd(`tickingarea add circle 56 ${G} 0 4 map2`); cmd(`tickingarea add circle -40 ${G} 0 3 map3`); cmd(`tickingarea add circle -20 ${G} 56 3 map4`);
   for (let i = 0; i < 200 && !ready; i++) {
     await wait(5);
-    try { ready = [[-64, -40], [72, 40], [-60, 40], [72, -40], [0, 0]].every(([x, z]) => !!d().getBlock({ x, y: G, z })); } catch {}
+    try { ready = [[-64, -40], [72, 40], [-60, 40], [72, -40], [0, 0], [-46, 62], [-5, 62]].every(([x, z]) => !!d().getBlock({ x, y: G, z })); } catch {}
   }
   if (!ready) return say("FAILED not loaded");
   say("ground " + d().getBlock({ x: 0, y: G - 1, z: 0 }).typeId + " / " + d().getBlock({ x: 0, y: G, z: 0 }).typeId);
@@ -48,13 +48,13 @@ async function build() {
   cmd("time set 14200"); cmd("weather clear"); cmd(`setworldspawn 0 ${G} 7`);
   // The square: a round floor, lights and a wall with a button for every hall.
   for (let x = -13; x <= 13; x++) for (let z = -4; z <= 13; z++) if (Math.hypot(x, z - 4) < 13) set(x, G - 1, z, rnd() < 0.2 ? "andesite" : rnd() < 0.3 ? "stone_bricks" : "polished_andesite");
-  fill(-13, G, -1, 13, G + 3, -1, "deepslate_bricks");
-  fill(-13, G + 4, -1, 13, G + 4, -1, "deepslate_brick_slab");
-  for (const x of [-14, 14]) { fill(x, G, -1, x, G + 4, -1, "polished_deepslate"); set(x, G + 5, -1, "lantern"); }
+  fill(-17, G, -1, 17, G + 3, -1, "deepslate_bricks");
+  fill(-17, G + 4, -1, 17, G + 4, -1, "deepslate_brick_slab");
+  for (const x of [-18, 18]) { fill(x, G, -1, x, G + 4, -1, "polished_deepslate"); set(x, G + 5, -1, "lantern"); }
   for (const [x, z] of [[-9, 9], [9, 9], [0, 13]]) { fill(x, G, z, x, G + 2, z, "dark_oak_fence"); set(x, G + 3, z, "lantern"); }
   // Roads between the halls.
   const road = (x, z, i, k) => { fill(Math.min(x, i), G - 1, Math.min(z, k), Math.max(x, i), G - 1, Math.max(z, k), "gravel"); };
-  road(-2, -26, 2, -5); road(-50, 2, -13, 5); road(13, 2, 60, 5); road(-32, -28, 30, -25); road(29, 5, 33, 37); road(24, 33, 44, 37); road(1, 32, 24, 36); road(1, 39, 24, 43); road(1, 46, 24, 50); road(-16, 46, 1, 50); road(23, 36, 25, 47); road(-31, 15, -14, 26); road(54, 5, 58, 28); road(-42, 6, -30, 12); road(7, -8, 33, -3); road(24, -5, 28, 2);
+  road(-2, -26, 2, -5); road(-50, 2, -13, 5); road(13, 2, 60, 5); road(-32, -28, 30, -25); road(29, 5, 33, 37); road(24, 33, 44, 37); road(1, 32, 24, 36); road(1, 39, 24, 43); road(1, 46, 24, 50); road(-16, 46, 1, 50); road(-18, 53, 2, 57); road(-14, 50, -11, 53); road(23, 36, 25, 47); road(-31, 15, -14, 26); road(54, 5, 58, 28); road(-42, 6, -30, 12); road(7, -8, 33, -3); road(24, -5, 28, 2);
   // Exhibits behind bars.
   fill(-58, G - 1, -7, -17, G - 1, 3, "polished_blackstone_bricks"); fill(-58, G, -7, -17, G + 4, -7, "deepslate_bricks"); fill(-58, G + 5, -7, -17, G + 5, -3, "dark_oak_slab");
   forms.forEach((_, i) => {
@@ -118,6 +118,10 @@ async function build() {
   // The place where he catches.
   for (let x = 48; x <= 65; x++) for (let z = 8; z <= 27; z++) if (Math.hypot(x - 56.5, z - 17.5) < 9.4) set(x, G - 1, z, rnd() < 0.5 ? "deepslate_bricks" : "cracked_deepslate_bricks");
   for (const [x, z] of [[49, 14], [64, 14], [50, 24], [63, 24]]) { fill(x, G, z, x, G + 2, z, "dark_oak_fence"); set(x, G + 3, z, "soul_lantern"); }
+  // A tower to stand on, a cell with a hole one block high, a pit of lava with a wide stone edge.
+  fill(tower.x - 1, G, tower.z - 1, tower.x + 1, tower.y - 1, tower.z + 1, "stone_bricks");
+  fill(cell.x - 2, G, cell.z - 2, cell.x + 2, G + 3, cell.z + 2, "deepslate_bricks"); fill(cell.x - 1, G, cell.z - 1, cell.x + 1, G + 2, cell.z + 1, "air"); set(cell.x, G, cell.z - 2, "air"); set(cell.x, G + 2, cell.z, "lantern", { hanging: true });
+  fill(pit.x - 3, G - 4, pit.z - 3, pit.x + 3, G - 1, pit.z + 3, "stone_bricks"); fill(pit.x - 1, G - 3, pit.z - 1, pit.x + 1, G - 1, pit.z + 1, "lava");
   await wait(5);
   // Panels.
   const spots = board(), seen = new Set();
@@ -125,14 +129,14 @@ async function build() {
     const { x, y, z } = t.at;
     if (seen.has(key(t.at))) say("✗ two buttons at " + key(t.at));
     seen.add(key(t.at));
-    const hub = z === 0 && Math.abs(x) < 14;
+    const hub = z === 0 && Math.abs(x) < 18;
     if (!hub) { fill(x, y - 1, z - 1, x, y + 1, z - 1, t.home ? "polished_andesite" : "deepslate_bricks"); }
     set(x, y, z, t.home ? "stone_button" : "polished_blackstone_button", { facing_direction: 3 });
     sign(x, y + 1, z, t.title, t.home ? "§8" : "§f§l");
   }
   zones.slice(1).forEach((z) => { const f = d().getBlock({ x: Math.floor(z.at.x), y: z.at.y - 1, z: Math.floor(z.at.z) }), h = d().getBlock({ x: Math.floor(z.at.x), y: z.at.y, z: Math.floor(z.at.z) }); if (!f || f.isAir || !h?.isAir) say("✗ bad arrival " + z.id + " " + f?.typeId + " " + h?.typeId); });
   sign(0, G + 3, 0, "Следователь он учится", "§6§l");
-  for (const n of ["map1", "map2", "map3"]) cmd("tickingarea remove " + n);
+  for (const n of ["map1", "map2", "map3", "map4"]) cmd("tickingarea remove " + n);
   world.setDynamicProperty(mark, 1);
   await wait(60);
   say("DONE " + spots.length + " buttons");

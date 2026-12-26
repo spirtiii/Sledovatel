@@ -15,6 +15,8 @@ export type Options = {
   jump?: "yes" | "hurry";
   // Holes one block high: he lies down and drags himself through.
   squeeze?: boolean;
+  // Closed doors stay closed for him.
+  barred?: boolean;
   avoid?: V[];
   reach?: number;
 };
@@ -29,6 +31,7 @@ const around = [
   [1, -1],
 ];
 const span = 96;
+const wood: Cell = { pass: false, hold: 1, tall: true };
 function push<T extends { f: number }>(q: T[], n: T) {
   let i = q.push(n) - 1;
   while (i > 0) {
@@ -101,6 +104,7 @@ export class Finder {
     let c = this.cells.get(k);
     if (c === undefined) {
       c = cell(this.d, v) ?? null;
+      if (c?.door && this.o.barred) c = wood;
       this.cells.set(k, c);
     }
     return c ?? undefined;

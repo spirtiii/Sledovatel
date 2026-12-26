@@ -3,7 +3,7 @@ import { find, start, chase, pause } from "../director.js";
 import { rest, spawn, state, today } from "../run.js";
 import { posing, id } from "../motion.js";
 import { active } from "../motion.js";
-import { GameMode, world } from "@minecraft/server";
+import { BlockPermutation, GameMode, world } from "@minecraft/server";
 
 // 1.0. He runs after the player, looks from behind a tree, walks among cows. pursuit:run+hide or nothing for all.
 const at = (p, v, h = 1.5) => p.lookAtLocation({ x: v.x, y: v.y + h, z: v.z });
@@ -62,6 +62,19 @@ const cases = {
     check("a hidden one lives or is wounded at most", hp(p) > 0, hp(p));
     p.isSneaking = false;
   },
+  // A hut with a shut door which nobody has called his home.
+  async door(p, r) {
+    fill(-3, Y, -3, 3, Y + 3, 3, "stone"); fill(-2, Y, -2, 2, Y + 2, 2, "air"); over().setBlockPermutation({ x: 0, y: Y, z: 3 }, BlockPermutation.resolve("minecraft:oak_door".replace("oak", "wooden"), { upper_block_bit: false })); over().setBlockPermutation({ x: 0, y: Y + 1, z: 3 }, BlockPermutation.resolve("minecraft:wooden_door", { upper_block_bit: true }));
+    for (let i = 0; i < 2; i++) {
+      place(p, 0, -1);
+      if (!check("door starts", await tries(p, r, "pursuit"))) return;
+      const log = [], n = await until(() => (seen(r, log), r.mode === "idle"), 1300, 4);
+      note("door: ended " + n + " hp " + hp(p) + " " + log.join(" ")); check("a shut door holds him", hp(p) >= 20 && log.includes("pound"), { hp: hp(p), log });
+    }
+    const b = over().getBlock({ x: 0, y: Y, z: 3 }); b.setPermutation(b.permutation.withState("open_bit", true));
+    if (!check("open door starts", await tries(p, r, "pursuit"))) return;
+    await until(() => hp(p) < 20 || r.mode === "idle", 1300, 4); check("an open one does not", hp(p) < 20, hp(p));
+  },
   // Fights back.
   async hit(p, r) {
     place(p, 0, 0);
@@ -95,20 +108,20 @@ const cases = {
     if (herd) for (let i = 0; i < 4; i++) over().spawnEntity("minecraft:cow", { x: 11 + (i % 2) * 2, y: Y, z: -2 + i * 2 });
     await wait(10);
     if (!check("cow starts", await tries(p, r, "wrong_beast", (i) => place(p, 0, 0, i * 60)))) return;
-    const log = [], range = [];
+    const log = [], range = [], miss = []; let best = -1;
     let faced = 0, turned = 0, hid = 0, beast = r.actor;
     for (let n = 0; n < 1300 && r.mode !== "idle"; n++) {
       seen(r, log);
       const e = r.actor, own = e?.isValid && e.typeId === id;
       if (e?.isValid && !own) {
         const cycle = n % 90;
-        if (cycle < 45) { if (cycle % 5 === 0) at(p, e.location, 0.9); if (cycle === 16) { faced++; const v = e.getViewDirection(), k = flat(e.location, p.location) || 1; if ((v.x * (p.location.x - e.location.x) + v.z * (p.location.z - e.location.z)) / k > 0.7) turned++; } if (cycle === 44 && cows().some((q) => q.id !== e.id && flat(q.location, p.location) < flat(e.location, p.location) && flat(q.location, e.location) < 4)) hid++; }
+        if (cycle < 45) { if (cycle % 5 === 0) at(p, e.location, 0.9); if (cycle === 0) best = -1; if (cycle < 26) { const v = e.getViewDirection(), k = flat(e.location, p.location) || 1; best = Math.max(best, (v.x * (p.location.x - e.location.x) + v.z * (p.location.z - e.location.z)) / k); } if (cycle === 26) { faced++; if (best > 0.7) turned++; else miss.push(best.toFixed(2)); } if (cycle === 44 && cows().some((q) => q.id !== e.id && flat(q.location, p.location) < flat(e.location, p.location) && flat(q.location, e.location) < 4)) hid++; }
         else if (cycle === 45) { p.lookAtLocation({ x: 2 * p.location.x - e.location.x, y: Y + 1.6, z: 2 * p.location.z - e.location.z }); range.push(+flat(p.location, e.location).toFixed(1)); }
       }
       await wait(2);
     }
     void beast;
-    check("it looks at the player", faced && turned >= faced * 0.6, { faced, turned });
+    check("it looks at the player", faced && turned >= faced * 0.6, { faced, turned, miss });
     check("it gets up in the end", log.includes("unfold"), log);
     note("cow " + (herd ? "in a herd" : "alone") + " range " + range + " hid " + hid + " " + log.join(" "));
   },

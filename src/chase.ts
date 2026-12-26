@@ -48,11 +48,12 @@ const passing = (a: V, b: V, o: V) => {
   return Math.hypot(a.x + x * k - o.x, a.z + z * k - o.z);
 };
 // Never back through the one who is running behind.
+// The next light never lies behind the one who runs after the player.
 function beacon(c: Ctx, from: V, toward: number, far: number, foe?: V): Beacon | undefined {
   for (const n of [far, far * 0.8, far * 0.62])
     for (const t of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2, -2]) {
       const v = stretch(c, from, toward + t, n);
-      if (v && dist(v, from) > n * 0.7 && (!foe || passing(from, v, foe) > Math.min(9, flat(from, foe) * 0.8))) return { at: v, angle: toward + t };
+      if (v && dist(v, from) > n * 0.7 && (!foe || passing(from, v, foe) > Math.min(14, flat(from, foe) * 0.95))) return { at: v, angle: toward + t };
     }
 }
 const sparks = (c: Ctx, v: V, n: number) => {
