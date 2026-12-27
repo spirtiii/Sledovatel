@@ -9,7 +9,7 @@ import { choose, line, scenes } from "./events.js";
 import { pets } from "./happenings.js";
 import { add, block, dist, mid, pos, stand } from "./house.js";
 import { material, tickHunt } from "./hunt.js";
-import { react, roads } from "./memory.js";
+import { react, follow } from "./memory.js";
 import { face, form, gait, go, halt, own, pose, posing, prop, slide, spot, style, trouble } from "./motion.js";
 import type { Pose } from "./poses.js";
 import {
@@ -112,7 +112,7 @@ function stalk(p: Player, r: Run, e: Entity) {
   if (r.metAt) {
     if (r.now - r.metAt < 4) return;
     r.metAt = 0;
-    if (r.m.wild && dark() && rnd(2)) return void chase(p, r, e);
+    if (r.m.wild && dark() && rnd(2) && chase(p, r, e)) return;
     if (dateOf(r) < 3 || rnd(2)) return disguise(p, r);
     // Runs like nothing that has lived with a skeleton.
     style(e, "rush");
@@ -161,24 +161,22 @@ function reflect(p: Player, r: Run, e: Entity) {
 export function patrol(p: Player, r: Run, hiddenStart = false) {
   const m = r.m,
     d = p.dimension;
-  for (const from of roads(m, p.location)) {
-    if (from.n < 2 || !stand(d, from.p) || (hiddenStart && (!behindView(p, from.p) || dist(p.location, from.p) < 12))) continue;
-    const path: V[] = [];
-    let t = from;
-    for (let i = 0; i < 9 && t.next; i++) {
-      const next = m.trails[t.next];
-      if (!next || !stand(d, next.p) || path.some((v) => dist(v, next.p) < 1)) break;
-      path.push(next.p);
-      t = next;
-    }
-    if (!path.length) continue;
-    const e = spawn(p, r, 3, from.p, "route", 40);
+  const lead = (from: V, path: V[]) => {
+    const e = spawn(p, r, 3, from, "route", 60);
     face(e, path[0], true);
     r.points = path;
     r.hop = r.now + 45;
     stamp(p, r, "road");
     tell(p, m.hello + " Я сегодня пойду вместо тебя.");
     return true;
+  };
+  const good = (v: V) => !!stand(d, v) && (!hiddenStart || (behindView(p, v) && dist(p.location, v) >= 12));
+  for (const [key, from] of Object.entries(m.trails).sort((a, b) => b[1].n - a[1].n)) {
+    if (from.n < 2 || dist(from.p, p.location) < 4 || dist(from.p, p.location) > 42 || !good(from.p)) continue;
+    const all = follow(m, key, undefined, 14),
+      bad = all.findIndex((v) => !stand(d, v)),
+      path = bad < 0 ? all : all.slice(0, bad);
+    if (path.length) return lead(from.p, path);
   }
   if (!hiddenStart) hint(p, "Пройди дважды одной дорогой длиной хотя бы 15 блоков и останься рядом.");
   return false;
@@ -512,8 +510,7 @@ export function tickActor(p: Player, r: Run) {
     if (r.now < r.until) return;
     // A face right before the eyes, and now it has hands too.
     if (m.wild && !m.soft) hurt(p, 4, e);
-    if (m.wild && rnd(3) && canHunt(r)) chase(p, r);
-    else rest(r);
+    if (!(m.wild && rnd(3) && chase(p, r))) rest(r);
     return;
   }
   if (r.mode === "scare") {

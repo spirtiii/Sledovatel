@@ -12,9 +12,9 @@ import { ask } from "./form.js";
 import { add, bounds, floor, pos } from "./house.js";
 import { hunt } from "./hunt.js";
 import { find as pickUp, found, leaf } from "./lore.js";
-import { clock, portrait, spots, usualReturn } from "./memory.js";
+import { clock, most, portrait, spots, usualReturn } from "./memory.js";
 import { steps } from "./replica.js";
-import { dateOf, hint, name, rest, Run, save, sessions, tell, today } from "./run.js";
+import { dateOf, hint, name, phaseOf, rest, Run, save, sessions, tell, today } from "./run.js";
 import { rulebook } from "./rules.js";
 import { nights } from "./nights.js";
 import { pursuits } from "./pursuit.js";
@@ -22,7 +22,7 @@ import { feasts } from "./feast.js";
 import { parties } from "./party.js";
 import { lair, scares } from "./scares.js";
 import { Happening, scene } from "./stagecraft.js";
-import { chapters, day, endings, journal, ready } from "./story.js";
+import { chapters, day, endings, journal, lessons, phases, ready } from "./story.js";
 import { openLine, question } from "./talk.js";
 
 type Row = [label: string, run: () => unknown];
@@ -87,7 +87,7 @@ export async function menu(p: Player, r: Run) {
     await page(
       p,
       r,
-      "Следователь • 1.0",
+      "Следователь • 1.1",
       "День " +
         dateOf(r) +
         "  ·  Он знает тебя на " +
@@ -319,7 +319,7 @@ async function settings(p: Player, r: Run) {
       () => {
         m.wild = !m.wild;
         r.next = r.now + pause(r);
-        hint(p, m.wild ? "События каждую минуту-две, погони каждую ночь. Догонит — ударит, второй раз убьёт." : "Как раньше: он долго следит издалека, прятки с седьмого дня.");
+        hint(p, m.wild ? "Три дня он только пугает. С четвёртого гонится и убивает. После седьмого копирует тебя, если достаточно узнал." : "Как раньше: он долго следит издалека, прятки с седьмого дня.");
       },
     ],
     [
@@ -401,6 +401,7 @@ export function facts(p: Player, r: Run) {
   const m = r.m,
     k = r.k,
     u = usualReturn(k),
+    often = m.trips.slice().sort((a, b) => b.n - a.n)[0],
     hides = spots(k, "hide").length,
     pets = k.pets.map((x) => x.n || (x.t.includes("cat") ? "кот" : "пёс")).slice(0, 4);
   return [
@@ -409,7 +410,9 @@ export function facts(p: Player, r: Run) {
     "Характер • " + [share(k.brave, "боится", "держится", "смелый"), share(k.polite, "грубит", "говорит мало", "вежливый"), share(k.careful, "шумный", "обычный", "осторожный")].join(", "),
     "Дом • " + (m.home ? pos(m.home.a) + (m.found ? ", нашёл по кровати" : "") : "не знает"),
     "Возвращается • " + (u === undefined ? "без привычки" : "около " + clock(u)),
-    "Дорог • " + Object.keys(m.trails).length + " / 96",
+    "Дорог • " + Object.keys(m.trails).length + " / " + most.roads,
+    "Маршрутов от дома • " + m.trips.length + (often ? ", чаще всего к " + pos(often.to) + " (" + often.n + ")" : ""),
+    ...(m.wild ? ["", "§6" + phases[phaseOf(r)].name + "§r", "§7" + phases[phaseOf(r)].note + "§r", ...lessons(m, k).map((x) => (x.done ? "§a✔ " : "§8✘ ") + x.name + (x.note ? " • " + x.note : "") + "§r"), ""] : []),
     "Сундуков и дверей • " + (spots(k, "chest").length + spots(k, "door").length),
     "Тайников • " + (hides ? hides + ", в прятках проверит их раньше" : "0"),
     "Питомцы • " + (pets.join(", ") || "—"),

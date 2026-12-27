@@ -15,11 +15,13 @@ const schedule = [
 export const finished = (r: Run) => !!r.m.copy && r.k.stage >= 4;
 // Finds the house by the bed the player sleeps in. The marked corners always win.
 export function discover(p: Player, r: Run) {
-  const bed = spots(r.k, "bed", p.location, 14)[0];
-  if (!bed || r.m.home || r.m.corner || r.job !== undefined || bed.n < 1) return;
+  // Somebody who never sleeps still has a house: the chests he opens every day are in it.
+  const bed = spots(r.k, "bed", p.location, 14)[0] ?? (r.m.wild ? spots(r.k, "chest", p.location, 10).find((s) => s.n >= 3) : undefined);
+  if (!bed || r.m.home || r.m.corner || r.job !== undefined || bed.n < 1 || r.now < r.retry) return;
   r.job = system.runJob(
     survey(p.dimension, bed.p, (box) => {
       r.job = undefined;
+      r.retry = r.now + 300;
       if (!box || !p.isValid || r.m.home) return;
       r.m.home = box;
       r.m.found = true;
@@ -86,13 +88,15 @@ export function estateTick(p: Player, r: Run) {
     n = dateOf(r);
   if (!m.auto || m.quiet || p.isSleeping) return;
   if (!m.home) {
-    if (n >= 5) discover(p, r);
+    if (n >= (m.wild ? 2 : 5)) discover(p, r);
     return;
   }
   if (r.now < r.retry || r.job !== undefined || dist(mid(m.home), p.location) > 46) return;
   if (!m.copy || r.k.stage < 5) {
-    const due = schedule[m.long ? 0 : 1][m.copy ? r.k.stage : 0] ?? 17;
-    if (n >= due && (r.k.built !== today() || !m.copy) && m.touch) {
+    const stage = m.copy ? r.k.stage : 0,
+      due = schedule[m.long ? 0 : 1][stage] ?? 17;
+    // In the frightening game he begins when he knows enough, and builds one part a day.
+    if ((m.wild ? r.k.copying !== undefined && today() - r.k.copying >= stage : n >= due) && (r.k.built !== today() || !m.copy) && m.touch) {
       r.retry = r.now + 300;
       raise(p, r);
     }

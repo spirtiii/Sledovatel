@@ -66,7 +66,7 @@ export function respond(p, r, raw, aloud = false) {
     if (out.ask)
         r.ask = r.now + 200;
     if (a === "hunt" && !canHunt(r)) {
-        tell(p, "Ты ещё не знаешь, где здесь прятаться. До " + (r.m.wild ? "второго" : "седьмого") + " дня.");
+        tell(p, "Ты ещё не знаешь, где здесь прятаться. До " + (r.m.wild ? "четвёртого" : "седьмого") + " дня.");
         save(p, r);
         return;
     }

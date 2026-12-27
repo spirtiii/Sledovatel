@@ -1,20 +1,32 @@
 import { world } from "@minecraft/server";
 import { play, silence } from "./atmosphere.js";
-import { fresh, mind, packDiary, packMind, revive, said } from "./memory.js";
+import { fresh, mind, packDiary, packMind, packRoads, readRoads, revive, said } from "./memory.js";
 import { halt, tidy } from "./motion.js";
 import { make } from "./stalking.js";
-import { day } from "./story.js";
+import { day, phase } from "./story.js";
 export const sessions = new Map();
 export const rnd = (n) => Math.floor(Math.random() * n);
 export const pick = (a) => a[rnd(a.length)];
 export const today = () => world.getDay();
 export const dateOf = (r) => day(r.m, today());
-export const canHunt = (r) => dateOf(r) >= (r.m.wild ? 2 : 7);
+export const canHunt = (r) => dateOf(r) >= (r.m.wild ? 4 : 7);
+// The first three days of the frightening game nobody is chased, hurt or killed. On the show map everything is allowed.
+export const fierce = (r) => !!r.show || !r.m.wild || dateOf(r) >= 4;
+export const phaseOf = (r) => phase(r.m, r.k, today());
 export function state(p) {
     let r = sessions.get(p.id);
     if (!r) {
         const old = p.getDynamicProperty("echo:diary");
         const kept = p.getDynamicProperty("echo:mind"), m = revive(fresh(), old), k = revive(mind(), kept);
+        const parts = [];
+        for (let i = 0; i < 9; i++) {
+            const s = p.getDynamicProperty("echo:roads" + i);
+            if (typeof s !== "string")
+                break;
+            parts.push(s);
+        }
+        if (parts.length)
+            readRoads(m, parts);
         if (m.started === undefined) {
             m.started = today();
             if (m.entered)
@@ -79,12 +91,23 @@ export function state(p) {
             hushed: 0,
             guests: new Set(),
             chase: -9999,
+            mapped: -9999,
         };
         sessions.set(p.id, r);
     }
     return r;
 }
-export function save(p, r) {
+// Up to a hundred kilobytes, so not at every save: once a minute, on leaving, and at once when he has been told to forget.
+function saveRoads(p, r, now) {
+    if (!now && r.now - r.mapped < 300 && Object.keys(r.m.trails).length)
+        return;
+    r.mapped = r.now;
+    const parts = packRoads(r.m);
+    // An empty string and not nothing: otherwise the old roads would come back from an older diary.
+    for (let i = 0; i < 9; i++)
+        p.setDynamicProperty("echo:roads" + i, parts[i] ?? (i ? undefined : ""));
+}
+export function save(p, r, all = false) {
     // In a common scene the one who is caught is not always the one whose scene it is. Diaries are never mixed.
     if (r.owner !== p.id) {
         const own = sessions.get(p.id);
@@ -93,6 +116,7 @@ export function save(p, r) {
         r = own;
     }
     try {
+        saveRoads(p, r, all);
         p.setDynamicProperty("echo:diary", packDiary(r.m));
         p.setDynamicProperty("echo:mind", packMind(r.k));
     }

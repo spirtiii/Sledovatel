@@ -132,6 +132,8 @@ const ajar = (p, r) => {
 // On the map everybody should see the scene, so it says what to do. In a usual world nobody says it.
 const tips = {
     pursuit: "Беги, прячься за угол или бей. Первый удар ранит, второй раз он убьёт.",
+    waylay: "Иди вперёд, вглубь леса. Он уже там, на твоей обычной дороге.",
+    your_day: "Обернись. По твоей дороге кто-то идёт, и походка твоя.",
     prey: "Он охотится. Близко не подходи, пока ест.",
     remains: "Кто-то кричал. Пройди по следу.",
     thirst: "Позади пруд. Подожди и тихо обернись.",
@@ -260,6 +262,12 @@ const grab = (kind, at = v(56.5, G, 20.5), yaw = 180) => (p, r) => {
         const e = spawn(p, r, kind === "crush" ? 0 : kind === "neck" ? 12 : kind === "maul" ? 1 : kind === "behead" ? 2 : 11, back(p, 1.6), "event", 30);
         r.play = { id: "tour", g: (function* () { yield* seize(scene(p, r), e, kind, { lethal: true }); })(), wake: r.now, end: r.now + 90 };
     }, 10);
+};
+// A road he has learned here: through the wood and back.
+const walked = (_, r) => {
+    const path = Array.from({ length: 8 }, (_, i) => v(56.5, G, -4 - i * 5));
+    r.m.trips = [{ n: 5, d: today(), to: path[path.length - 1], path }];
+    r.k.manner = { n: 400, run: 0.2, duck: 0.25, jump: 0.3, back: 0.3 };
 };
 // He jumps into the lava between himself and the player, and climbs out.
 export const pit = v(-44, G - 1, 58);
@@ -485,7 +493,7 @@ zones.push({
         ["Погоня", scenery("pursuit", inWood, 180)],
         ["За деревом", scenery("tree_peek", inWood, 180)],
         ["Не та корова", scenery("wrong_beast", inYard, 90)],
-        ["Погоня во дворе", scenery("pursuit", inYard, 180)],
+        ["Засада на дороге", scenery("waylay", inWood, 180, walked)],
         ["Погоня к дому", scenery("pursuit", inHouse, 180, own)],
     ],
 }, {
@@ -623,6 +631,7 @@ zones.push({
     rows: [
         ["Написать ему", (p, r) => openLine(p, r)],
         ["Он повторяет", (p, r) => (rest(r), mirror(p, r))],
+        ["Он живёт твой день", scenery("your_day", inWood, 0, walked)],
         ["Случайная сцена", (p, r) => haunt(p, r)],
         ["Он наблюдает", (p, r) => watch(p, r, undefined, true)],
     ],

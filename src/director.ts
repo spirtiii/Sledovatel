@@ -8,15 +8,16 @@ import "./guest.js";
 import "./places.js";
 import { after, pursuits } from "./pursuit.js";
 import { feasts } from "./feast.js";
+import { lives } from "./life.js";
 import { scares } from "./scares.js";
 import { aloft, halt, own } from "./motion.js";
-import { dateOf, remove, rest, Run, today } from "./run.js";
+import { dateOf, fierce, remove, rest, Run, today } from "./run.js";
 import { Ctx, Happening, scene } from "./stagecraft.js";
 import { behindView } from "./stalking.js";
 import { stage, stages } from "./story.js";
 import { villages, populated } from "./village.js";
 
-export const events: readonly Happening[] = [...happenings, ...villages, ...scares, ...nights, ...parties, ...pursuits, ...feasts];
+export const events: readonly Happening[] = [...happenings, ...villages, ...scares, ...nights, ...parties, ...pursuits, ...feasts, ...lives];
 export const find = (id: string) => events.find((e) => e.id === id);
 // Common events are for every evening, a rare one is remembered for the whole story.
 const chance = [0, 10, 5.5, 2.4, 1];
@@ -30,8 +31,10 @@ export function weight(h: Happening, state: string, day: number, seen: boolean, 
   else if (tension > 30) w *= Math.max(0.05, 1 - (h.heat * (tension - 30)) / 700);
   return w;
 }
-// In the frightening game everything opens three times sooner.
-export const opens = (h: Happening, wild: boolean) => (!wild ? h.day : (h.early ?? (h.day > 2 ? Math.max(2, Math.ceil(h.day / 3)) : h.day)));
+// Scenes in which he is the player. In the frightening game they belong to the days after the seventh.
+export const copies = new Set(["your_day", "far_self", "worker", "own_chat", "your_eyes", "faceless", "two", "in_step", "reflection", "sits", "hotbar", "own_window", "yesterday", "path_worn"]);
+// In the frightening game everything opens three times sooner, but what ends with a capture not before the fourth day.
+export const opens = (h: Happening, wild: boolean) => (!wild ? h.day : (h.early ?? (copies.has(h.id) ? 8 : Math.max(h.heat >= 20 ? 4 : 1, Math.ceil(h.day / 3)))));
 // From here on he looks for food or water.
 const eager = 45;
 const slow = new Set(["absence"]);
@@ -47,7 +50,7 @@ export function possible(c: Ctx, h: Happening, strict = true) {
     if (k.recent.includes(h.id)) return false;
     if (c.r.m.wild) {
       // He does not go away for days, and a short scene of two events is not a reason to be quiet.
-      if (slow.has(h.id)) return false;
+      if (slow.has(h.id) || (copies.has(h.id) && k.copying === undefined)) return false;
     } else if (k.calm > 0 && h.heat > 7) return false;
     if (!c.r.m.wild && k.tension > 60 && h.heat > 12) return false;
   }
@@ -121,15 +124,16 @@ export function tickEvent(r: Run) {
 // Whatever has frightened the player may be only the beginning.
 function follows(r: Run, h?: Happening) {
   const p = hostOf(r);
-  if (!r.m.wild || !p || !h || h.crowd || h.long || h.heat < 7 || h.id.startsWith("v_") || p.isSleeping || !alive(p) || r.busy || r.with || r.m.ending === 4) return false;
+  if (!r.m.wild || !fierce(r) || !p || !h || h.crowd || h.long || h.heat < 7 || h.id.startsWith("v_") || p.isSleeping || !alive(p) || r.busy || r.with || r.m.ending === 4) return false;
   if (!r.show) {
     const c = scene(p, r);
-    if (r.now - r.chase < 500 || Math.random() > (c.dark || c.deep ? 0.6 : c.day < 2 ? 0 : 0.3)) return false;
+    if (r.now - r.chase < 500 || Math.random() > (c.dark || c.deep ? 0.6 : 0.3)) return false;
   } else if (Math.random() > 0.85) return false;
   return chase(p, r, r.actor);
 }
 // He comes out of the scene which is being played, or from nowhere if there is no body for it.
 export function chase(p: Player, r: Run, e?: Entity) {
+  if (!fierce(r)) return false;
   const keep = e?.isValid && own(e) && !aloft.has(e.id) && r.actor?.id === e.id ? e : undefined;
   if (keep) {
     for (const f of r.undo.splice(0).reverse())

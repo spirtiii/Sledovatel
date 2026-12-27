@@ -34,6 +34,9 @@ export function forget(m, k) {
     m.hello = "Привет";
     m.pet = 6;
     m.temper = 0;
+    m.trails = {};
+    m.trips = [];
+    m.prev = m.came = undefined;
     if (k)
         wipe(k);
 }

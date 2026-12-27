@@ -7,7 +7,7 @@ import { add, block, dist, floor } from "./house.js";
 import { ahead, face, form, halt, own, pose, posing, slide, style, whip, yawTo as yawOf } from "./motion.js";
 export { whip, yawOf };
 import { once, Victim, victim } from "./poses.js";
-import { hint, rest, Run, save, say, sessions, sound, tell } from "./run.js";
+import { fierce, hint, rest, Run, save, say, sessions, sound, tell } from "./run.js";
 import { borrow, Ctx, leave, locate, under } from "./stagecraft.js";
 
 // Moments when the camera and the body do not belong to the player. Whatever is taken here is returned by rest(r).
@@ -152,10 +152,15 @@ const mortal = (p: Player) => {
   const mode = p.getGameMode();
   return mode === GameMode.Survival || mode === GameMode.Adventure;
 };
+// The first three days he only frightens.
+const mild = (p: Player) => {
+  const r = sessions.get(p.id);
+  return !!r && !fierce(r);
+};
 // A scare never takes the last two hearts.
 export function hurt(p: Player, n: number, e?: Entity) {
   const left = (p.getComponent("minecraft:health")?.currentValue ?? 0) - 4;
-  if (left <= 0 || !mortal(p)) return;
+  if (left <= 0 || !mortal(p) || mild(p)) return;
   try {
     p.applyDamage(Math.min(n, left), { cause: EntityDamageCause.entityAttack, ...(e?.isValid ? { damagingEntity: e } : {}) });
   } catch {}
@@ -163,7 +168,7 @@ export function hurt(p: Player, n: number, e?: Entity) {
 // A real blow takes a part of what is left, and at least three hearts, but it is never the last one.
 export function wound(p: Player, part: number, e?: Entity) {
   const now = p.getComponent("minecraft:health")?.currentValue ?? 0;
-  if (!mortal(p) || now <= 2) return;
+  if (!mortal(p) || now <= 2 || mild(p)) return;
   const n = Math.min(now - 2, Math.max(6, Math.ceil(now * part)));
   try {
     p.applyDamage(n, { cause: EntityDamageCause.entityAttack, ...(e?.isValid ? { damagingEntity: e } : {}) });
@@ -179,6 +184,11 @@ export function fate(p: Player, r: Run, lethal: boolean) {
   const m = (sessions.get(p.id) ?? r).m;
   if (!mortal(p)) {
     hint(p, "В творческом режиме поимка не убивает.");
+    return true;
+  }
+  if (mild(p)) {
+    darkness(p, m.soft, 60);
+    hint(p, "Он отпустил тебя. Пока отпустил.");
     return true;
   }
   if (lethal && m.hard > 0) {

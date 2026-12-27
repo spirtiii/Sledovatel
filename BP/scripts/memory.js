@@ -27,6 +27,7 @@ export function fresh() {
         touch: true,
         age: 0,
         trails: {},
+        trips: [],
         hello: "Привет",
         miss: 0,
         found: false,
@@ -95,6 +96,7 @@ export function mind() {
         verdict: "",
         ally: 0,
         exposed: 0,
+        manner: { n: 0, run: 0, duck: 0, jump: 0, back: 0 },
     };
 }
 // Saved text over defaults. A damaged or older field must not break the whole memory.
@@ -150,31 +152,97 @@ export function packMind(m, limit = 30000) {
     }
     return s;
 }
-export function packDiary(m, limit = 30000) {
-    let s = JSON.stringify(m);
-    while (bytes(s) > limit && Object.keys(m.trails).length > 8) {
-        const low = Object.keys(m.trails).sort((a, b) => m.trails[a].n - m.trails[b].n);
-        for (const k of low.slice(0, 8))
-            delete m.trails[k];
-        s = JSON.stringify(m);
+// Roads are kept apart, see packRoads.
+export const packDiary = (m) => JSON.stringify({ ...m, trails: undefined, trips: undefined });
+// ─── Roads ────────────────────────────────────────────────────────────────────────────────────────────────
+export const most = { roads: 1500, trips: 24, points: 60 };
+const cellOf = (p) => [p.x, p.y, p.z].map((a) => Math.floor(Math.floor(a) / 5));
+// Several strings, each well under the limit of one property. A stretch is a row of numbers: place, times, day and
+// then steps to the next stretches with their counts.
+export function packRoads(m, limit = 28000) {
+    const out = [];
+    let part = "";
+    const put = (row) => {
+        if (part.length + row.length + 1 > limit) {
+            out.push(part);
+            part = "";
+        }
+        part += (part ? ";" : "") + row;
+    };
+    for (const [k, t] of Object.entries(m.trails)) {
+        const c = k.split("/").map(Number), v = floor(t.p), row = [v.x, v.y, v.z, t.n, t.d ?? 0];
+        const to = t.to ?? (t.next ? { [t.next]: 1 } : {});
+        for (const [q, n] of Object.entries(to)) {
+            const x = q.split("/").map(Number);
+            row.push(x[0] - c[0], x[1] - c[1], x[2] - c[2], n);
+        }
+        put(row.join());
     }
-    return s;
+    for (const t of m.trips)
+        put("t" + [t.n, t.d, ...t.path.flatMap((v) => [Math.floor(v.x), Math.floor(v.y), Math.floor(v.z)])].join());
+    if (part)
+        out.push(part);
+    return out;
 }
-export function learn(m, p) {
-    const v = floor(p), key = [v.x, v.y, v.z].map((a) => Math.floor(a / 5)).join("/");
+export function readRoads(m, parts) {
+    m.trails = {};
+    m.trips = [];
+    for (const row of parts.join(";").split(";")) {
+        const trip = row[0] === "t", a = row.slice(trip ? 1 : 0).split(",").map(Number);
+        if (a.length < 5 || a.some((x) => !Number.isFinite(x)))
+            continue;
+        if (trip) {
+            const path = [];
+            for (let i = 2; i + 2 < a.length; i += 3)
+                path.push({ x: a[i] + 0.5, y: a[i + 1], z: a[i + 2] + 0.5 });
+            if (path.length > 1)
+                m.trips.push({ n: a[0], d: a[1], path, to: path[path.length - 1] });
+            continue;
+        }
+        const p = { x: a[0] + 0.5, y: a[1], z: a[2] + 0.5 }, c = cellOf(p), t = { p, n: a[3], d: a[4] };
+        for (let i = 5; i + 3 < a.length; i += 4)
+            (t.to ?? (t.to = {}))[[c[0] + a[i], c[1] + a[i + 1], c[2] + a[i + 2]].join("/")] = a[i + 3];
+        if (t.to)
+            t.next = usual(t.to);
+        m.trails[c.join("/")] = t;
+    }
+}
+const usual = (to, not) => {
+    let best;
+    for (const k of Object.keys(to))
+        if (!not?.has(k) && (best === undefined || to[k] >= to[best]))
+            best = k;
+    return best;
+};
+export function learn(m, p, day = 0) {
+    const v = floor(p), key = cellOf(p).join("/");
     if (m.prev === key)
         return;
     const old = m.prev ? m.trails[m.prev] : undefined;
-    if (old && dist(old.p, p) < 14)
-        old.next = key;
+    if (old && dist(old.p, p) < 14) {
+        const to = (old.to ?? (old.to = old.next ? { [old.next]: 1 } : {})), n = Math.min(99, (to[key] ?? 0) + 1);
+        // The latest one goes last: of two equal ways it is the likelier.
+        delete to[key];
+        to[key] = n;
+        const all = Object.keys(to);
+        if (all.length > 4)
+            delete to[all.slice(0, -1).reduce((a, b) => (to[b] < to[a] ? b : a))];
+        old.next = usual(to);
+        m.came = m.prev;
+    }
+    else
+        m.came = undefined;
     m.prev = key;
     const t = m.trails[key] ?? { p: add(v, 0.5, 0, 0.5), n: 0 };
     t.n = Math.min(999, t.n + 1);
+    t.d = day;
     m.trails[key] = t;
     const keys = Object.keys(m.trails);
-    if (keys.length > 96) {
-        const low = keys.filter((k) => k !== key).sort((a, b) => m.trails[a].n - m.trails[b].n)[0];
-        delete m.trails[low];
+    if (keys.length > most.roads) {
+        // What has been walked once and long ago goes first, several at a time.
+        const value = (k) => m.trails[k].n + 0.15 * (m.trails[k].d ?? 0);
+        for (const k of keys.filter((k) => k !== key).sort((a, b) => value(a) - value(b)).slice(0, keys.length - most.roads))
+            delete m.trails[k];
     }
 }
 export function roads(m, from) {
@@ -182,9 +250,78 @@ export function roads(m, from) {
         .filter((t) => dist(t.p, from) > 4 && dist(t.p, from) < 42)
         .sort((a, b) => b.n - a.n);
 }
-export function predict(m) {
-    const target = m.prev ? m.trails[m.prev]?.next : undefined;
-    return target ? m.trails[target]?.p : undefined;
+// The usual way on from a stretch, without turning back. least: how well known each next one has to be.
+export function follow(m, key, came, max, least = 1) {
+    const out = [], seen = new Set([key ?? "", came ?? ""]);
+    let t = key ? m.trails[key] : undefined;
+    while (t && out.length < max) {
+        const k = usual(t.to ?? (t.next ? { [t.next]: 1 } : {}), seen);
+        if (!k)
+            break;
+        seen.add(k);
+        t = m.trails[k];
+        if (!t || t.n < least)
+            break;
+        out.push(t.p);
+    }
+    return out;
+}
+export const predict = (m) => follow(m, m.prev, m.came, 1)[0];
+// The player is back at home. path is everything he has walked since he left it.
+export function travelled(m, path, day) {
+    if (path.length < 4)
+        return;
+    const home = path[0];
+    let far = 0;
+    path.forEach((v, i) => dist(v, home) > dist(path[far], home) && (far = i));
+    if (dist(path[far], home) < 20)
+        return;
+    let way = path.slice(0, far + 1);
+    while (way.length > most.points)
+        way = way.filter((_, i) => i === way.length - 1 || i % 2 === 0);
+    const to = way[way.length - 1], old = m.trips.find((t) => dist(t.to, to) < 16 && dist(t.path[0], home) < 24);
+    if (old) {
+        old.n = Math.min(99, old.n + 1);
+        old.d = day;
+        old.to = to;
+        old.path = way;
+        return old;
+    }
+    const t = { to, path: way, n: 1, d: day };
+    m.trips.push(t);
+    if (m.trips.length > most.trips) {
+        const low = m.trips.slice(0, -1).reduce((a, b) => (b.n + 0.2 * b.d < a.n + 0.2 * a.d ? b : a));
+        m.trips.splice(m.trips.indexOf(low), 1);
+    }
+    return t;
+}
+// Stretches in front of somebody who walks along one of the known ways: home or away from it, by the way he looks.
+export function onWay(m, at, dir) {
+    let best, top = 0;
+    for (const t of m.trips) {
+        let i = 0;
+        t.path.forEach((v, j) => dist(v, at) < dist(t.path[i], at) && (i = j));
+        if (dist(t.path[i], at) > 12)
+            continue;
+        for (const home of [true, false]) {
+            const path = home ? t.path.slice(0, i).reverse() : t.path.slice(i + 1), a = path[Math.min(2, path.length - 1)];
+            if (!a)
+                continue;
+            const n = Math.hypot(a.x - at.x, a.z - at.z) || 1, s = (((a.x - at.x) * dir.x + (a.z - at.z) * dir.z) / n) * (1 + Math.min(5, t.n) * 0.2);
+            if (s > Math.max(0.3, top)) {
+                top = s;
+                best = { path, home, trip: t };
+            }
+        }
+    }
+    return best;
+}
+export function observeManner(k, f) {
+    const s = k.manner;
+    s.n = Math.min(9999, s.n + 1);
+    const w = Math.max(0.006, 1 / s.n);
+    for (const x of ["run", "duck", "jump", "back"])
+        s[x] += ((f[x] ? 1 : 0) - s[x]) * w;
 }
 const worth = (s) => s.n + 0.04 * s.d + (s.k === "bed" || s.k === "hide" || s.k === "exit" ? 2 : 0);
 const near = {
@@ -312,7 +449,8 @@ export function wipe(m) {
 export function portrait(m, d) {
     const part = (n, of) => Math.min(1, n / of);
     return Math.round(100 *
-        (0.2 * part(Object.keys(d.trails).length, 60) +
+        (0.12 * part(Object.keys(d.trails).length, 150) +
+            0.08 * part(d.trips.length, 3) +
             0.12 * part(m.said.filter((s) => !s.me).length, 20) +
             0.12 * (d.home ? 1 : part(spots(m, "bed").length, 1) / 2) +
             0.1 * part(spots(m, "chest").length + spots(m, "door").length, 8) +

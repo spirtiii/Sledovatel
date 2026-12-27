@@ -17,7 +17,7 @@ const length = { game: 75, rage: 95, trap: 80 };
 export function hunt(p, r, kind = "game", quiet = false) {
     if (!canHunt(r)) {
         if (!quiet)
-            hint(p, r.m.wild ? "Прятки откроются на второй день." : "Прятки откроются на седьмой день.");
+            hint(p, r.m.wild ? "Прятки откроются на четвёртый день." : "Прятки откроются на седьмой день.");
         return false;
     }
     const m = r.m, k = r.k, d = p.dimension;

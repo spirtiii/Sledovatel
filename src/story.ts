@@ -14,6 +14,35 @@ export const stages: { from: number; to: number; name: string; note: string; lik
   { from: 26, to: 29, name: "Активная охота", note: "Он больше не ждёт, пока ты отвернёшься.", likes: ["hunt", "aggressive", "search", "trap"] },
   { from: 30, to: 9999, name: "Развязка и последствия", note: "Кто-то из двоих сегодня останется.", likes: ["hunt", "mimic", "friendly", "revenge"] },
 ];
+// 1.1. The frightening game goes by its own four parts. At first he only frightens, from the fourth day he runs and kills.
+// After the seventh he copies, but only somebody he has learned well enough. When the copy is ready, one is too many.
+export type Phase = "scare" | "chase" | "copy" | "kill";
+export const phases: Record<Phase, { name: string; note: string }> = {
+  scare: { name: "Он пугает", note: "Пока только пугает. На четвёртый день он побежит." },
+  chase: { name: "Он гонится", note: "Теперь он бегает за тобой. И учит твои дороги." },
+  copy: { name: "Он копирует тебя", note: "Он выучил твой дом, твои дороги и твою походку." },
+  kill: { name: "Останется один", note: "У него уже есть твой дом и твоё лицо. Ты больше не нужен." },
+};
+// What he has to find out before he can live somebody else's life.
+export function lessons(m: Diary, k: Mind) {
+  return [
+    { name: "дом", done: !!m.home, note: m.home ? "знает" : "не нашёл" },
+    { name: "дороги", done: Object.keys(m.trails).length >= 40, note: String(Object.keys(m.trails).length) },
+    { name: "маршруты от дома", done: m.trips.length > 0, note: String(m.trips.length) },
+    { name: "походка", done: k.manner.n >= 300, note: k.manner.n >= 300 ? "выучил" : "учит" },
+    { name: "когда возвращаешься", done: k.hours.reduce((a, b) => a + b, 0) >= 3, note: "" },
+  ];
+}
+export function enough(m: Diary, k: Mind) {
+  return !!m.home && lessons(m, k).filter((x) => x.done).length >= 4;
+}
+export function phase(m: Diary, k: Mind, today: number): Phase {
+  if (day(m, today) < 4) return "scare";
+  if (k.copying === undefined) return "chase";
+  // The house is finished, or it cannot be built here at all.
+  const since = today - k.copying;
+  return (m.copy && k.stage >= 5 && since >= 2) || since >= 7 ? "kill" : "copy";
+}
 export const stage = (day: number) => stages.findIndex((s) => day <= s.to);
 
 // Player progress is independent from an active encounter and survives death.
@@ -180,7 +209,7 @@ export function journal(m: Diary, today: number, k?: Mind) {
   const n = day(m, today),
     index = progress(m, today),
     c = chapters[index],
-    now = stages[stage(n)];
+    now = m.wild && k ? phases[phase(m, k, today)] : stages[stage(n)];
   const wait = m.long && n < c.day;
   const done = m.marks.filter((x) => x !== "end").length;
   const final = endings[m.ending - 1];

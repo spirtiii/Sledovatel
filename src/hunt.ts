@@ -68,7 +68,7 @@ const length: Record<HuntKind, number> = { game: 75, rage: 95, trap: 80 };
 
 export function hunt(p: Player, r: Run, kind: HuntKind = "game", quiet = false) {
   if (!canHunt(r)) {
-    if (!quiet) hint(p, r.m.wild ? "Прятки откроются на второй день." : "Прятки откроются на седьмой день.");
+    if (!quiet) hint(p, r.m.wild ? "Прятки откроются на четвёртый день." : "Прятки откроются на седьмой день.");
     return false;
   }
   const m = r.m,

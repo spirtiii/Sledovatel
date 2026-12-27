@@ -44,7 +44,7 @@ export default async function () {
     r.m.words = Array.from({ length: 12 }, (_, i) => "День " + i + " • " + "длинная фраза ".repeat(9));
     r.m.nick = "Лёха"; r.m.secret = "рыба"; r.m.long = true; r.m.marks = ["word", "road"]; r.m.pace = 0; r.m.hard = 2; r.m.touch = false;
     r.m.home = { a: { x: 1, y: 60, z: 1 }, b: { x: 9, y: 66, z: 9 } };
-    for (let i = 0; i < 200; i++) learn(r.m, { x: i * 5, y: 64, z: 0 });
+    for (let i = 0; i < 1600; i++) learn(r.m, { x: i * 5, y: 64, z: 0 });
     for (let i = 0; i < 90; i++) note(r.k, "chest", { x: i * 5, y: 64, z: 0 }, today());
     for (let i = 0; i < 6; i++) note(r.k, "hide", { x: 4, y: 60, z: 4 }, today());
     for (let i = 0; i < 30; i++) said(r.k, today(), "фраза " + i + " " + "ю".repeat(120), i % 2 > 0);
@@ -62,7 +62,7 @@ export default async function () {
   const r = state(p), m = r.m, k = r.k;
   check("words", m.words.length === 12 && m.nick === "Лёха" && m.secret === "рыба", m.words.length);
   check("settings", m.pace === 0 && m.hard === 2 && m.touch === false && m.long);
-  check("roads and places", Object.keys(m.trails).length === 96 && spots(k, "hide")[0]?.n >= 5 && spots(k, "chest").length > 10, k.spots.length);
+  check("roads and places", Object.keys(m.trails).length === 1500 && spots(k, "hide")[0]?.n >= 5 && spots(k, "chest").length > 10, k.spots.length);
   check("character", k.anger === 44 && k.trust === 12 && k.state === "trap" && k.escapes.door === 5 && k.seen.two === 3 && k.stage === 3, k.state);
   check("house", m.home?.b.x === 9 && m.marks.length === 2);
   check("the nightmare is off after a restart", r.danger === false);

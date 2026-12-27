@@ -3,12 +3,14 @@ import { score, tremble } from "./atmosphere.js";
 import { cell, standing } from "./cells.js";
 import { held, manner, seize, wound } from "./cinema.js";
 import { alive, as, others, soft } from "./company.js";
-import { add, dist, floor } from "./house.js";
+import { add, dist, floor, mid } from "./house.js";
 import { eyes, face, flattened, glance, go, halt, own, pose, relocate, sight, slide, spot, style, wrap, yawTo } from "./motion.js";
 import { gates } from "./nights.js";
 import type { Pose } from "./poses.js";
 import { away, braver, flat, hit, mutter } from "./scares.js";
-import { hint, pick, rnd, save, say, sound, today } from "./run.js";
+import { fierce, hint, phaseOf, pick, rnd, save, say, sessions, sound, today } from "./run.js";
+import { lurk } from "./life.js";
+import { follow, note, spots } from "./memory.js";
 import { bathe, molten } from "./lava.js";
 import { act, also, center, Ctx, doorOpen, enter, foothold, Happening, hidden, leave, locate, Script, under, until, watched } from "./stagecraft.js";
 import { behindView, covers, gaze, ground, locals, peek, replace } from "./stalking.js";
@@ -27,6 +29,18 @@ export function* pursue(c: Ctx, e: Entity): Script {
   const { r, d } = c;
   let p = c.p;
   if (!runs(e)) return;
+  if (!fierce(r)) {
+    // The first three days: one step towards the player, and he is gone.
+    face(e, p.location, true);
+    pose(e, "scream", 1.2);
+    hit(c, "snapped", e.location);
+    yield 6;
+    if (e.isValid) {
+      pose(e, "none");
+      yield* leave(c, e, 1.3, 40);
+    }
+    return;
+  }
   r.chase = r.now;
   r.m.chased = today();
   save(c.p, r);
@@ -50,8 +64,37 @@ export function* pursue(c: Ctx, e: Entity): Script {
     dipped = -99,
     deaf = 0,
     where: V = p.location,
-    why = "";
-  const from = r.now;
+    why = "",
+    from = r.now;
+  const killer = r.m.wild && phaseOf(r) === "kill",
+    checked: V[] = [];
+  // Where to look for somebody who has turned a corner. Not at random: on along the road he always takes from here, and at
+  // the places where he has already sat out a chase. Only what is known from before counts, not the steps of this minute.
+  const guess = (): V | undefined => {
+    const x = sessions.get(p.id);
+    if (!x) return;
+    const key = Object.keys(x.m.trails).reduce<string | undefined>((a, k) => {
+        const t = x.m.trails[k];
+        return t.n >= 3 && dist(t.p, where) < 9 && (!a || dist(t.p, where) < dist(x.m.trails[a].p, where)) ? k : a;
+      }, undefined),
+      list = [...spots(x.k, "hide", where, 18).filter((s) => s.n >= 1.5).map((s) => center(s.p)), ...follow(x.m, key, undefined, 3, 3)];
+    const v = list.find((v) => !checked.some((q) => dist(q, v) < 3) && standing(d, v) !== undefined);
+    if (v) checked.push(v);
+    return v;
+  };
+  // Runs not to where the player is, but to where he will be.
+  const lead = (b: V, far: number): V => {
+    const t = sessions.get(p.id)?.trail,
+      q = t?.[t.length - 4]?.p;
+    if (!q || far < 6) return b;
+    const x = b.x - q.x,
+      z = b.z - q.z,
+      n = Math.hypot(x, z);
+    if (n < 0.8) return b;
+    const s = Math.min(5, far * 0.3),
+      v = add(b, (x / n) * s, 0, (z / n) * s);
+    return standing(d, v) === undefined ? b : v;
+  };
   // The door between him and the player, if it is shut: that is what the player has shut it for.
   const shut = (a: V) => {
     // Only for somebody under a roof.
@@ -61,6 +104,21 @@ export function* pursue(c: Ctx, e: Entity): Script {
       .sort((x, y) => dist(x, a) - dist(y, a))[0];
     return at && center(at);
   };
+  // The door has held. The first time he believes it. Later he only pretends to leave.
+  function* besiege(at: V): Generator<number, boolean, void> {
+    if (!(yield* pound(c, e, p, at))) return false;
+    const k = sessions.get(p.id)?.k;
+    if (!k) return true;
+    k.escapes.door++;
+    if (k.escapes.door < 3 || !e.isValid || !rnd(3)) return true;
+    const t = r.now;
+    const out = yield* lurk(c, e, p, () => doorOpen(d, at) || !shut(at));
+    if (!out) return true;
+    from += r.now - t;
+    lost = search = 0;
+    where = p.location;
+    return false;
+  }
   r.struck = undefined;
   for (let n = 0; r.now - from < 330; n++) {
     if (!e.isValid) return;
@@ -125,7 +183,8 @@ export function* pursue(c: Ctx, e: Entity): Script {
       }
       lost = search = 0;
       // Steps behind a corner tell the side, not the place.
-      if (seen || far < 3) where = b;
+      checked.length = 0;
+      if (seen || far < 3) where = seen ? lead(b, far) : b;
       else if (n % 6 === 0 || dist(where, b) > 7) where = spot(d, b, 2, 5) ?? b;
     } else lost++;
     if (lost > 12) {
@@ -140,7 +199,7 @@ export function* pursue(c: Ctx, e: Entity): Script {
         // Nobody round the corner, but here is a shut door.
         if (n > deaf && shut(a)) {
           deaf = n + 60;
-          if (yield* pound(c, e, p, shut(a)!)) {
+          if (yield* besiege(shut(a)!)) {
             why = "door";
             break;
           }
@@ -155,7 +214,7 @@ export function* pursue(c: Ctx, e: Entity): Script {
         } else if (search % 26 === 22) {
           pose(e, "none");
           // At first he looks where the player is not: there is time to creep away.
-          where = [1, 2, 3, 4, 5].map(() => spot(d, where, 2, 7)).find((v) => v && (search > 60 || dist(v, b) > 6)) ?? where;
+          where = guess() ?? [1, 2, 3, 4, 5].map(() => spot(d, where, 2, 7)).find((v) => v && (search > 60 || dist(v, b) > 6)) ?? where;
         }
       }
       yield 1;
@@ -166,12 +225,12 @@ export function* pursue(c: Ctx, e: Entity): Script {
       break;
     }
     style(e, soft(p) ? "stalk" : "rush");
-    const speed = (far > 20 ? 1.32 : far > 12 ? 1.14 : far > 6 ? 1.02 : 0.95) - (r.m.hard === 0 ? 0.08 : r.m.hard === 2 ? -0.07 : 0),
+    const speed = (far > 20 ? 1.32 : far > 12 ? 1.14 : far > 6 ? 1.02 : 0.95) - (r.m.hard === 0 ? 0.08 : r.m.hard === 2 ? -0.07 : 0) + (killer ? 0.03 : 0),
       way = go(e, where, speed, { near: 1, climb: 20, squeeze: true, barred: true });
     stuck = way === "near" || way === "stuck" ? stuck + 1 : Math.max(0, stuck - 0.4);
     if (stuck > 4 && n > deaf && shut(a)) {
       deaf = n + 60;
-      if (yield* pound(c, e, p, shut(a)!)) {
+      if (yield* besiege(shut(a)!)) {
         why = "door";
         break;
       }
@@ -187,12 +246,19 @@ export function* pursue(c: Ctx, e: Entity): Script {
     if (n % 30 === 20 && far < 14) hit(c, "breath", a);
     yield 1;
   }
+  // What has worked once is remembered: next time he looks there.
+  const mine = sessions.get(p.id)?.k;
+  if (mine && why === "lost") {
+    mine.escapes.hide++;
+    note(mine, "hide", p.location, today(), 1);
+  }
+  if (mine && why === "far") mine.escapes.run++;
   if (!e.isValid) return;
   halt(e);
   act(c, e, why === "wall" ? "listen" : why === "lost" ? "scan" : "refuse", 3);
   yield 9;
   if (e.isValid) yield* leave(c, e, 0.9, 50);
-  mutter(c, why === "door" ? "Дверь выдержала. Он ушёл." : why === "wall" ? "Он постоял внизу и не понял, как к тебе подняться." : why === "lost" ? "Он тебя не нашёл. Сегодня." : "Шаги отстали.");
+  mutter(c, why === "door" ? "Дверь выдержала. Он ушёл." : why === "wall" ? "Он постоял внизу и не понял, как к тебе подняться." : why === "lost" ? "Он тебя не нашёл. Но это место запомнил." : "Шаги отстали.");
   braver(c, 0.1);
 }
 // Ten seconds of blows on a shut door. It holds, and it is loud.
@@ -223,7 +289,7 @@ function* blow(c: Ctx, p: Player, e: Entity): Script {
   hit(as(c, p), "grab", e.location);
   yield 1;
   if (!e.isValid || !alive(p)) return;
-  wound(p, 0.5, e);
+  wound(p, c.r.m.wild && phaseOf(c.r) === "kill" ? 0.7 : 0.5, e);
   tremble(p, soft(p), 0.6, 0.5);
   const a = e.location,
     b = p.location,
@@ -273,7 +339,13 @@ export function* outbreak(c: Ctx, omen = true): Script {
       if (q && behindView(p, q)) return q;
     }
   };
+  // Rather from the side of the house: the way back is what he cuts off.
+  const house = c.r.m.home && dist(mid(c.r.m.home), p.location) > 24 ? mid(c.r.m.home) : undefined;
   let v = away(c, 13, 21);
+  if (house) for (let i = 0; i < 4; i++) {
+    const q = away(c, 13, 21);
+    if (q && (!v || dist(q, house) < dist(v, house))) v = q;
+  }
   for (let i = 0; i < 12 && !v; i++) {
     yield 3;
     if (!p.isValid) return;
@@ -301,7 +373,7 @@ pursuits.push({
   title: "Погоня",
   rare: 1,
   day: 7,
-  early: 1,
+  early: 4,
   rest: 1,
   heat: 16,
   long: 1000,
@@ -339,7 +411,7 @@ pursuits.push({
     let at = post(c, p.location, far, 20, far);
     if (!at) return;
     const e = enter(c, c.day < 3 ? 0 : pick([0, 0, 3, 13]), at),
-      brave = r.m.wild && (c.dark || c.day > 1);
+      brave = r.m.wild && fierce(r);
     let noticed = 0;
     for (let round = 0; round < 4; round++) {
       // Out he comes only while nobody looks, so that he is already there when the player turns round.
@@ -475,8 +547,9 @@ pursuits.push({
           }
           stareAt(e, p);
           if (stare === 6 && sneaks === 1) hit(c, "look", a);
-          if (stare > 9 && range > 5) {
-            behind = mates.filter((q) => q.isValid && dist(q.location, a) < 11).sort((x, y) => dist(x.location, a) - dist(y.location, a))[0];
+          // Not after a herd which wanders off, and not for ever: it has come for the player.
+          if (stare > 9 && range > 5 && sneaks < 5) {
+            behind = mates.filter((q) => q.isValid && dist(q.location, a) < 11 && dist(q.location, b) < Math.min(24, range + 4)).sort((x, y) => dist(x.location, a) - dist(y.location, a))[0];
             if (!behind && stare > 34) stare = 0;
           }
         }

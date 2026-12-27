@@ -96,7 +96,7 @@ function mindset(p, r, o, h) {
   const m = r.m, k = r.k, at = today();
   m.quiet = true;
   m.touch = touch;
-  m.wild = h.id === "pursuit" || !!globalThis.WILD;
+  m.wild = ["pursuit", "waylay"].includes(h.id) || !!globalThis.WILD;
   m.started = at - Math.max(h.day, h.till ? Math.min(h.till, h.day) : 0, 1) + 1;
   if (!h.till && h.day < 12) m.started = at - 12;
   m.home = bounds({ x: o.x - 20, y: Y, z: o.z - 20 }, { x: o.x - 12, y: Y, z: o.z - 13 });
@@ -118,6 +118,10 @@ function mindset(p, r, o, h) {
   remember(k, "door", { x: o.x - 17, y: Y + 1, z: o.z - 20 }, at, 3);
   remember(k, "hide", { x: o.x + 21, y: Y, z: o.z + 1 }, at, 2);
   for (let i = 0; i < 12; i++) learn(m, { x: o.x - 12 + i * 2, y: Y, z: o.z });
+  // A way from home which he has learned, and the player is walking along it.
+  const path = Array.from({ length: 9 }, (_, i) => ({ x: o.x + 0.5, y: Y, z: o.z - 14 + i * 5 }));
+  m.trips = [{ n: 4, d: at, to: path[8], path }];
+  if (h.id === "waylay") r.trail = [5, 4, 3, 2, 1].map((i) => ({ ...r.trail[0], p: { x: p.location.x, y: p.location.y, z: p.location.z - i } }));
   for (let i = 0; i < 4; i++) cameHome(k, 12000);
   if (h.id === "window_knock") m.home = bounds({ x: o.x - 20, y: Y - 3, z: o.z - 20 }, { x: o.x - 12, y: Y + 5, z: o.z - 13 });
   r.rain = h.id === "rain";

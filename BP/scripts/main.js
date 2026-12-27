@@ -9,18 +9,19 @@ import { feel } from "./dialogue.js";
 import { find, pause, play, possible, start } from "./director.js";
 import { damaged, estateTick, finished, retaliate } from "./estate.js";
 import { hostile, pets } from "./happenings.js";
-import { add, block, dist, floor, inside } from "./house.js";
+import { add, block, dist, floor, inside, mid } from "./house.js";
 import { hunt, material, noise, onSurvive } from "./hunt.js";
 import { fetch, lent } from "./loan.js";
-import { cameHome, fade, habit, learn, note, react, usualReturn } from "./memory.js";
+import { cameHome, fade, habit, learn, note, observeManner, react, spots, travelled, usualReturn } from "./memory.js";
 import { menu, paper } from "./menu.js";
 import { advance, closeDoors, form, halt, id, pose } from "./motion.js";
-import { canHunt, dark, dateOf, hint, night, owns, pick, rest, rnd, save, sessions, sound, state, tell, today } from "./run.js";
+import { canHunt, dark, dateOf, fierce, hint, night, owns, phaseOf, pick, rest, rnd, save, sessions, sound, state, tell, today } from "./run.js";
 import { scene } from "./stagecraft.js";
 import { animalTag, kinds, locals, overdue, replace, rustle } from "./stalking.js";
 import { find as pickUp, read, sheet, tale } from "./lore.js";
 import "./tour.js";
 import { descending } from "./places.js";
+import { enough } from "./story.js";
 import { onDiary, openLine, penalty, question } from "./talk.js";
 import { book, give, greet } from "./welcome.js";
 const locked = (r) => ["hide", "search", "scare", "flash"].includes(r.mode);
@@ -75,17 +76,24 @@ function autoEvent(p, r) {
     if (!haunt(p, r))
         watch(p, r);
 }
-// 1.0. The frightening game: something every minute or two, by day he is seen, and every night he runs.
+// The frightening game: something every minute or two. Three days he only frightens, then he runs every night, after the
+// seventh he lives the life of the player, and when the copy is ready he wants to be the only one.
 const dusk = () => world.getTimeOfDay() >= 12200 && world.getTimeOfDay() < 23000;
 function hungry(p, r) {
     const m = r.m, c = scene(p, r), n = c.day, go = (id) => {
         const h = find(id);
         return !!h && possible(c, h, false) && start(p, r, h);
     };
-    if (dusk() && m.ending !== 4) {
-        if (m.chased !== today() && r.now - r.chase > 400 && rnd(3) && go("pursuit"))
+    const part = phaseOf(r);
+    if (part !== "scare" && m.ending !== 4) {
+        const rested = r.now - r.chase;
+        // At the end one chase a night is not enough for him, and the daylight does not stop him.
+        if (part === "kill" ? rested > (dusk() ? 700 : 1500) && rnd(3) : dusk() && m.chased !== today() && rested > 400 && rnd(3))
+            if ((!c.inHome && rnd(2) && go("waylay")) || go("pursuit"))
+                return;
+        if (dusk() && m.hunted !== today() && rnd(5) === 0 && hunt(p, r, part === "kill" || r.k.anger > 70 ? "rage" : "game", true))
             return;
-        if (n >= 2 && m.hunted !== today() && rnd(5) === 0 && hunt(p, r, r.k.anger > 70 ? "rage" : "game", true))
+        if (!dusk() && !c.inHome && rnd(5) === 0 && go("waylay"))
             return;
     }
     // An empty stomach does not wait for its turn.
@@ -96,17 +104,28 @@ function hungry(p, r) {
     const roll = rnd(100);
     // The first day belongs to the eyes behind the trees.
     if (n < 2 && !c.dark) {
-        if (roll < 62 && go("tree_peek"))
+        if (roll < 40 && go("tree_peek"))
             return;
-        if (roll < 88 && go("wrong_beast"))
+        if (roll < 58 && go("wrong_beast"))
             return;
-        if (go("tree_peek") || go("wrong_beast") || watch(p, r))
+        if (play(p, r, c) || go("tree_peek") || go("wrong_beast") || watch(p, r))
             return;
     }
     else {
         const due = ["revenge", "bedside", "sleep_talk", "late", "warned", "your_body", "passenger", "siege", "survivor", "taken_place"].map(find).find((h) => h && possible(c, h));
         if (due && rnd(4) && start(p, r, due))
             return;
+        if ((part === "copy" || part === "kill") && rnd(5) < 2) {
+            const n = rnd(6);
+            if (n < 3 && go("your_day"))
+                return;
+            if (n === 3 && patrol(p, r, true))
+                return;
+            if (n === 4 && c.open && mirror(p, r, true))
+                return;
+            if (go(pick(["worker", "own_chat", "two", "in_step", "own_window", "sits", "hotbar"])))
+                return;
+        }
         if (roll < 14 && go("tree_peek"))
             return;
         if (roll < 24 && go("wrong_beast"))
@@ -134,8 +153,9 @@ function occasion(p, r, place) {
 function reflect(p, r) {
     const m = r.m, k = r.k, c = scene(p, r), u = usualReturn(k), health = p.getComponent("minecraft:health");
     k.tension = Math.max(0, k.tension - 5);
+    ripe(p, r);
     const next = decide(k, m, {
-        day: m.wild ? c.day + 5 : c.day,
+        day: m.wild ? { scare: 1, chase: 7, copy: 11, kill: 27 }[phaseOf(r)] : c.day,
         dark: c.dark,
         home: c.inHome,
         deep: c.deep,
@@ -153,6 +173,15 @@ function reflect(p, r) {
         k.since = today();
     }
 }
+// The day when he has learned enough. Said once, and it is the only warning.
+function ripe(p, r) {
+    const { m, k } = r;
+    if (!m.wild || k.copying !== undefined || m.ending || dateOf(r) < 8 || !enough(m, k))
+        return;
+    k.copying = today();
+    tell(p, "Я выучил достаточно. Теперь попробую сам.");
+    save(p, r);
+}
 function newDay(p, r) {
     const k = r.k;
     if (!fade(k, today()))
@@ -168,7 +197,14 @@ function newDay(p, r) {
 function study(p, r, held) {
     const { m, k } = r, a = p.location, at = today();
     m.age++;
-    learn(m, a);
+    learn(m, a, at);
+    // How he moves: this is what the double will repeat.
+    const f = r.trail.slice(-5), first = f[0];
+    if (first && dist(first.p, a) > 0.5) {
+        const turned = f.some((x) => Math.abs(((x.yaw - first.yaw + 540) % 360) - 180) > 110);
+        observeManner(k, { run: p.isSprinting, duck: f.some((x) => x.duck), jump: f.some((x) => x.jump), back: turned });
+    }
+    roam(r, a);
     if (r.now % 25 === 0 && held)
         habit(k, held);
     if (r.now % 50 === 0) {
@@ -200,6 +236,36 @@ function study(p, r, held) {
     if (!home && r.home)
         r.left = r.now;
     r.home = home;
+}
+// Every way from home is kept as a whole, up to its farthest point.
+function roam(r, a) {
+    const { m, k } = r, home = m.home ? mid(m.home) : spots(k, "bed").find((s) => s.n >= 1)?.p;
+    if (!home)
+        return;
+    const w = r.walk;
+    if (m.home ? inside(m.home, a, 2) : dist(home, a) < 8) {
+        if (w)
+            travelled(m, w, today());
+        r.walk = undefined;
+        return;
+    }
+    if (!w) {
+        // Only what has begun at the door is a way from home.
+        if (dist(home, a) < 26)
+            r.walk = [floor(a)];
+        return;
+    }
+    const last = w[w.length - 1];
+    if (!last)
+        return;
+    const n = dist(last, a);
+    // Death, a pearl or another world: this was not a walk.
+    if (n > 30)
+        w.length = 0;
+    else if (n > 5)
+        w.push(floor(a));
+    if (w.length > 400)
+        r.walk = w.filter((_, i) => i % 2 === 0);
 }
 function hear(p, kind, v = p.location) {
     noise(sessions.get(p.id), kind, v);
@@ -241,7 +307,7 @@ function tick(p, r) {
     if (m.wild && r.now % 25 === 0) {
         k.calm = 0;
         k.away = -1;
-        if (dusk() && m.chased !== today() && !m.quiet && r.mode === "idle")
+        if (fierce(r) && dusk() && m.chased !== today() && !m.quiet && r.mode === "idle")
             r.next = Math.min(r.next, r.now + 200);
     }
     if (r.now % 5 === 0) {
@@ -397,7 +463,7 @@ world.beforeEvents.playerLeave.subscribe(({ player: p }) => {
     const r = sessions.get(p.id);
     if (!r)
         return;
-    save(p, r);
+    save(p, r, true);
     if (r.with)
         dismiss(r.with, p.id);
     sessions.delete(p.id);

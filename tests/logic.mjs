@@ -23,6 +23,7 @@ const check = (name, ok, info = "") => {
 const group = (name, f) => { const b = bad; f(); console.log((bad === b ? "✔ " : "✘ ") + name); };
 const talk = (o = {}) => ({ m: M.fresh(), k: M.mind(), name: "Steve", today: 10, day: 8, time: 6000, place: "", random: () => 0.4, ...o });
 
+const Story = await import("../BP/scripts/story.js");
 group("фразы из задания и обычная речь", () => {
   const cases = {
     "Ты чё за мной ходишь?": "why_follow", "Иди нахуй": /kick|insult/, "Ты вообще кто такой?": "who", "Отстань от меня": /alone|kick/, "Я тебя не боюсь": "brave",
@@ -103,8 +104,40 @@ group("память, пределы и старые миры", () => {
   for (let i = 0; i < 5; i++) M.cameHome(q, 12500);
   check("час возвращения", M.usualReturn(q) === 12000, M.usualReturn(q));
   const d = M.fresh();
-  for (let i = 0; i < 300; i++) M.learn(d, { x: i * 5, y: 64, z: 0 });
-  check("не больше 96 участков", Object.keys(d.trails).length === 96);
+  for (let i = 0; i < 2300; i++) M.learn(d, { x: -30000 + i * 5, y: 64, z: 0 }, i);
+  check("полторы тысячи участков", Object.keys(d.trails).length === M.most.roads && M.most.roads === 1500);
+  const path = (x) => Array.from({ length: 200 }, (_, i) => ({ x: x * i, y: 64, z: i * 5 }));
+  for (let i = 0; i < 40; i++) M.travelled(d, path(i * 2), i);
+  check("маршрутов не больше предела", d.trips.length === M.most.trips && d.trips.every((t) => t.path.length <= M.most.points), d.trips.length);
+  const parts = M.packRoads(d), twin = M.readRoads.length && M.fresh();
+  M.readRoads(twin, parts);
+  check("дороги помещаются", parts.length <= 9 && parts.every((s) => s.length <= 28000), parts.map((s) => s.length));
+  check("дороги читаются обратно", JSON.stringify(M.packRoads(twin)) === JSON.stringify(parts) && Object.values(d.trails).every((t) => twin.trails[[t.p.x, t.p.y, t.p.z].map((a) => Math.floor(Math.floor(a) / 5)).join("/")]?.next === t.next));
+  const f = M.fresh();
+  for (const x of [0, 5, 10, 15, 10, 5, 0, 5, 10, 15, 20]) M.learn(f, { x, y: 64, z: 0 });
+  check("угадывает, куда дальше", M.predict(f) === undefined && M.follow(f, "0/12/0", undefined, 9).map((v) => Math.floor(v.x)).join() === "5,10,15,20");
+  M.learn(f, { x: 15, y: 64, z: 0 });
+  check("на обратном пути тоже", Math.floor(M.predict(f)?.x) === 10, M.predict(f));
+  const g = M.fresh(), way = Array.from({ length: 12 }, (_, i) => ({ x: 0.5, y: 64, z: i * 5 + 0.5 }));
+  for (let i = 0; i < 3; i++) M.travelled(g, [...way, ...way.slice().reverse()], i);
+  check("одна дорога от дома — один маршрут", g.trips.length === 1 && g.trips[0].n === 3 && g.trips[0].to.z > 50, g.trips);
+  check("короткая прогулка не маршрут", !M.travelled(M.fresh(), way.slice(0, 4), 1));
+  const h = M.onWay(g, { x: 2, y: 64, z: 40 }, { x: 0, y: 0, z: -1 });
+  check("видит, что игрок идёт домой", h?.home === true && h.path[0].z < 40, h);
+  check("и что идёт из дома", M.onWay(g, { x: 2, y: 64, z: 20 }, { x: 0, y: 0, z: 1 })?.home === false);
+  check("вбок — не по дороге", !M.onWay(g, { x: 2, y: 64, z: 20 }, { x: 1, y: 0, z: 0 }));
+  // The four parts of the frightening game.
+  const w = M.fresh(), z = M.mind();
+  w.started = 1;
+  const at = (n) => Story.phase(w, z, n);
+  check("три дня пугает, с четвёртого гонится", [1, 2, 3].every((n) => at(n) === "scare") && at(4) === "chase" && at(20) === "chase");
+  check("без дома не копирует", !Story.enough(w, z));
+  w.home = { a: { x: 0, y: 0, z: 0 }, b: { x: 5, y: 5, z: 5 } }; w.trips = g.trips; w.trails = d.trails; z.manner.n = 400;
+  check("дом, дороги, маршрут и походка — достаточно", Story.enough(w, z), Story.lessons(w, z));
+  z.copying = 8;
+  check("сначала копирует, потом хочет убить", at(8) === "copy" && at(14) === "copy" && at(15) === "kill");
+  w.copy = w.home; z.stage = 5;
+  check("готовый дом приближает это", at(9) === "copy" && at(10) === "kill");
   d.words = Array(12).fill("ю".repeat(120));
   const big = M.mind();
   for (let i = 0; i < 24; i++) M.said(big, i, "я".repeat(180), i % 2 > 0);

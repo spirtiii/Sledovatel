@@ -140,7 +140,7 @@ const cases = {
     note("after " + chased + "/" + done);
     check("a fright goes on as a chase", done >= 2 && chased >= 1, { done, chased });
   },
-  // Five minutes of the first day and the first night, nothing is started by hand.
+  // Five minutes of the first day and the fourth night, nothing is started by hand.
   async day1(p, r) {
     wood(); place(p, 0, 0); r.m.hard = 0; r.m.started = today(); r.m.quiet = false;
     const from = r.now, log = [], until_ = async (steps, label) => { const s = r.now; let was = "idle"; for (; r.now - s < steps; ) { const m = r.mode === "event" ? r.play?.id : r.mode; if (m !== was && r.mode !== "idle") log.push(label + Math.round((r.now - s) / 5) + "s:" + m); was = m; if (hp(p) < 8) p.getComponent("minecraft:health").resetToMaxValue(); if (r.now % 9 === 0) p.setRotation({ x: 0, y: (r.now * 7) % 360 - 180 }); await wait(4); } };
@@ -149,14 +149,15 @@ const cases = {
     note("first day " + log.join(", "));
     check("the first event is within five minutes", log.length && +log[0].match(/(\d+)s/)[1] <= 300, log);
     check("something every minute or two", log.length >= 2, log); void from;
+    check("the first day nobody runs", !log.some((x) => /:pursuit|:hide/.test(x)) && hp(p) === 20, log);
   },
   async night1(p, r) {
     wood(); place(p, 0, 0); r.m.hard = 0; r.m.started = today(); r.m.quiet = false;
     const from = r.now, log = [], until_ = async (steps, label) => { const s = r.now; let was = "idle"; for (; r.now - s < steps; ) { const m = r.mode === "event" ? r.play?.id : r.mode; if (m !== was && r.mode !== "idle") log.push(label + Math.round((r.now - s) / 5) + "s:" + m); was = m; if (hp(p) < 8) p.getComponent("minecraft:health").resetToMaxValue(); if (r.now % 9 === 0) p.setRotation({ x: 0, y: (r.now * 7) % 360 - 180 }); await wait(4); } };
-    world.setAbsoluteTime(24000 * 60 + 12600); r.m.started = today();
+    world.setAbsoluteTime(24000 * 60 + 12600); r.m.started = today() - 3;
     await until_(1300, "night ");
-    note("first night " + log.join(", "));
-    check("he runs after the player the first night", r.m.chased === today(), { chased: r.m.chased, today: today(), log }); void from;
+    note("fourth night " + log.join(", "));
+    check("he runs after the player the fourth night", r.m.chased === today(), { chased: r.m.chased, today: today(), log }); void from;
   },
 };
 export default async function (arg = "") {

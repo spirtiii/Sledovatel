@@ -7,7 +7,7 @@ import { add, block, dist, floor } from "./house.js";
 import { ahead, face, form, halt, own, pose, posing, slide, style, whip, yawTo as yawOf } from "./motion.js";
 export { whip, yawOf };
 import { once, victim } from "./poses.js";
-import { hint, rest, save, say, sessions, sound, tell } from "./run.js";
+import { fierce, hint, rest, save, say, sessions, sound, tell } from "./run.js";
 import { borrow, leave, locate, under } from "./stagecraft.js";
 const locks = [InputPermissionCategory.Movement, InputPermissionCategory.Jump, InputPermissionCategory.Sneak];
 // Who is being held right now: the watchdog of the lock.
@@ -162,10 +162,15 @@ const mortal = (p) => {
     const mode = p.getGameMode();
     return mode === GameMode.Survival || mode === GameMode.Adventure;
 };
+// The first three days he only frightens.
+const mild = (p) => {
+    const r = sessions.get(p.id);
+    return !!r && !fierce(r);
+};
 // A scare never takes the last two hearts.
 export function hurt(p, n, e) {
     const left = (p.getComponent("minecraft:health")?.currentValue ?? 0) - 4;
-    if (left <= 0 || !mortal(p))
+    if (left <= 0 || !mortal(p) || mild(p))
         return;
     try {
         p.applyDamage(Math.min(n, left), { cause: EntityDamageCause.entityAttack, ...(e?.isValid ? { damagingEntity: e } : {}) });
@@ -175,7 +180,7 @@ export function hurt(p, n, e) {
 // A real blow takes a part of what is left, and at least three hearts, but it is never the last one.
 export function wound(p, part, e) {
     const now = p.getComponent("minecraft:health")?.currentValue ?? 0;
-    if (!mortal(p) || now <= 2)
+    if (!mortal(p) || now <= 2 || mild(p))
         return;
     const n = Math.min(now - 2, Math.max(6, Math.ceil(now * part)));
     try {
@@ -193,6 +198,11 @@ export function fate(p, r, lethal) {
     const m = (sessions.get(p.id) ?? r).m;
     if (!mortal(p)) {
         hint(p, "В творческом режиме поимка не убивает.");
+        return true;
+    }
+    if (mild(p)) {
+        darkness(p, m.soft, 60);
+        hint(p, "Он отпустил тебя. Пока отпустил.");
         return true;
     }
     if (lethal && m.hard > 0) {

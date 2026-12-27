@@ -76,6 +76,9 @@ export function forget(m: Diary, k?: Mind) {
   m.hello = "Привет";
   m.pet = 6;
   m.temper = 0;
+  m.trails = {};
+  m.trips = [];
+  m.prev = m.came = undefined;
   if (k) wipe(k);
 }
 export function remember(m: Diary, message: string) {

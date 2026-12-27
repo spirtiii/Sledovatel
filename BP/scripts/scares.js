@@ -167,6 +167,7 @@ export function lair(c) {
 export const woke = (c) => c.r.moment?.place === "wake" && c.r.moment.until > c.r.now;
 scare({
     id: "paralysis",
+    early: 2,
     title: "Сонный паралич",
     rare: 3,
     day: 3,
